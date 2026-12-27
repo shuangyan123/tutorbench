@@ -540,6 +540,7 @@
     projection(w, h, d, origin[0], origin[1]);
     var dy = num(ring, "--dy"), s = parseFloat(window.getComputedStyle(ring).getPropertyValue("--s")) || 0.62;
     var R = parseFloat(window.getComputedStyle(ring).getPropertyValue("--r")) || 400;
+    var grown = (pcs[0].offsetWidth || W) / W;   // the page grows with a large window, and the cards with it
     var spinM = new DOMMatrix().translate(w / 2, h / 2 + dy).multiply(M(window.getComputedStyle(spin).transform));
     var spinA = spinM.toFloat32Array();
     // the shadows come from the broad light overhead, seen from inside the ring, where its ground is
@@ -550,7 +551,7 @@
 
     var models = cards.map(function (c, i) {
       var m = M(transforms[i]);
-      return m.rotateAxisAngle(0, 1, 0, c.sway).translate(c.nudge[0] * (1 - e), c.nudge[1] * (1 - e)).rotateAxisAngle(0, 0, 1, c.jitter * (1 - e)).rotateAxisAngle(1, 0, 0, c.sway * 0.08);
+      return m.rotateAxisAngle(0, 1, 0, c.sway).translate(c.nudge[0] * (1 - e), c.nudge[1] * (1 - e)).rotateAxisAngle(0, 0, 1, c.jitter * (1 - e)).rotateAxisAngle(1, 0, 0, c.sway * 0.08).scale(grown, grown, grown);
     });
     var zs = models.map(function (m) { return spinM.multiply(m).transformPoint(new DOMPoint(0, 0, 0)).z; });
     var zFront = Math.max.apply(null, zs.filter(function (z, i) { return alphas[i] > 0.004; }).concat([-1e9]));
@@ -603,7 +604,7 @@
     gl.uniformMatrix4fv(su.uProj, false, proj);
     gl.uniformMatrix4fv(su.uSpin, false, spinA);
     gl.uniform2fv(su.uDepth, depth);
-    var ground = (HH + GAP) * s;
+    var ground = (HH + GAP) * s * grown;
     gl.uniform1f(su.uGround, ground);
 
     gl.bindVertexArray(empty);

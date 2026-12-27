@@ -591,7 +591,7 @@
       var t = sec.querySelector(".ch-t " + (zhPage() ? ".zh" : ".en")) || sec.querySelector(".ch-t");
       var a = document.createElement("a");
       a.href = "#" + sec.id;
-      a.textContent = num ? num.textContent.trim().replace(/\.$/, "") : "·";
+      a.textContent = num ? num.textContent.trim().replace(/\.$/, "") : "§";
       if (t) {
         a.setAttribute("data-name", t.textContent.trim());
         a.setAttribute("aria-label", (num ? a.textContent + " · " : "") + t.textContent.trim());
@@ -669,7 +669,7 @@
       pop.appendChild(n);
       while (copy.firstChild) pop.appendChild(copy.firstChild);
       pop.hidden = false;
-      var r = a.getBoundingClientRect(), w = Math.min(420, document.documentElement.clientWidth - 24);
+      var r = a.getBoundingClientRect(), w = Math.min(26.25 * parseFloat(window.getComputedStyle(document.documentElement).fontSize), document.documentElement.clientWidth - 24);
       var left = Math.max(12, Math.min(r.left + window.scrollX - 24, window.scrollX + document.documentElement.clientWidth - w - 12));
       pop.style.width = w + "px";
       pop.style.left = left + "px";

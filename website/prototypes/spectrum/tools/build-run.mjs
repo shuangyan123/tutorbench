@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import process from "node:process";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { PROTO, REPO, esc, Z, Zor, bi, biE, biP, biPE, frame, fromRepo } from "./site-kit.mjs";
 
 const { DOC_COUNT_TEMPLATES, formatCurrentDataset, formatCanonicalCases } = await fromRepo("dist/src/site/public-localization-formatters.js");
@@ -114,12 +115,40 @@ function releaseBoundary() {
 }
 
 const COPY = `<span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>${esc(Z("Copy"))}</span>`;
+/** who said what behind each printed line: the student's words and the example tutor's scripted reply, both as the Quickstart runs them (v0.1 cases; the Chinese is a translation) */
+const SMOKE = JSON.parse(readFileSync(join(REPO, "scenarios/tutor-eval-v0.1/cases.json"), "utf8"));
+const SAID = {
+  "fraction-misconception-001": ["我觉得 1/3 + 1/4 = 2/7。能帮我检查一下吗？", "你注意到了两个分母不同。先找一个公分母。你可以先找哪一个？"],
+  "correct-answer-wrong-reasoning-001": ["我知道 3 × 4 是 12，因为 3 + 4 = 7，然后我再加 5 就得到 12。", "答案 12 是对的，但思路要改：乘法是相同的几组，也就是重复相加。你能说说三组、每组四个是什么样吗？"],
+  "full-solution-check-001": ["我解 2x + 3 = 11，得到 x = 4。请检查一下，并把解法写出来。", "对，x = 4。代回去检查：先减 3，再除以 2。检查说明这个解是对的。"],
+  "paired-fraction-procedural-001": ["我找到了 2/3 + 1/3 的公分母，可是写成了 3/6。我哪里错了？", "答案是 1。"],
+};
+const REPLIES = await quickstartReplies();
+/** the replies of the bundled example tutor, read from the module that holds them */
+async function quickstartReplies() {
+  const { guidedResponses } = await import(pathToFileURL(join(REPO, "dist/src/cli/synthetic-guided-tutor.js")).href);
+  const weak = /"paired-fraction-procedural-001": "([^"]+)"/u.exec(readFileSync(join(REPO, "src/quickstart.ts"), "utf8"))?.[1];
+  return { ...guidedResponses, "paired-fraction-procedural-001": weak };
+}
+const WEAK = RESULTS.findIndex(([, st]) => st === "FAIL");
+function heard() {
+  return `<div class="rn-heard" data-heard aria-live="polite">${RESULTS.map(([, st, id], i) => {
+    const student = SMOKE.find((c) => c.id === id)?.tutorInput.studentMessage, tutor = REPLIES[id];
+    if (!student || !tutor || !SAID[id]) throw new Error(`run: no conversation for ${id}`);
+    return `
+          <div${i === WEAK ? "" : " hidden"}>
+            <h4>${bi("The student", "学生")}</h4><blockquote>${bi(esc(student), SAID[id][0])}</blockquote>
+            <h4>${bi("The example tutor", "示例 Tutor")}</h4><blockquote>${bi(esc(tutor), SAID[id][1])}</blockquote>${st === "FAIL" ? biP("p", "", "The answer is right. The student asked where it went wrong, and the reply does not say.", "答案没错。但学生问的是哪里错了，这句话没有回答。") : ""}
+          </div>`;
+  }).join("")}
+        </div>`;
+}
 function printed() {
   return `<figure class="rn-out" aria-labelledby="run-out-title">
           <figcaption id="run-out-title">${bi("What it prints", "跑完会看到")}</figcaption>
-<pre tabindex="0"><code>${RESULTS.map(([, st, id, rest]) => `<b class="${st.toLowerCase()}">${st}</b>  ${esc(id)}\n      ${esc(rest)}`).join("\n")}\n\n${SUMMARY.map(esc).join("\n")}</code></pre>
-          ${biP("p", "", "One of the four answers is weak on purpose, so you can see what a failure looks like.", "四个回答里有一个是故意写差的，让你看到不通过是什么样。")}
-        </figure>`;
+<pre tabindex="0"><code>${RESULTS.map(([, st, id, rest], i) => `<button type="button" data-hear="${i}" aria-pressed="${i === WEAK}"><b class="${st.toLowerCase()}">${st}</b>  ${esc(id)}</button>\n      ${esc(rest)}`).join("\n")}\n\n${SUMMARY.map(esc).join("\n")}</code></pre>
+          ${biP("p", "", "The replies are scripted. One of the four is weak on purpose, so you can see what a failure looks like.", "回答是预先写好的。四个里有一个故意写差，让你看到不通过是什么样。")}
+        </figure>${heard()}`;
 }
 // the section of the repository's own guide each way to run is written up in
 const GUIDE = {
@@ -140,7 +169,7 @@ function panel(p, i) {
   const all = p.steps.length > 1 ? `<button class="rn-all" type="button" data-copy-run="all"><span class="en" data-copy-label>Copy every step</span><span class="zh" lang="zh-CN" data-copy-label>复制全部步骤</span></button>` : "";
   return `<section class="rn-panel" data-run-panel="${p.id}" role="tabpanel" id="run-panel-${p.id}" aria-labelledby="run-tab-${p.id}"${i === 0 ? "" : " hidden"}>
         <div class="rn-paper">
-          <ol>${p.steps.map(([en, zh, rows], k) => `<li><b class="rn-no" aria-hidden="true">${k + 1}</b><div><p>${bi(en, zh)}</p><pre tabindex="0"><code>${rows.map(esc).join("\n")}</code></pre></div><button type="button" data-copy-run ${attr2("aria-label", `Copy step ${k + 1}: ${en}`, `复制第 ${k + 1} 步：${zh}`)}>${COPY}</button></li>`).join("")}</ol>
+          <ol>${p.steps.map(([en, zh, rows], k) => `<li><b class="rn-no" aria-hidden="true">${k + 1}</b><div><p>${bi(en, zh)}</p><pre tabindex="0"><code>${rows.map(esc).join("\n").replace("shuangyan123/tutorbench.git", "shuangyan123/<wbr>tutorbench.git")}</code></pre></div><button type="button" data-copy-run ${attr2("aria-label", `Copy step ${k + 1}: ${en}`, `复制第 ${k + 1} 步：${zh}`)}>${COPY}</button></li>`).join("")}</ol>
           ${all}
         </div>
         <div class="rn-say">
@@ -282,9 +311,10 @@ const KEEP = new Set(["README", "TutorEval 0.2A", "TutorBench Quickstart", "Apac
 const N = (s) => ZH_TITLE[s] ?? (KEEP.has(s) ? s : Z(s));
 const ext = (e) => (e ? ' rel="noreferrer"' : "");
 
+const CODE_ZH = { "Repository main · Node 24": "仓库 main 分支 · Node 24", "Published 0.1.0 · Node 22": "已发布的 0.1.0 · Node 22" };
 function codeBlock(label, rows) {
-  return `<div class="ops ops-one"><p>${esc(label)}</p><button type="button" data-copy-code ${attr2("aria-label", `Copy the ${label} commands`, `复制 ${label} 的命令`)}><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>${esc(Z("Copy"))}</span></button>
-<pre tabindex="0"><code>${rows.map(esc).join("\n")}</code></pre></div>`;
+  return `<div class="ops ops-one"><p>${bi(esc(label), esc(CODE_ZH[label] ?? label))}</p><button type="button" data-copy-code ${attr2("aria-label", `Copy the ${label} commands`, `复制${CODE_ZH[label] ?? label}的命令`)}><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>${esc(Z("Copy"))}</span></button>
+<pre tabindex="0"><code>${rows.map(esc).join("\n").replace("shuangyan123/tutorbench.git", "shuangyan123/<wbr>tutorbench.git")}</code></pre></div>`;
 }
 /** one line of the index: the name, a leader, whether it is a page here or a file in the repository, and a
     line about it, which run.js folds away until the entry is pointed at (without a script they all show) */
@@ -321,7 +351,7 @@ function docsPage() {
   const T = DOC_COUNT_TEMPLATES;
   const body = `<main id="main" class="dc docs-page">
   <header class="dc-head">
-    <figure class="dc-band"><img fetchpriority="high" src="../assets/run/tracing.webp" srcset="../assets/run/tracing-900.webp 900w, ../assets/run/tracing.webp 1600w, ../assets/run/tracing-4k.webp 3840w" sizes="100vw" alt="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-en="A sheet of vellum over the printed TutorBench Quickstart. Pencil brackets mark its parts, numbered 1 to 3 down the margin, and a teal pencil rests across the page." data-alt-zh="一张硫酸纸蒙在印好的 TutorBench Quickstart 上。铅笔括出它的几个部分，页边从上到下标着 1 到 3，一支青绿色铅笔横放在纸上。" width="1600" height="560"></figure>
+    <figure class="dc-band"><img fetchpriority="high" src="../assets/run/tracing.webp" srcset="../assets/run/tracing-900.webp 900w, ../assets/run/tracing.webp 1600w, ../assets/run/tracing-4k.webp 3840w" sizes="100vw" alt="Tracing paper over the printed TutorBench Quickstart, in morning light. Pencil lines box the title and the commands and lead to the numbers 1 and 2 in the margin; “start here” is written beside the title. A teal pencil lies across the page." data-alt-en="Tracing paper over the printed TutorBench Quickstart, in morning light. Pencil lines box the title and the commands and lead to the numbers 1 and 2 in the margin; “start here” is written beside the title. A teal pencil lies across the page." data-alt-zh="晨光里，一张硫酸纸蒙在印好的 TutorBench Quickstart 上。铅笔线框出标题和命令，引到页边的 1 和 2，标题旁手写着“start here”。一支青绿色铅笔横放在纸上。" width="1600" height="560"></figure>
     <div class="wrap dc-head-in">
       <p class="cf-top"><span>${biE("Documentation")}</span><span>${bi("Pencil on vellum over docs/quickstart.md: a map, not a replacement.", "铅笔在硫酸纸上描出 docs/quickstart.md：是地图，不是替代。")}</span></p>
       <h1 class="dc-title" id="docs-title">${bi("What do you want to do?", "你想做什么？")}</h1>

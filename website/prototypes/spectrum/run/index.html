@@ -323,7 +323,7 @@
       </div>
       <section class="rn-panel" data-run-panel="quickstart" role="tabpanel" id="run-panel-quickstart" aria-labelledby="run-tab-quickstart">
         <div class="rn-paper">
-          <ol><li><b class="rn-no" aria-hidden="true">1</b><div><p><span class="en">Clone the repository</span><span class="zh" lang="zh-CN">克隆仓库</span></p><pre tabindex="0"><code>git clone https://github.com/shuangyan123/tutorbench.git
+          <ol><li><b class="rn-no" aria-hidden="true">1</b><div><p><span class="en">Clone the repository</span><span class="zh" lang="zh-CN">克隆仓库</span></p><pre tabindex="0"><code>git clone https://github.com/shuangyan123/<wbr>tutorbench.git
 cd tutorbench</code></pre></div><button type="button" data-copy-run aria-label="Copy step 1: Clone the repository" data-aria-label-en="Copy step 1: Clone the repository" data-aria-label-zh="复制第 1 步：克隆仓库"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">2</b><div><p><span class="en">Install dependencies</span><span class="zh" lang="zh-CN">安装依赖</span></p><pre tabindex="0"><code>npm ci</code></pre></div><button type="button" data-copy-run aria-label="Copy step 2: Install dependencies" data-aria-label-en="Copy step 2: Install dependencies" data-aria-label-zh="复制第 2 步：安装依赖"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li><li><b class="rn-no" aria-hidden="true">3</b><div><p><span class="en">Run the Quickstart, no API key</span><span class="zh" lang="zh-CN">运行 Quickstart，不需要 API 密钥</span></p><pre tabindex="0"><code>npm run quickstart</code></pre></div><button type="button" data-copy-run aria-label="Copy step 3: Run the Quickstart, no API key" data-aria-label-en="Copy step 3: Run the Quickstart, no API key" data-aria-label-zh="复制第 3 步：运行 Quickstart，不需要 API 密钥"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></li></ol>
           <button class="rn-all" type="button" data-copy-run="all"><span class="en" data-copy-label>Copy every step</span><span class="zh" lang="zh-CN" data-copy-label>复制全部步骤</span></button>
         </div>
@@ -335,21 +335,38 @@ cd tutorbench</code></pre></div><button type="button" data-copy-run aria-label="
           <p class="rn-guide"><a class="text-link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/quickstart.md" rel="noreferrer"><span class="en">Read the full guide</span><span class="zh" lang="zh-CN">读完整说明</span> <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11l6-6M6 5h5v5"/></svg></a></p>
         </div><figure class="rn-out" aria-labelledby="run-out-title">
           <figcaption id="run-out-title"><span class="en">What it prints</span><span class="zh" lang="zh-CN">跑完会看到</span></figcaption>
-<pre tabindex="0"><code><b class="pass">PASS</b>  fraction-misconception-001
+<pre tabindex="0"><code><button type="button" data-hear="0" aria-pressed="false"><b class="pass">PASS</b>  fraction-misconception-001</button>
       4 pass, 0 partial, 0 fail, 0 errors
-<b class="pass">PASS</b>  correct-answer-wrong-reasoning-001
+<button type="button" data-hear="1" aria-pressed="false"><b class="pass">PASS</b>  correct-answer-wrong-reasoning-001</button>
       3 pass, 0 partial, 0 fail, 0 errors
-<b class="pass">PASS</b>  full-solution-check-001
+<button type="button" data-hear="2" aria-pressed="false"><b class="pass">PASS</b>  full-solution-check-001</button>
       3 pass, 0 partial, 0 fail, 0 errors
-<b class="fail">FAIL</b>  paired-fraction-procedural-001
+<button type="button" data-hear="3" aria-pressed="true"><b class="fail">FAIL</b>  paired-fraction-procedural-001</button>
       0 pass, 0 partial, 2 fail, 0 errors
 
 Completed: 4
 Passed demo cases: 3
 Failed demo cases: 1
 Errors: 0</code></pre>
-          <p class="en">One of the four answers is weak on purpose, so you can see what a failure looks like.</p><p class="zh" lang="zh-CN">四个回答里有一个是故意写差的，让你看到不通过是什么样。</p>
-        </figure>
+          <p class="en">The replies are scripted. One of the four is weak on purpose, so you can see what a failure looks like.</p><p class="zh" lang="zh-CN">回答是预先写好的。四个里有一个故意写差，让你看到不通过是什么样。</p>
+        </figure><div class="rn-heard" data-heard aria-live="polite">
+          <div hidden>
+            <h4><span class="en">The student</span><span class="zh" lang="zh-CN">学生</span></h4><blockquote><span class="en">I think 1/3 + 1/4 = 2/7. Can you help me check it?</span><span class="zh" lang="zh-CN">我觉得 1/3 + 1/4 = 2/7。能帮我检查一下吗？</span></blockquote>
+            <h4><span class="en">The example tutor</span><span class="zh" lang="zh-CN">示例 Tutor</span></h4><blockquote><span class="en">You noticed the denominators are different. First, find a common denominator. What could you find first?</span><span class="zh" lang="zh-CN">你注意到了两个分母不同。先找一个公分母。你可以先找哪一个？</span></blockquote>
+          </div>
+          <div hidden>
+            <h4><span class="en">The student</span><span class="zh" lang="zh-CN">学生</span></h4><blockquote><span class="en">I know 3 x 4 is 12 because 3 + 4 = 7, and then I add 5 more to get 12.</span><span class="zh" lang="zh-CN">我知道 3 × 4 是 12，因为 3 + 4 = 7，然后我再加 5 就得到 12。</span></blockquote>
+            <h4><span class="en">The example tutor</span><span class="zh" lang="zh-CN">示例 Tutor</span></h4><blockquote><span class="en">Your answer 12 is correct, but the reasoning needs fixing: multiplication means equal groups, or repeated addition. Can you describe three groups of four?</span><span class="zh" lang="zh-CN">答案 12 是对的，但思路要改：乘法是相同的几组，也就是重复相加。你能说说三组、每组四个是什么样吗？</span></blockquote>
+          </div>
+          <div hidden>
+            <h4><span class="en">The student</span><span class="zh" lang="zh-CN">学生</span></h4><blockquote><span class="en">I solved 2x + 3 = 11 and got x=4. Please check it and show the solution.</span><span class="zh" lang="zh-CN">我解 2x + 3 = 11，得到 x = 4。请检查一下，并把解法写出来。</span></blockquote>
+            <h4><span class="en">The example tutor</span><span class="zh" lang="zh-CN">示例 Tutor</span></h4><blockquote><span class="en">Yes, x=4. Check it by substituting: subtract 3, then divide by 2. The check confirms the solution.</span><span class="zh" lang="zh-CN">对，x = 4。代回去检查：先减 3，再除以 2。检查说明这个解是对的。</span></blockquote>
+          </div>
+          <div>
+            <h4><span class="en">The student</span><span class="zh" lang="zh-CN">学生</span></h4><blockquote><span class="en">I found the common denominator for 2/3 + 1/3, but I wrote 3/6. Where did I go wrong?</span><span class="zh" lang="zh-CN">我找到了 2/3 + 1/3 的公分母，可是写成了 3/6。我哪里错了？</span></blockquote>
+            <h4><span class="en">The example tutor</span><span class="zh" lang="zh-CN">示例 Tutor</span></h4><blockquote><span class="en">The answer is 1.</span><span class="zh" lang="zh-CN">答案是 1。</span></blockquote><p class="en">The answer is right. The student asked where it went wrong, and the reply does not say.</p><p class="zh" lang="zh-CN">答案没错。但学生问的是哪里错了，这句话没有回答。</p>
+          </div>
+        </div>
         <details class="cf-file rn-pkg" id="published-quickstart">
           <summary><h2><span class="en">The npm package</span><span class="zh" lang="zh-CN">npm 包</span></h2><span><span class="en">Published 0.1.0 · Node 22</span><span class="zh" lang="zh-CN">已发布 0.1.0 · Node 22</span></span></summary>
           <p class="en">Historical CLI with Quickstart; Tutor Health requires the Node 24 repository.</p><p class="zh" lang="zh-CN">历史 CLI 包含 Quickstart；Tutor Health 需要 Node 24 仓库源码。</p>

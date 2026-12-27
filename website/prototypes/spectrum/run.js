@@ -132,6 +132,17 @@
     });
   }
 
+  /* ---- what the Quickstart prints: a line shows the student's words and the reply behind it */
+  var hear = Array.prototype.slice.call(document.querySelectorAll("[data-hear]"));
+  var heard = document.querySelectorAll("[data-heard] > div");
+  hear.forEach(function (line, i) {
+    var show = function () {
+      hear.forEach(function (other, k) { other.setAttribute("aria-pressed", String(k === i)); if (heard[k]) heard[k].hidden = k !== i; });
+    };
+    line.addEventListener("click", show);
+    line.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") show(); });
+  });
+
   /* ---- docs: a copy button on each command block, as on the run console */
   Array.prototype.forEach.call(document.querySelectorAll("[data-copy-code]"), function (button) {
     var labels = button.querySelectorAll("[data-copy-label]");

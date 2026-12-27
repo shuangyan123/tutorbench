@@ -46,7 +46,7 @@ STILLS = {
     "glasses": ("perspectives", "{T}/persp", (900, 1100), 224, GLASSES + "CAM=0.0,-0.19,0.25 TGT=0.0,0.03,0.0 LENS=45"),     # the menu and the link previews
     "press": ("press", NEW, (3840, 2304), 256, ""),
     # as wide as the window
-    "tracing": ("vellum", "{T}/vellum", (3840, 1344), 160, "VEIL=0.72 CURL=3 PENCIL=0.05,0.0,0.0042 PENROT=160 KEY=4 FILL=1.5 SKY=0.2 CAM=0.03,-0.17,0.22 TGT=0.0,0.065,0 FOCUS=0,0.07,0"),
+    "tracing": ("vellum", "{T}/vellum", (3840, 1344), 72, ""),
     "fence": ("plates", "fence", (3840, 1600), 128, ""),
     "marks": ("plates", "marks", (3840, 1600), 128, ""),
     "city": ("plates", "city", (3840, 1600), 128, ""),

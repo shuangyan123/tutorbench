@@ -7,6 +7,8 @@
   "use strict";
   var root = document.documentElement;
   var zh = function () { return root.getAttribute("data-lang") === "zh"; };
+  // how much larger than drawn the page stands: spectrum.css lets it grow with a large window
+  var grown = function () { return parseFloat(window.getComputedStyle(root).fontSize) / 16 || 1; };
 
   // ------------------------------------------------------------ a link opens what it points at: an open question, or a folded part of a record
   function byHash(hash) {
@@ -326,8 +328,9 @@
     function size() {
       place(); point();
       var w = ring.clientWidth;
-      var s = narrow.matches ? Math.max(0.62, Math.min(0.95, w / 420)) : Math.max(0.7, Math.min(1.2, w / 800));
-      var R = 435 * s;
+      var k = grown();
+      var s = narrow.matches ? Math.max(0.62, Math.min(0.95, w / 420)) : Math.max(0.7, Math.min(1.2, w / 800 / k));
+      var R = 435 * s * k;
       K = 180 / (Math.PI * R * 0.9);
       list.style.setProperty("--step", STEP + "deg");
       ring.style.setProperty("--s", s.toFixed(3));
@@ -344,8 +347,8 @@
         if (b.top < top) top = b.top;
         if (b.bottom > bottom) bottom = b.bottom;
       });
-      var pad = 20 * s + 16;   // the paper round the face, and room for a lifted card
-      var under = ring.classList.contains("gl") ? 28 : 0;   // and, drawn as paper, for the shadows on the ground
+      var pad = (20 * s + 16) * k;   // the paper round the face, and room for a lifted card
+      var under = ring.classList.contains("gl") ? 28 * k : 0;   // and, drawn as paper, for the shadows on the ground
       ring.style.setProperty("--ring-h", Math.round(bottom - top + 2 * pad + under) + "px");
       ring.style.setProperty("--dy", (dy - ((top + bottom) / 2 - mid) - under / 2).toFixed(1) + "px");
       if (e) spin.style.setProperty("--e", e); else spin.style.removeProperty("--e");
@@ -368,7 +371,7 @@
       if (!held) { scrollA = 0; setAngle(angle); return; }
       var vh = window.innerHeight;
       var h = carousel.offsetHeight;
-      var bar = parseFloat(window.getComputedStyle(root).getPropertyValue("--bar-h")) || 60;
+      var bar = 60 * grown();
       pinTop = Math.round(Math.max(bar + 16, (vh - h) / 2));
       run = Math.round(vh * 1.5);
       pin.style.setProperty("--stage-h", (h + 40) + "px");
@@ -711,7 +714,7 @@
       tools.classList.toggle("tight", past);
       tools.style.setProperty("--tools-give", past ? Math.max(0, fullHeight - tools.offsetHeight) + "px" : "0px");
       toolsHeight();
-    }, { rootMargin: "-" + (Math.round(parseFloat(window.getComputedStyle(root).getPropertyValue("--bar-h")) || 60) + 2) + "px 0px 0px 0px" }).observe(edge);
+    }, { rootMargin: "-" + (Math.round(60 * grown()) + 2) + "px 0px 0px 0px" }).observe(edge);
   }
   toolsHeight();
   window.addEventListener("resize", toolsHeight);

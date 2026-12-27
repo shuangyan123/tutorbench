@@ -233,19 +233,19 @@ function knowledgeSection() {
 
 // ---- §1, one line across the page: a case and a reply on the tutor's side, then, past the response
 // boundary, two kinds of evidence, the rubrics, five strands through five stones, and one result.
-// Six columns of 200; the line runs at y = 90.
+// Six columns of 200, the list's under it: each mark stands at the left edge of its column's words, and the
+// boundary between the second and the third. The line runs at y = 90.
 const strands = [18, 54, 90, 126, 162];
 const flowLine = `<svg class="fl-line" viewBox="0 0 1200 180" aria-hidden="true" focusable="false">
-            <path class="fl-edge" d="M400 4V176"/>
-            <path class="fl-a" pathLength="1" d="M8 90H452"/>
-            <path class="fl-b" pathLength="1" d="M452 90C480 90 480 56 508 56H556C584 56 584 90 612 90"/>
-            <path class="fl-b" pathLength="1" d="M452 90C480 90 480 124 508 124H556C584 124 584 90 612 90"/>
-            <path class="fl-c" pathLength="1" d="M612 90H808"/>
-            ${strands.map((y) => `<path class="fl-d" pathLength="1" d="M808 90C846 90 846 ${y} 884 ${y}H916C954 ${y} 954 90 992 90"/>`).join("")}
-            <path class="fl-e" pathLength="1" d="M992 90H1012"/>
-            ${[8, 208, 408, 608, 808].map((x) => `<circle class="fl-s" cx="${x + (x === 408 ? 44 : 4)}" cy="90" r="4.5"/>`).join("")}
-            ${strands.map((y, i) => `<image class="fl-g" href="../assets/gems/gem-${i}.webp" x="${900 - 15}" y="${y - 15}" width="30" height="30"/>`).join("")}
-            <circle class="fl-end" cx="1020" cy="90" r="8"/>
+            <path class="fl-edge" d="M372 4V176"/>
+            <path class="fl-a" pathLength="1" d="M6 90H406"/>
+            <path class="fl-b" pathLength="1" d="M406 90C438 90 438 56 470 56H542C574 56 574 90 606 90"/>
+            <path class="fl-b" pathLength="1" d="M406 90C438 90 438 124 470 124H542C574 124 574 90 606 90"/>
+            <path class="fl-c" pathLength="1" d="M606 90H806"/>
+            ${strands.map((y) => `<path class="fl-d" pathLength="1" d="M806 90C846 90 846 ${y} 886 ${y}H920C960 ${y} 960 90 1000 90"/>`).join("")}
+            ${[6, 206, 406, 606, 806].map((x) => `<circle class="fl-s" cx="${x}" cy="90" r="5"/>`).join("")}
+            ${strands.map((y, i) => `<image class="fl-g" href="../assets/gems/gem-${i}.webp" x="${903 - 15}" y="${y - 15}" width="30" height="30"/>`).join("")}
+            <circle class="fl-end" cx="1008" cy="90" r="8"/>
           </svg>`;
 const opener = `<section class="wrap m-open method-text" aria-labelledby="pipeline">
     ${h2(0)}

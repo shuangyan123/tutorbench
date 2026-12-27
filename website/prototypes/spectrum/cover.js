@@ -232,7 +232,7 @@
   var copy = hero.querySelector(".hero-copy");
   // Place the eyepiece: right of the cover copy on wide screens, above it on narrow ones.
   function layout() {
-    var w = stage.clientWidth, h = stage.clientHeight, bar = 60, g = Math.max(16, Math.min(56, w * 0.04));
+    var w = stage.clientWidth, h = stage.clientHeight, rem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) / 16 || 1, bar = 60 * rem, g = Math.max(16, Math.min(56 * rem, w * 0.04));   // --bar-h and --gutter
     if (tall.matches) {
       D = Math.min(w - 2 * g, h * 0.5); CX = w / 2; CY = bar + 12 + D / 2;
     } else {

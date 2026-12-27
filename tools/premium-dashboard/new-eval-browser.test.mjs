@@ -626,11 +626,14 @@ test("with the helper: paths typed by hand, materials or ledger changed after th
       assert.equal((await h.eval(entryOf("neNow().plan"))).gate, null);
       assert.deepEqual(await h.eval("neNow().plan.form.options.filter(([k]) => ['cards', 'tape', 'out'].includes(k))"), [["cards", m.cards], ["tape", m.tape], ["out", m.out]]);
       await h.eval(SPY);
+      // This plan's run has ended, and the page has drawn it: until the helper answers a second start the page still holds
+      // the first run, which was refused too, and a run's end is drawn only after its progress has been read.
+      const REFUSED = "st.wb.run && st.wb.run.state === 'exited' && st.wb.run.planId === neNow().plan.planId && !/^Child process started/u.test(document.querySelector('#wb-5 .wb-run-line').textContent)";
       // The tape changes after the plan: the helper starts the child, Core refuses to run, nothing is written.
       await h.click("#ne-confirm");
       writeFileSync(join(repo, m.tape), readFileSync(join(repo, m.tape), "utf8") + " ");
       await h.click("#wb-5 .wb-start");
-      await h.until("st.wb.run && st.wb.run.state === 'exited'", "Core's refusal", 200);
+      await h.until(REFUSED, "Core's refusal, as the page shows it", 200);
       assert.equal(await h.eval("st.wb.run.exitCode"), 1);
       assert.match(await h.text("#wb-5 .wb-run-line"), /^The materials or the ledger changed after the plan: Core refused to run and wrote no job\./u);
       assert.equal(existsSync(join(repo, m.out, "progress")), false);
@@ -641,7 +644,7 @@ test("with the helper: paths typed by hand, materials or ledger changed after th
       const store = new Store(join(repo, m.out));
       try { store.bind("other", "new"); } finally { store.close(); }
       await h.click("#wb-5 .wb-start");
-      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.launch.entry === neNow().plan", "Core's refusal", 200);
+      await h.until(REFUSED, "Core's refusal, as the page shows it", 200);
       await h.until("st.wb.run.exitCode === 1", "the exit code");
       assert.match(await h.text("#wb-5 .wb-run-line"), /^The materials or the ledger changed after the plan/u);
       // Never retried: two refused starts, two requests, after a wait.

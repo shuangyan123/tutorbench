@@ -40,7 +40,8 @@
       ["mouseleave", "blur"].forEach(function (t) { a.addEventListener(t, function () { side.removeAttribute("data-on"); }); });
     });
     // the text column is set in ems, so a reader's larger type leaves less margin: under 150px the notes stay in the list
-    var margin = function () { prose.toggleAttribute("data-margin", article.clientWidth - prose.offsetWidth - 48 >= 150); };
+    var em = function () { return parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16; };
+    var margin = function () { prose.toggleAttribute("data-margin", article.clientWidth - prose.offsetWidth - 3 * em() >= 9.4 * em()); };
     margin();
     if (window.ResizeObserver) new window.ResizeObserver(margin).observe(prose);
   }

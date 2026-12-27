@@ -235,6 +235,15 @@ The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A h
 - **Type.** Fixed sizes are 12, 14, 16, 18, 20, 23, 26 or 32 px; titles use `--d1` to `--d7`. A small label is
   `font: var(--label)`: italic in English, upright in Chinese. Large titles are upright; the italic half is
   kept for the few that turn on a contrast. A number stands only where the order means something.
+- **Large windows.** Write pixels, at a root of 16px. The published sheets count in `rem` (`scaleWithWindow` in
+  `src/cli/spectrum-site.ts`) and the root's size grows with the window (`html` in `spectrum.css`), so above about
+  1600 px the page is a larger setting of the same sheet; up to there nothing changes. Hairlines, queries and the
+  paper's grain stay in pixels. A script that sets a size in pixels multiplies it by the root's size / 16. A
+  picture's `sizes` grows in the same way (`sizesWithWindow`).
+- **Chinese lines.** The build marks where short Chinese (up to 130 characters) may break, between phrases
+  (`breakShortChinese`), and holds together what is read in one breath: a sum, a date, a record's number, a number
+  with what it counts (`keepTogether`). A word the dictionary splits goes into `ZH_WHOLE`. `.nw` does the same by
+  hand (a `<wbr>` inside it would still break).
 - **Rules.** `--rule-1` (double) once per page, under the opening; `--rule-2` (ink) opens a section, a table
   or a list; `--rule-3` (hairline) is for everything inside. A rule begins and ends with the text. A dashed
   line means "no data yet" and nothing else.
@@ -369,7 +378,11 @@ the site's own.
 - The library opens on a wall of drawers, one of which slides out with the scroll (`render/filecards.py`,
   `assets/cases/drawer/`). The benchmark opens on the 48 cases as a row of index cards (`matrix.js`): run
   along them and each says its learner's first words.
-- Rows of the coverage lists on `data/` lead to the library with that value chosen.
+- Coverage on `data/` is a strip for each row, one hairline a case, always in the same place (`strip()` in the
+  generator): pointing at a row lights the same cases in the others, and says how many they share. The five
+  evaluation dimensions keep plain bars, because which case is judged on which is on the evaluator's side. The rows
+  lead to the library with that value chosen.
+- A Chinese question of two or three short sentences breaks between them (`bySentence`).
 - Cover: `render/catalogue.py` (card faces from `render/catalogue_cards.py`), a card-catalogue
   drawer with 48 cards and five subject guides; the raised card is fraction-misconception-001,
   typed exactly as published. The ring pull hangs from a plate on the front, and the rod that holds the cards ends
@@ -386,7 +399,9 @@ The four pages of evidence (Results, Models, Trials, Matrix) share one row of ta
 today (`evidenceTabs` in `site-kit.mjs`). `results.js` lets the slip be drawn out of the envelope and the
 recorder's drum turn with the page (`render/recorder.py`, `assets/results/drum/`); the envelope's wax and
 paper are finished by `render/envelope_finish.py`.
-Nothing is published yet, so every value cell is a dash; no score is drawn or implied.
+Nothing is published yet, so every value cell is a dash; no score is drawn or implied. The recorder's paper on
+`data/trials/` is written as the page is scrolled, and hangs at the left on tablets and phones; the future table
+of `leaderboard/` turns into a list of names and questions below 1180 px.
 
 - Section colour: ruby `--lead` (`results.css`).
 - Cover: `render/sealed.py` (textures from `render/sealed_textures.py`), an archive envelope
@@ -424,12 +439,15 @@ published page gets its own language's values from the build.
   pointed at and say its learner's words. Published frame: `INK=0,1,2,11 INKD=100 COUNT=24 STEP=20.5 SKY=0.55 SUN=7
   SUNDIR=0.26,0.80,0.74 EXPO=0.35 FSTOP=16 CAM=0,-1.25,0.36 TGT=0,-0.04,0.066 LENS=85 FOCUS=0,-0.008,0.09`,
   2800 × 1230, 56 samples.
-- Docs band: `render/vellum.py` (textures from `render/vellum_tex.py`), a sheet of vellum laid over
-  a printed page of the repository's own `docs/quickstart.md`, its structure traced in pencil and
-  numbered in the margin: the site as a map over the source documents, not a replacement. Its own
-  concept, not a second view of the Run tubes. Published frame: `VEIL=0.72 CURL=3
-  PENCIL=0.05,0.0,0.0042 PENROT=160 KEY=4 FILL=1.5 SKY=0.2 CAM=0.03,-0.17,0.22 TGT=0.0,0.065,0
-  FOCUS=0,0.07,0`, 1600×560 at 160 spp.
+- What the Quickstart prints is taken from a run made while the page is built. Each printed line shows, beside it,
+  the learner's words and the example tutor's scripted reply (`heard()`); both are read from the repository, the
+  Chinese is a translation.
+- Docs band: `render/vellum.py` (textures from `render/vellum_tex.py`), a sheet of tracing paper on the printed first
+  page of the repository's own `docs/quickstart.md`, its parts boxed in pencil and numbered in the margin: the site
+  as a map over the source documents, not a replacement. The print is set in the site's typefaces (pass a folder
+  with `newsreader.ttf`, `cormorant-garamond.ttf` and `geist-mono.ttf`; fontTools turns the woff2 files into them).
+  Published frame: `python vellum.py TEX out.png 3840 1344 72`, about 20 minutes on four processor cores; then
+  `tools/build-pictures.py`, `build-menu.py docs`, `build-placeholders.py`, `build-share-cards.mjs docs`.
 - The bar's Run button, the footer's Run link and a new footer Docs link point at the pages; the
   homepage §7 Reproduce links to the Run page.
 

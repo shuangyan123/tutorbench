@@ -172,6 +172,11 @@ function libraryPage(cover) {
 // ---------------------------------------------------------------- one case file
 /** a fraction in a line of text, set as one: the numbers stand over and under a rule, and copy as 1/3 */
 const fractions = (text) => esc(text).replace(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?![\d/])/gu, '<span class="fr"><i>$1</i><s>/</s><i>$2</i></span>');
+/** a Chinese question of two or three short sentences breaks between them when it breaks at all: 我觉得 1/3 + 1/4 = 2/7。|能帮我检查一下吗？ */
+function bySentence(text, l) {
+  const parts = /^zh/u.test(l) ? text.match(/[^。？！]+[。？！]*”?/gu) ?? [] : [];
+  return parts.length > 1 && parts.length < 4 && parts.every((part) => part.replace(/\d+\/\d+/gu, "1").replace(/\s/gu, "").length <= 15) ? parts.map((part) => `<span class="cf-s">${fractions(part)}</span>`).join("") : fractions(text);
+}
 /** a capability's name in one or two lines of about the same length */
 function twoLines(text, zh) {
   const units = zh ? [...text] : text.split(" "), joint = zh ? "" : " ";
@@ -237,7 +242,7 @@ function detailPage(c) {
   <header class="cf-head">
     <div class="wrap">
       <nav class="cf-top" aria-label="Breadcrumb"><span><a href="../index.html#case-library">${biE("Cases")}</a>${bi(`, no. ${n + 1} of ${own.length}`, `，第 ${n + 1} 个，共 ${own.length} 个`)}</span>${twin ? `<span>${bi("The same situation, ", "同一个情境，")}<a href="../${encodeURIComponent(twin.id)}/index.html">${loc(twin) === "zh-CN" ? bi("in Chinese", "中文版") : bi("in English", "英文版")}</a> <button type="button" class="cf-both" data-both="../${encodeURIComponent(twin.id)}/index.html" aria-pressed="false" data-on-en="one language" data-on-zh="只看一种语言">${bi("side by side", "并排对照")}</button></span>` : ""}</nav>
-      <div class="cf-qs" data-twin><blockquote class="cf-q${long}" data-quote-open lang="${esc(l)}">“${fractions(message)}”</blockquote></div>
+      <div class="cf-qs" data-twin><blockquote class="cf-q${long}" data-quote-open lang="${esc(l)}">“${bySentence(`${message}”`, l)}</blockquote></div>
       ${caseSpectrum(c)}
       <div class="cf-row">
         <div>
@@ -345,16 +350,32 @@ const ownName = (v) => `<span lang="${v}">${esc(valueLabel(v))}</span>`;
 const labelBi = (v) => (valueLabel(v) ? ownName(v) : tax(v));
 // the library's own name for a filter, so that a row leads to the cases it counts (in both languages)
 const FILTER = { Subjects: "subject", "Learner levels": "learnerLevel", "Student states": "studentState", Capabilities: "capability", Locales: "locale" };
+// the shelf of cards at the head of the page: by subject, the larger first, English before Chinese in each
+const SHELF = sorted(benchmark.coverage.casesBySubject).map(([s]) => [s, ALL.filter((x) => x.metadata.subject === s).sort((x, y) => (loc(x) === loc(y) ? 0 : loc(x) === "en" ? -1 : 1))]);
+const ON_SHELF = SHELF.flatMap(([, list]) => list);
+// what a public case says about itself, for the rows that can name their cases. The dimensions are not here: which
+// criteria a case carries is on the evaluator's side, so that plate keeps its counts and never points at a case.
+const SAYS = {
+  Subjects: (x) => [x.metadata.subject], "Learner levels": (x) => [diff(x, "learnerLevel")], "Student states": (x) => [x.metadata.studentState],
+  "Learning tasks": (x) => [x.metadata.learningTask], Capabilities: (x) => x.metadata.capabilityTags ?? [], Locales: (x) => [loc(x)],
+};
+/** one hairline for each case that counts here, at its place on the shelf */
+function strip(title, k, n) {
+  const at = ON_SHELF.flatMap((x, i) => (SAYS[title](x).includes(k) ? [i] : []));
+  if (at.length !== n) throw new Error(`${title}, ${k}: the coverage counts ${n} cases, the public cases show ${at.length}`);
+  return `<svg class="bx-strip" viewBox="0 0 ${ON_SHELF.length} 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="bx-rest" d="M0 .5H${ON_SHELF.length}"/><path class="bx-lit" d="${at.map((i) => `M${i}.5 0V1`).join("")}"/></svg>`;
+}
 function distribution(title, counts, total, multi = false) {
   const rows = sorted(counts), key = FILTER[title];
   const most = Math.max(...rows.map((r) => r[1]));
   const href = (k) => `cases/index.html?${key}=${encodeURIComponent(k)}${key === "locale" ? "" : "&amp;locale=all"}#case-library`;
-  const line = ([k, n]) => `<span class="bx-k">${labelBi(k)}</span><span class="bx-bar" aria-hidden="true"><i style="width:${share(n, most)}%"></i></span><span class="bx-n">${n} <small>(${share(n, total)}%)</small></span>`;
+  const line = ([k, n]) => `<span class="bx-k">${labelBi(k)}</span>${SAYS[title] ? strip(title, k, n) : `<span class="bx-bar" aria-hidden="true"><i style="width:${share(n, most)}%"></i></span>`}<span class="bx-n">${n} <small>(${share(n, total)}%)</small></span>`;
   const row = (r, band) => `<li${band === undefined ? "" : ` style="--c:var(--c${band})"`}>${key ? `<a href="${href(r[0])}">${line(r)}</a>` : `<span class="bx-line">${line(r)}</span>`}</li>`;
   const unit = title === "Capabilities" ? "capability tags" : "categories";
-  // the 27 capabilities stand under the dimension each one belongs to
+  // the 27 capabilities stand under the dimension each one belongs to; a phone folds them (matrix.js)
+  const of = (i) => rows.filter(([k]) => Signature.AXIS[Signature.SLOT[k]]?.band === i);
   const list = title === "Capabilities"
-    ? `<div class="bx-bands">${Signature.BANDS.map((b, i) => `<section><h4 style="--c:var(--c${i})">${bi(esc(b.en), esc(b.zh))}</h4><ul>${rows.filter(([k]) => Signature.AXIS[Signature.SLOT[k]]?.band === i).map((r) => row(r, i)).join("")}</ul></section>`).join("")}</div>`
+    ? `<div class="bx-bands">${Signature.BANDS.map((b, i) => `<details open data-band><summary><h4 style="--c:var(--c${i})">${bi(esc(b.en), esc(b.zh))}</h4><small>${of(i).length}</small></summary><ul>${of(i).map((r) => row(r, i)).join("")}</ul></details>`).join("")}</div>`
     : `<ul>${rows.map((r) => row(r)).join("")}</ul>`;
   if (title === "Capabilities" && rows.some(([k]) => !(k in Signature.SLOT))) throw new Error("a capability tag has no place on the axis");
   return `<article class="bx-dist${title === "Capabilities" ? " bx-wide" : ""}"><h3><span>${bi(esc(title), esc(Zor(title, ZH_GAP[title])))}</span><b>${rows.length}</b><small>${biE(unit)}</small></h3>
@@ -383,7 +404,7 @@ function benchmarkPage() {
       <p class="bx-said" data-file-said><a href="${caseHref("cases/", first.id)}" lang="en"><q>${fractions(first.tutorInput.studentMessage)}</q><span>${esc(humanize(first.metadata.topic))}</span></a></p>
       <p class="bx-hint">${bi("Run along the cards. Each one is a student.", "从左到右拨一拨卡片，每一张是一个学生。")}</p>
       <ul class="bx-cards" style="--all:${c.caseCount}">
-        ${subjects.map(([s, n]) => `<li style="--n:${n}"><p><b>${tax(s)}</b> ${n}</p><ol>${ALL.filter((x) => x.metadata.subject === s).sort((x, y) => (loc(x) === loc(y) ? 0 : loc(x) === "en" ? -1 : 1)).map((x) => `<li${loc(x) === "en" ? "" : ' class="zh-card"'}><a href="${caseHref("cases/", x.id)}" lang="${esc(loc(x))}"><span class="bx-q">${fractions(excerpt(x.tutorInput.studentMessage, 150))}</span><span class="bx-t">${esc(humanize(x.metadata.topic))}</span></a></li>`).join("")}</ol></li>`).join("\n        ")}
+        ${SHELF.map(([s, list]) => `<li style="--n:${list.length}"><p><b>${tax(s)}</b> ${list.length}</p><ol>${list.map((x) => `<li${loc(x) === "en" ? "" : ' class="zh-card"'}><a href="${caseHref("cases/", x.id)}" lang="${esc(loc(x))}"><span class="bx-q">${fractions(excerpt(x.tutorInput.studentMessage, 150))}</span><span class="bx-t">${esc(humanize(x.metadata.topic))}</span></a></li>`).join("")}</ol></li>`).join("\n        ")}
       </ul>
     </div>
   </header>
@@ -401,8 +422,10 @@ function benchmarkPage() {
       ${biPE("p", "jx-p", "The benchmark spans authored subjects, learner contexts, and tutoring capabilities, with structured evaluation criteria.")}
       <p class="bx-ver kicker"><span class="nocase">${esc(`${c.datasetId}@${c.datasetVersion}`)}</span><br>${bi(esc(F.formatRubricStatus(c.rubricCount, benchmark.statusLabel, "en")), esc(F.formatRubricStatus(c.rubricCount, benchmark.statusLabel, "zh-CN")))}</p>
       <a class="text-link" href="cases/index.html">${biE("Explore all cases")} ${ARROW}</a>
+      <p class="bx-key"><svg class="bx-strip" viewBox="0 0 ${ON_SHELF.length} 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="bx-lit" d="${ON_SHELF.map((_, i) => `M${i}.5 0V1`).join("")}"/></svg>${bi("Each hairline is one case, in the order of the cards above.", "每一道细线是一个案例，按上面卡片的顺序排。")} <span class="bx-key-2">${bi("Point at a row to find the same cases in every other row.", "指着哪一行，同样这些案例就在其他行里亮起来。")}</span></p>
+      <p class="bx-now" data-cover-say hidden><b></b><span></span></p>
     </div>
-    <div class="bx-dists">
+    <div class="bx-dists" data-cover>
       ${distribution("Subjects", c.casesBySubject, c.caseCount)}
       ${distribution("Learner levels", c.casesByLearnerLevel, c.caseCount)}
       ${distribution("Student states", c.casesByStudentState, c.caseCount)}

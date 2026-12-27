@@ -117,6 +117,32 @@ export function minifyCss(css: string): string {
     .trim() + "\n";
 }
 
+/** Parts of a sheet whose pixels stay pixels: queries of the window, strings, addresses, a picture's own tile size, and the root's font size. */
+const FIXED_PIXELS = /@media[^{]*\{|(?<=^|\})html\{[^}]*\}|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|url\([^)]*\)(?: 0 0 \/ \d+px \d+px)?/gu;
+/**
+ * On a window wider than a laptop's the whole page is set larger, as a poster is a larger setting of the same sheet: the
+ * root's font size grows with the window (spectrum.css, "html"), and every measure of a published sheet counts in it.
+ * The sources are written in pixels, at a root of 16px, which is what every window up to 1600px keeps. Hairlines and
+ * the double rule (under 5px) stay as they are.
+ */
+export function scaleWithWindow(css: string): string {
+  const scaled = (text: string): string => text.replace(/(?<![\w#.-])(-?(?:\d+(?:\.\d+)?|\.\d+))px\b/gu, (match, value: string) =>
+    Math.abs(Number(value)) < 5 ? match : `${String(Number((Number(value) / 16).toFixed(6))).replace(/^(-?)0\./u, "$1.")}rem`);
+  let out = "";
+  let from = 0;
+  for (const match of css.matchAll(FIXED_PIXELS)) {
+    out += scaled(css.slice(from, match.index)) + match[0];
+    from = match.index + match[0].length;
+  }
+  return out + scaled(css.slice(from));
+}
+
+/** The same for what a picture says about its width: the size it is shown at, in pixels, grows with the root's font size, so a large window asks for the sharper file. */
+export function sizesWithWindow(html: string): string {
+  return html.replace(/\b(imagesizes|sizes)="([^"]*)"/gu, (_match, name: string, value: string) =>
+    `${name}="${value.replace(/(?<!(?:width|height): |[\w.])(\d{3,})px\b/gu, (_length, size: string) => `max(${size}px, ${String(Number(size) / 2)}px + ${String(Number((Number(size) / 32).toFixed(3)))}vw)`)}"`);
+}
+
 const OWN_SHEETS = /(?:<link rel="stylesheet" href="[^"]+\.css">\n)+/u;
 /**
  * Writes a page's stylesheets into the page. A first visit then paints from the page alone, one round trip sooner, and
@@ -697,7 +723,7 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
   const capabilities = caps === undefined ? "" : ` ${plainText(caps.replace(/<\/li>/gu, " · </li>")).replace(/λ\d\s*/gu, "").replace(/[\s·]+$/u, "")}`;
   const opening = openingOf(main, route);
   const cover = /^blog\/[^/]+\/$/u.test(route) ? /assets\/journal\/([\w-]+?)(?:-440)?\.webp/u.exec(whole)?.[1] : undefined;
-  const title = plainText(/<title>([\s\S]*?)<\/title>/u.exec(html)?.[1] ?? "").replace(/\s+—\s+Teachometry$/u, "");
+  const title = plainText(/<title>([\s\S]*?)<\/title>/u.exec(html)?.[1] ?? "").replace(/\s+—\s+Teachometry(?: 档案馆| Archive)?$/u, "");
   return {
     u: cleanPage(output),
     t: title,
@@ -749,9 +775,9 @@ function renderPage(html: string, context: PageContext, head: string): string {
   if (context.absolute) return page;
   // scripts build markup from strings: only the page's own markup is touched
   const typeset = !context.zh && !VERBATIM_PAGES.test(context.output);
-  return page
+  return sizesWithWindow(page)
     .split(/(<script\b[^>]*>[\s\S]*?<\/script[^>]*>)/iu)
-    .map((part, index) => index % 2 === 1 ? part : typeset ? curlApostrophes(localizeMarkup(part, language)) : context.zh ? breakChineseTitles(closeChineseStops(localizeMarkup(part, language))) : localizeMarkup(part, language))
+    .map((part, index) => index % 2 === 1 ? part : keepTogether(typeset ? curlApostrophes(localizeMarkup(part, language)) : context.zh ? breakShortChinese(breakChineseTitles(closeChineseStops(localizeMarkup(part, language)))) : localizeMarkup(part, language)))
     .join("");
 }
 
@@ -779,7 +805,9 @@ const ZH_WORDS = new Intl.Segmenter("zh", { granularity: "word" });
 const ZH_WHOLE = ["开发者", "预览版", "预览", "密钥", "判据", "评分", "观测台", "没问题", "听起来", "微评审", "档案馆", "方法论", "证据链", "评审", "札记", "量规", "可复现", "起草", "第一步", "每一次", "解析器", "成年人", "更高的",
   "评测", "案例集", "所有人", "机器人", "写入", "脚尖", "问责", "纠错", "真值", "构建", "稀缺", "可替代", "可感知", "可检验", "改动", "复用", "协调者", "练习本", "哪一步",
   "校园卡", "非常规", "下一节", "用工", "自主性", "可理解", "哪里去了", "这道题", "同一个", "另一个", "每一座", "一份",
-  "花的是", "怕的是", "缺的是", "每多问", "就烦", "差一两步", "同一句话", "但思路", "小于号", "大于号", "除以"];
+  "理由", "尚无", "答对", "答错", "标准", "权威", "花的是", "怕的是", "缺的是", "每多问", "就烦", "差一两步", "同一句话", "这句话", "但思路", "小于号", "大于号", "除以",
+  "调用", "数据集", "案例组", "提供方", "适应能力", "诊断能力", "引导能力",
+  "语境", "就不做", "就不报", "而不仅", "它是加到", "作用在", "平衡的吗"];
 /** One-character words that lean on the word before them, and on the word after them. */
 const ZH_LEANS_BACK = /^[的了着过们吗呢吧地得者性化里上下中时后前台馆版页条个次种篇项份位名]$/u;
 const ZH_LEANS_ON = /(?:^|[^\p{Script=Han}])[不没未无也都就才还很最更只再把被让给从在向对和与或为是有能会要可一每各这那当却我你他她它需用由以按请先再将正本该第两三四五六七八九十越别太够真去做想猜替]$/u;
@@ -808,6 +836,21 @@ export function chinesePhrases(text: string): string[] {
   }
   parts.push(text.slice(from));
   return parts;
+}
+/** The same, but the text's last line is more than one short word: what ends it stays with the phrase before. */
+function phrasesToTheEnd(text: string): string[] {
+  const parts = chinesePhrases(text);
+  for (let last = parts.at(-1) ?? ""; parts.length > 1 && last.trim().length < 4; last = parts.at(-1) ?? "") parts.splice(-2, 2, `${parts.at(-2) ?? ""}${last}`);
+  return parts;
+}
+/** The students' lines that home.js draws from specimens.js: each Chinese one brings the phrases it may break between. */
+export function specimensWithPhrases(source: string): string {
+  const from = source.indexOf("[");
+  const to = source.lastIndexOf("]") + 1;
+  const specimens = JSON.parse(source.slice(from, to)) as { readonly zh?: { readonly msg: string } }[];
+  const told = specimens.map((specimen) => specimen.zh === undefined ? specimen
+    : { ...specimen, zh: { ...specimen.zh, phrases: phrasesToTheEnd(specimen.zh.msg) } });
+  return `${source.slice(0, from)}${JSON.stringify(told)}${source.slice(to)}`;
 }
 /** Titles, and the lines set in display type like titles (the same list as in spectrum.css). */
 const ZH_DISPLAY = /<(h[1-4]|p|b|blockquote|span|li|dt|strong)\b([^>]*)>/giu;
@@ -840,10 +883,97 @@ export function breakChineseTitles(html: string): string {
     if (end === -1 || html.slice(start, end).includes("<wbr>")) continue;
     out += html.slice(kept, start);
     out += html.slice(start, end).replace(/(<(?:svg|code|script)\b[\s\S]*?<\/(?:svg|code|script)>)|(<[^>]*>)|([^<]+)/giu, (piece, _skip, _tag, text: string | undefined) =>
-      text === undefined ? piece : chinesePhrases(text).join("<wbr>"));
+      text === undefined ? piece : phrasesToTheEnd(text).join("<wbr>"));
     kept = end;
   }
   return out + html.slice(kept);
+}
+
+/** Text that is kept as written: never broken by hand, never held together. */
+const AS_WRITTEN = "script|style|pre|code|kbd|samp|svg|math|head|title|textarea|select|template|noscript";
+const PIECE = new RegExp(`<!--[\\s\\S]*?-->|<![^>]*>|<(${AS_WRITTEN})\\b[\\s\\S]*?</\\1\\s*>|<(/?)([a-z][a-z0-9]*)\\b([^>]*)>|[^<]+|<`, "giu");
+const INLINE_TAGS: ReadonlySet<string> = new Set(["a", "abbr", "b", "button", "cite", "del", "em", "i", "mark", "no-break", "q", "s", "small", "span", "strong", "sub", "sup", "time", "u"]);
+/**
+ * Labels laid out as a row of boxes: a link or a button with its icon, a card's tab. A mark set directly inside one would
+ * be a box of its own there, with the row's gap around it, so their own text carries none.
+ */
+const ROW_OF_BOXES = /(?:^|\s)(?:cta|text-link|bx-t|tag)(?:\s|$)/u;
+/** The most Chinese characters a text may have to be set by phrases: a caption, a label, a card's two or three lines. */
+const SHORT_CHINESE = 130;
+/**
+ * Short Chinese texts (captions, labels, a card's lines, a table's cells) break between phrases too: over two or three
+ * lines a word cut in half stands out as much as it does in a title. Longer paragraphs keep Chinese book setting, which
+ * breaks anywhere, and so do the justified columns (.prose), where a line left short would be pulled apart.
+ */
+export function breakShortChinese(html: string): string {
+  interface Unit { readonly pieces: number[]; readonly justified: boolean; readonly cell: boolean; han: number; marked: boolean }
+  interface Open { readonly tag: string; readonly unit: Unit; readonly justified: boolean; readonly cell: boolean; readonly row: boolean }
+  const pieces: string[] = [];
+  const units: Unit[] = [];
+  const unit = (justified: boolean, cell: boolean): Unit => {
+    const made: Unit = { pieces: [], justified, cell, han: 0, marked: false };
+    units.push(made);
+    return made;
+  };
+  const stack: Open[] = [{ tag: "", unit: unit(false, false), justified: false, cell: false, row: false }];
+  for (const match of html.matchAll(PIECE)) {
+    const [piece, whole, closing, name, attributes = ""] = match;
+    pieces.push(piece);
+    const top = stack.at(-1) as Open;
+    if (whole !== undefined || piece.startsWith("<!") || piece === "<") continue;
+    if (name === undefined) {
+      if (!top.row) top.unit.pieces.push(pieces.length - 1);
+      top.unit.han += (piece.match(/\p{Script=Han}/gu) ?? []).length;
+      continue;
+    }
+    const tag = name.toLowerCase();
+    if (tag === "wbr") top.unit.marked = true;
+    if (VOID_ELEMENTS.has(tag) || attributes.endsWith("/")) continue;
+    if (closing === "/") {
+      const at = stack.map((open) => open.tag).lastIndexOf(tag);
+      if (at > 0) stack.length = at;
+      continue;
+    }
+    const classes = /\sclass="([^"]*)"/u.exec(attributes)?.[1]?.split(/\s+/u) ?? [];
+    const own = !INLINE_TAGS.has(tag) || classes.includes("zh");
+    const justified = top.justified || classes.includes("prose") || classes.includes("abs-text");
+    const cell = top.cell || tag === "td" || tag === "th";
+    const link = tag === "a" || tag === "button";
+    const row = ROW_OF_BOXES.test(classes.join(" ")) || (link && html.slice(match.index, html.indexOf(`</${tag}`, match.index)).includes("<svg"));
+    stack.push({ tag, unit: own ? unit(justified, cell) : top.unit, justified, cell, row });
+  }
+  for (const { pieces: own, han, marked, justified, cell } of units) {
+    const last = own.filter((index) => /\S/u.test(pieces[index] ?? "")).at(-1);
+    if (marked || han < 4 || last === undefined) continue;
+    if (!justified && han <= SHORT_CHINESE) {
+      for (const index of own) {
+        const phrases = (index === last ? phrasesToTheEnd : chinesePhrases)(pieces[index] ?? "");
+        // the stylesheet holds together what stands beside a mark: a text that is one phrase gets its mark at the end,
+        // but not in a table, where a held head would push the other columns together
+        const one = !cell && phrases.length === 1 && index === last && (phrases[0]?.match(/\p{Script=Han}/gu) ?? []).length > 2;
+        pieces[index] = `${phrases.join("<wbr>")}${one ? "<wbr>" : ""}`;
+      }
+      continue;
+    }
+    // a long text breaks where it likes, and still does not end on a word alone
+    const parts = phrasesToTheEnd(pieces[last] ?? "");
+    const end = parts.at(-1) ?? "";
+    if (parts.length > 1 && end.trimEnd().length < 7) pieces[last] = `${parts.slice(0, -1).join("")}<no-break>${end}</no-break>`;
+  }
+  return pieces.join("");
+}
+
+/** A sum, an identity with a number at its end (SHA-256, RESEARCH-001), the last part of a case's name. */
+const TERM = String.raw`(?:\d+(?:[./]\d+)?|\(?[−-]?\d+\)?|\d*[a-z])`;
+const ONE_PIECE = new RegExp(String.raw`(?<![\w/.-])${TERM}(?: ?(?:[+×÷=−≠≥≤]|&[lg]t;) ?${TERM})+(?![\w/])|\b(?:SHA-256|[A-Z]{1,8}-[A-Z]?\d{2,3}|[a-z]+-\d{3}(?:-zh-CN)?|tutor-eval-v[\da-z]+(?:\.[\da-z]+)*(?:@[\da-z]+(?:\.[\da-z]+)*)?)\b`, "gu");
+/** Keeps on one line what is read in one breath: a sum, a record's number, a note's mark with the word it hangs on. A dot between two items stays at the end of the first: a line never starts with it.
+ * A Chinese number stays with what it counts, and a date with itself: 48 个案例, 2026 年 12 月 7 日. */
+export function keepTogether(html: string): string {
+  return html
+    .replace(PIECE, (piece, whole: string | undefined, _closing, name: string | undefined) =>
+      whole !== undefined || name !== undefined || piece.startsWith("<") ? piece : piece.replace(ONE_PIECE, (found) => (/[ -]/u.test(found) ? `<no-break>${found}</no-break>` : found)).replace(/(?<=\S) · /gu, "\u00a0· ").replace(/(?<=\d) (?=\p{Script=Han})|(?<=\d[ \u00a0]?[年月]|[约第共]) (?=\d)/gu, "\u00a0"))
+    .replace(/<code( translate="no")?>(tutor-eval-v[^<\s]{1,16})<\/code>/gu, '<code class="nw"$1>$2</code>')
+    .replace(/([^\s<>;])(<a class="fn"[^>]*>[^<]*<\/a>)/gu, '<no-break>$1$2</no-break>');
 }
 
 function redirectPage(target: string, output: string, zh: boolean, canonical?: string): string {
@@ -893,11 +1023,14 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     await mkdir(dirname(destination), { recursive: true });
     if (file.endsWith(".css")) {
       const css = minifyCss(await readFile(join(prototypeRoot, file), "utf8"));
-      const published = file === FONT_SHEET ? css : withPageFamilies(css);
+      const published = file === FONT_SHEET ? css : withPageFamilies(scaleWithWindow(css));
       if (file !== FONT_SHEET) sheets.set(file, published);
       await writeFile(destination, published, "utf8");
     }
-    else if (file.endsWith(".js") && !file.includes("/")) await writeFile(destination, minifyJs(await readFile(join(prototypeRoot, file), "utf8"), file), "utf8");
+    else if (file.endsWith(".js") && !file.includes("/")) {
+      const script = await readFile(join(prototypeRoot, file), "utf8");
+      await writeFile(destination, minifyJs(file === "specimens.js" ? specimensWithPhrases(script) : script, file), "utf8");
+    }
     else await copyFile(join(prototypeRoot, file), destination);
   }
 

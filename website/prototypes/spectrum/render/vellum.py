@@ -1,116 +1,83 @@
-# Docs cover, "Evidence you can trace": a printed page of docs/quickstart.md on a drafting mat, with a
-# sheet of vellum laid over it on which someone has traced the page's structure in pencil (title,
-# code, section, table) and numbered it in the margin. The site is that tracing: a map laid over the
-# repository's own documents, never a replacement for them. Textures from vellum_tex.py.
-# usage: python vellum.py TEX_DIR OUT.png [W H SPP]
-# tuning (env): EXPO FSTOP KEY KEYPOS KEYS FILL SKY CAM TGT LENS FOCUS CURL VEIL
-import math, sys, os
-import bpy, bmesh, addon_utils
-from mathutils import Vector
+"""Docs cover, "a map, not a replacement": the first page of docs/quickstart.md, printed, under a sheet of tracing paper on
+which somebody has outlined its parts in pencil and numbered them. The site is that sheet: it lies over the repository's own
+documents and shows the way through them. Morning sun through a window; the sheet still remembers the roll it came from.
+usage: python vellum.py TEX_DIR OUT.png [W H SPP]      (page.jpg, trace.png from vellum_tex.py; one unit is 10 cm)"""
+import math, os, random, sys
+import bpy
+from mathutils import Vector, noise
+from matter import Mat, area, camera, finish, grid, mesh, shade, sky, start, sun
 
-a = sys.argv[1:]; TEX = os.path.abspath(a[0]); OUT = os.path.abspath(a[1])
-W = int(a[2]) if len(a) > 2 else 1600; H = int(a[3]) if len(a) > 3 else 560; SPP = int(a[4]) if len(a) > 4 else 192
-env = lambda k, d: os.environ.get(k, d)
-vec = lambda k, d: Vector([float(v) for v in env(k, d).split(",")])
-bpy.ops.wm.read_factory_settings(use_empty=True); addon_utils.enable("cycles", default_set=True)
-sc = bpy.context.scene; MM = 0.001
-
-def image_node(m, file, extension="REPEAT"):
-    n = m.node_tree.nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(os.path.join(TEX, file)); n.extension = extension
-    return n
-
-def principled(name, col=(1, 1, 1), rough=0.5, **kw):
-    m = bpy.data.materials.new(name); m.use_nodes = True
-    p = m.node_tree.nodes["Principled BSDF"]; p.inputs["Base Color"].default_value = (*col, 1); p.inputs["Roughness"].default_value = rough
-    for k, v in kw.items(): p.inputs[k].default_value = v
-    return m, p
-
-def grid(name, x0, x1, y0, y1, nx, ny, z=lambda x, y: 0.0, uv=None):
-    """a subdivided sheet in mm; uv(x, y) gives texture coordinates"""
-    bm = bmesh.new(); uvl = bm.loops.layers.uv.new()
-    vs = [[bm.verts.new(((x0 + (x1 - x0) * i / nx) * MM, (y0 + (y1 - y0) * j / ny) * MM, z(x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny) * MM)) for j in range(ny + 1)] for i in range(nx + 1)]
-    for i in range(nx):
-        for j in range(ny):
-            f = bm.faces.new((vs[i][j], vs[i + 1][j], vs[i + 1][j + 1], vs[i][j + 1]))
-            for l in f.loops:
-                x, y = l.vert.co.x / MM, l.vert.co.y / MM
-                l[uvl].uv = uv(x, y) if uv else ((x - x0) / (x1 - x0), (y - y0) / (y1 - y0))
-    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-    for p in me.polygons: p.use_smooth = True
-    o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); return o
-
-PW, PH = 210, 297
+a = sys.argv[1:]; T, OUT = (os.path.abspath(p) for p in a[:2]); W, H, SPP = (int(v) for v in (a[2:5] + ["1600", "560", "128"][len(a) - 2:]))
+sc = start(W, H, SPP, OUT, 12); sc.cycles.transparent_max_bounces = 16; rnd = random.Random(4)
+PW, PH = 2.10, 2.97
 page_uv = lambda x, y: ((x + PW / 2) / PW, (y + PH / 2) / PH)
+soft = lambda x, y, k: noise.noise(Vector((x * k, y * k, 3.1)))
 
-# ---- the mat
-mm, mp = principled("drafting mat", rough=0.8)
-t = image_node(mm, "mat.png"); mm.node_tree.links.new(t.outputs[0], mp.inputs["Base Color"])
-grid("mat", -350, 350, -350, 350, 1, 1).data.materials.append(mm)
+# ---------------------------------------------------------------- the table: a cutting mat, its grid printed in a paler blue, cut and rubbed by use
+mat = Mat("mat", Specular_IOR_Level=.35); p = mat.coords("Object"); xy = mat.node("SeparateXYZ", None, {0: p}).outputs
+def lines(every, wide):
+    out = None
+    for ax in (0, 1):
+        f = mat.math("PINGPONG", xy[ax], every / 2); l = mat.step(f, wide, wide * .35); out = l if out is None else mat.math("MAXIMUM", out, l)
+    return out
+speck = mat.noise(60, 6, .7); rub = mat.noise(1.7, 5, .62); cut = mat.step(mat.voronoi(1.3, mat.coords("Object", (1, .16, 1), (0, 0, .5)), "DISTANCE_TO_EDGE"), .004, .0015)
+base = mat.mix(rub, (.115, .185, .315), (.155, .235, .375)); base = mat.mix(mat.math("MULTIPLY", mat.step(speck, .58, .8), .25), base, (.28, .36, .48))
+mark = mat.math("ADD", mat.math("MULTIPLY", lines(.1, .0022), .32), mat.math("MULTIPLY", lines(.5, .0036), .5), clamp=True); base = mat.mix(mat.math("MULTIPLY", mark, mat.step(speck, .30, .52)), base, (.52, .62, .76))
+mat.set(Base_Color=base, Roughness=mat.math("ADD", .5, mat.math("MULTIPLY", rub, .2)), Normal=mat.bump(cut, -.35, .003, mat.bump(speck, .25, .003)))
+grid("mat", lambda u, v: ((u - .5) * 14, (v - .5) * 14, 0), 1, 1, mat)
 
-# ---- the printed page (a hair above the mat)
-pgm, pgp = principled("paper", rough=0.85)
-t = image_node(pgm, "page.png", "CLIP"); pgm.node_tree.links.new(t.outputs[0], pgp.inputs["Base Color"])
-pg = grid("page", -PW / 2, PW / 2, -PH / 2, PH / 2, 1, 1, z=lambda x, y: 0.15, uv=page_uv); pg.data.materials.append(pgm)
+# ---------------------------------------------------------------- the printed page, on two more like it
+paper = Mat("page", Roughness=.72, Subsurface_Weight=.1, Subsurface_Radius=(.02, .02, .02), Subsurface_Scale=.3, Specular_IOR_Level=.3); uv = paper.coords("UV")
+fibre = paper.noise(190, 5, .62); paper.set(Base_Color=paper.image(f"{T}/page.jpg", uv), Normal=paper.bump(fibre, .14, .002))
+def rest(x, y): return .014 + .012 * max(0, soft(x, y, .8)) + .030 * max(0, (abs(x) - .8) / .25) ** 2 * max(0, y / 1.5)      # laid down by hand: not flat to the last corner
+grid("page", lambda u, v: ((u - .5) * PW, (v - .5) * PH, rest((u - .5) * PW, (v - .5) * PH)), 90, 120, paper)
+under = Mat("under", Base_Color=(.80, .81, .83), Roughness=.8)
+for k, (dx, dy, t) in enumerate(((.035, -.03, .012), (-.02, .045, -.010))):
+    o = grid("under", lambda u, v: ((u - .5) * PW, (v - .5) * PH, .010 - .004 * k), 1, 1, under); o.location = (dx, dy, 0); o.rotation_euler[2] = t
 
-# ---- the vellum: frosted, see-through where it lies on the page, its near-left corner lifting
-CURL = float(env("CURL", 9.0)); VEIL = float(env("VEIL", 0.5))
-vx0, vx1, vy0, vy1 = -62, 118, -162, 140
-def lift(x, y):
-    u = max(0.0, 1 - (x - vx0) / 45) * (0.55 + 0.45 * (y - vy0) / (vy1 - vy0))  # the left edge lifts, more toward the top
-    return 0.45 + CURL * u ** 2.2
-vm = bpy.data.materials.new("vellum"); vm.use_nodes = True; nt = vm.node_tree; N = nt.nodes; Lk = nt.links
-out = N["Material Output"]; N.remove(N["Principled BSDF"])
-diff = N.new("ShaderNodeBsdfPrincipled"); diff.inputs["Base Color"].default_value = (0.93, 0.95, 0.97, 1); diff.inputs["Roughness"].default_value = 0.42
-diff.inputs["Subsurface Weight"].default_value = 0.0
-trn = N.new("ShaderNodeBsdfTranslucent"); trn.inputs["Color"].default_value = (0.9, 0.93, 0.96, 1)
-see = N.new("ShaderNodeBsdfTransparent"); see.inputs["Color"].default_value = (0.97, 0.98, 1.0, 1)
-m1 = N.new("ShaderNodeMixShader"); m1.inputs[0].default_value = 0.35; Lk.new(diff.outputs[0], m1.inputs[1]); Lk.new(trn.outputs[0], m1.inputs[2])
-m2 = N.new("ShaderNodeMixShader"); m2.inputs[0].default_value = VEIL; Lk.new(m1.outputs[0], m2.inputs[1]); Lk.new(see.outputs[0], m2.inputs[2])
-# graphite on top
-tt = image_node(vm, "trace.png", "CLIP")
-gra = N.new("ShaderNodeBsdfPrincipled"); gra.inputs["Base Color"].default_value = (0.05, 0.055, 0.065, 1); gra.inputs["Roughness"].default_value = 0.38; gra.inputs["Metallic"].default_value = 0.35
-m3 = N.new("ShaderNodeMixShader"); Lk.new(tt.outputs["Alpha"], m3.inputs[0]); Lk.new(m2.outputs[0], m3.inputs[1]); Lk.new(gra.outputs[0], m3.inputs[2])
-Lk.new(m3.outputs[0], out.inputs[0])
-vel = grid("vellum", vx0, vx1, vy0, vy1, 70, 100, z=lift, uv=page_uv); vel.data.materials.append(vm)
-sol = vel.modifiers.new("t", "SOLIDIFY"); sol.thickness = 0.08 * MM
+# ---------------------------------------------------------------- the tracing paper: taped down over the page, its left edge lifting off the print
+ROLL = float(os.environ.get("ROLL", .15)); BACK = math.radians(float(os.environ.get("BACK", 104))); N = Vector((-1, float(os.environ.get("LEAN", .30)))).normalized(); S0 = float(os.environ.get("FROM", 1.15))
+X1, Y0, Y1 = 1.46, -1.95, 1.64
+def lies(x, y):
+    s = N.x * x + N.y * y - S0; z = .007 + rest(max(-1.04, min(1.04, x)), max(-1.48, min(1.48, y))) + .0035 * (1 + soft(x + 5, y, 1.1)) + .002 * soft(x, y, 4)
+    if s <= 0: return Vector((x, y, z + .026 * math.exp(s / .16)))
+    r = ROLL * (1 + .14 * soft(y, 1, .7)); t = s / r; q = Vector((x, y)) - N * s + N * (r * math.sin(t))
+    return Vector((q.x, q.y, z + .026 + r * (1 - math.cos(t))))
+def left(y): return (S0 + ROLL * BACK * (1 + .05 * soft(y, 2, .5)) - N.y * y) / N.x                       # where the sheet was cut
+film = Mat("tracing", Base_Color=(.90, .925, .96), Roughness=.46, Specular_IOR_Level=.42); t, n = film.t, film.node
+crinkle = film.noise(3.2, 5, .6); cloud = film.noise(26, 5, .65); normal = film.bump(crinkle, .30, .012, film.bump(film.noise(260, 3), .10, .001)); film.set(Normal=normal)
+through = n("BsdfTranslucent", None, {0: (.93, .95, .98, 1)}); clear = n("BsdfTransparent", None, {0: (.95, .97, 1.0, 1)})
+body = n("MixShader", None, {0: .46, 1: film.b.outputs[0], 2: through.outputs[0]})
+sheet = n("MixShader", None, {0: film.math("ADD", .75, film.math("MULTIPLY", cloud, .12)), 1: body.outputs[0], 2: clear.outputs[0]})
+lead = n("BsdfPrincipled", None, Base_Color=(.052, .056, .072, 1), Roughness=.44, Metallic=.28, Normal=normal)
+drawn = n("MixShader", None, {0: film.image(f"{T}/trace.png", film.coords("UV"), color=False, ext="CLIP"), 1: sheet.outputs[0], 2: lead.outputs[0]}); film.surface(drawn.outputs[0])
+nu, nv = 320, 180; vs, us = [], []
+for j in range(nv + 1):
+    for i in range(nu + 1): y = Y0 + (Y1 - Y0) * j / nv; x = left(y) + (X1 - left(y)) * i / nu; vs.append(lies(x, y)); us.append(page_uv(x, y))
+mesh("tracing", vs, [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)], film, uvs=us)
 
-# ---- a pencil, its body in the section's glass slate
-def hexprism(name, length, flats, mat):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=flats / 2 / math.cos(math.pi / 6) * MM, depth=length * MM); o = bpy.context.object; o.name = name
-    bv = o.modifiers.new("b", "BEVEL"); bv.width = 0.35 * MM; bv.segments = 2; o.data.materials.append(mat)
-    for p in o.data.polygons: p.use_smooth = False
-    return o
-body_m, _ = principled("lacquer", (0.06, 0.16, 0.2), 0.28, **{"Coat Weight": 0.6})
-wood_m, _ = principled("cedar", (0.62, 0.45, 0.3), 0.7)
-lead_m, _ = principled("graphite", (0.04, 0.04, 0.045), 0.32, **{"Metallic": 0.6})
-pencil = bpy.data.objects.new("pencil", None); sc.collection.objects.link(pencil)
-b = hexprism("body", 150, 7.0, body_m); b.parent = pencil
-bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=3.6 * MM, radius2=0.9 * MM, depth=17 * MM, location=(0, 0, (75 + 8.5) * MM)); c = bpy.context.object; c.data.materials.append(wood_m); c.parent = pencil
-bpy.ops.mesh.primitive_cone_add(vertices=48, radius1=0.9 * MM, radius2=0.12 * MM, depth=3.2 * MM, location=(0, 0, (75 + 17 + 1.6) * MM)); g = bpy.context.object; g.data.materials.append(lead_m); g.parent = pencil
-for o in (c, g):
-    for p in o.data.polygons: p.use_smooth = True
-pencil.location = vec("PENCIL", "0.07,-0.115,0.0042"); pencil.rotation_euler = (0, math.radians(90), math.radians(float(env("PENROT", 152))))
+# ---------------------------------------------------------------- the pencil: six flats, turned to a point in a sharpener, which is what scallops the paint
+R, CONE, LONG = .0375, .235, 1.55
+lac = Mat("lacquer", Coat_Weight=.7, Coat_Roughness=.12, Roughness=.35); wear = lac.noise(14, 6, .7); lac.set(Base_Color=lac.mix(lac.step(wear, .66, .82), (.020, .105, .125), (.05, .17, .19)), Normal=lac.bump(lac.noise(30, 4), .06, .002))
+cedar = Mat("cedar", Roughness=.62, Specular_IOR_Level=.3); ring = cedar.noise(26, 5, .6, cedar.coords("Object", (.5, 5, 5))); cedar.set(Base_Color=cedar.mix(ring, (.50, .30, .17), (.74, .53, .35)), Normal=cedar.bump(ring, .3, .003))
+core = Mat("lead", Base_Color=(.045, .047, .055), Roughness=.34, Metallic=.5); NA, NL = 480, 260; pv, pf, kinds = [], [], []
+for j in range(NL + 1):
+    s = CONE * 1.35 * (j / NL) if j < NL else LONG                                                       # finely where it is cut, then one long flat
+    for i in range(NA):
+        g = 2 * math.pi * i / NA; flat = R * math.cos(math.pi / 6) / math.cos((g % (math.pi / 3)) - math.pi / 6); flat = min(flat, R * .985)
+        cone = .0016 + (R * .97 - .0016) * s / CONE + .0006 * noise.noise(Vector((g * 3, s * 40, 2))); rr = min(flat, cone); kinds.append((cone < flat, s)); pv.append((s, rr * math.cos(g), rr * math.sin(g)))
+for j in range(NL):
+    for i in range(NA): k = (i + 1) % NA; pf.append((j * NA + i, j * NA + k, (j + 1) * NA + k, (j + 1) * NA + i))
+pf.append(tuple(range(NA))[::-1]); pencil = mesh("pencil", pv, pf, lac)
+for m in (cedar, core): pencil.data.materials.append(m.m)
+for f, poly in zip(pf, pencil.data.polygons): cone, s = kinds[f[0]]; poly.material_index = (2 if s < CONE * .27 else 1) if cone and kinds[f[2 if len(f) == 4 else 0]][0] else 0
+px, py = (float(v) for v in os.environ.get("PENCIL", ".42,.52").split(",")); pencil.location = (px, py, .056 + R * .9); pencil.rotation_euler = (math.radians(12), math.radians(1.2), math.radians(float(os.environ.get("TURN", -27))))
 
-# ---- light: a big soft window to the upper left, a low fill from the right
-bpy.ops.object.light_add(type="AREA", location=tuple(vec("KEYPOS", "-0.55,0.35,0.55"))); key = bpy.context.object
-key.data.shape = "DISK"; key.data.size = float(env("KEYS", 0.5)); key.data.energy = float(env("KEY", 40)); key.data.color = (1.0, 0.98, 0.95)
-key.rotation_mode = "QUATERNION"; key.rotation_quaternion = (Vector((0, 0, 0)) - key.location).to_track_quat("-Z", "Y")
-bpy.ops.object.light_add(type="AREA", location=(0.6, -0.3, 0.25)); fill = bpy.context.object
-fill.data.size = 0.8; fill.data.energy = float(env("FILL", 8)); fill.data.color = (0.9, 0.93, 1.0)
-fill.rotation_mode = "QUATERNION"; fill.rotation_quaternion = (Vector((0, 0, 0)) - fill.location).to_track_quat("-Z", "Y")
-w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
-w.node_tree.nodes["Background"].inputs[0].default_value = (0.8, 0.84, 0.92, 1); w.node_tree.nodes["Background"].inputs[1].default_value = float(env("SKY", 0.35))
-
-cd = bpy.data.cameras.new("c"); cd.lens = float(env("LENS", 50)); cd.clip_start = 0.01
-cam = bpy.data.objects.new("c", cd); sc.collection.objects.link(cam); sc.camera = cam
-cam.location = vec("CAM", "0.03,-0.40,0.25")
-ct = bpy.data.objects.new("ct", None); sc.collection.objects.link(ct); ct.location = vec("TGT", "0.01,-0.01,0.0")
-tr = cam.constraints.new("TRACK_TO"); tr.target = ct; tr.track_axis = "TRACK_NEGATIVE_Z"; tr.up_axis = "UP_Y"
-cd.dof.use_dof = True; cd.dof.focus_distance = (cam.location - vec("FOCUS", "0.01,-0.03,0.0")).length; cd.dof.aperture_fstop = float(env("FSTOP", 4))
-
-sc.render.engine = "CYCLES"; cy = sc.cycles; cy.device = "CPU"; cy.samples = SPP; cy.use_denoising = True
-cy.max_bounces = 12; cy.transparent_max_bounces = 16; cy.sample_clamp_indirect = 20
-sc.render.resolution_x = W; sc.render.resolution_y = H
-sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = float(env("EXPO", 0.0))
-sc.render.image_settings.file_format = "PNG"; sc.render.filepath = OUT
-bpy.ops.render.render(write_still=True)
+# ---------------------------------------------------------------- light: a low sun from the left through a window, a blue room behind
+SUN = tuple(float(v) for v in os.environ.get("SUN", "-.88,.55,.36").split(","))
+sun(SUN, float(os.environ.get("KEY", 13)), (1, .83, .64), 1.0); sky((.56, .68, .96), (.36, .36, .40), float(os.environ.get("SKY", .38)))
+shade([[(-6, 2.35), (6, 1.35), (6, 6), (-6, 6)], [(-1.62, -4), (-1.42, -4), (-.42, 4), (-.62, 4)], [(.80, -4), (1.00, -4), (2.0, 4), (1.8, 4)], [(-6, -.62), (6, -1.62), (6, -1.80), (-6, -.80)]], SUN, 9)
+area((-3.0, 2.0, 2.6), (0, .4, 0), 2.6, float(os.environ.get("FILL", 18)), (.86, .92, 1.0))
+CAM = [tuple(float(v) for v in os.environ.get(k, d).split(",")) for k, d in (("CAM", "-.55,-2.35,3.0"), ("AT", "-.02,.74,0"), ("SHARP", ".05,.78,.04"))]
+camera(CAM[0], CAM[1], float(os.environ.get("LENS", 58)), float(os.environ.get("FSTOP", 5.6)), CAM[2])
+finish(sc, float(os.environ.get("EXPO", -.16)), os.environ.get("LOOK", "AgX - High Contrast"))

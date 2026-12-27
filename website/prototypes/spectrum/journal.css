@@ -154,7 +154,7 @@ a.issue:hover { color: var(--lead-deep); }
 
 .pull { margin: 2em 0; padding: 0 0 0 26px; border-left: 2px solid var(--lead); font-family: var(--f-display); font-style: italic; font-size: var(--d3); line-height: 1.22; color: var(--ink); max-width: 22em; text-wrap: balance; }
 
-.callout { margin: 2.2em 0; padding: 26px 28px; max-width: 32em; border-radius: 4px; background: rgba(255, 255, 255, .34); border: 1px solid var(--lead-soft); box-shadow: var(--lie); }
+.callout { margin: 2.2em 0; padding: 26px 28px; border-radius: 4px; background: rgba(255, 255, 255, .34); border: 1px solid var(--lead-soft); box-shadow: var(--lie); }
 .callout h3 { font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: var(--d2); line-height: 1.15; margin: 8px 0 10px; color: var(--lead-deep); }
 .callout p { margin: 0; font-family: var(--f-text); font-size: 18px; line-height: 1.55; color: var(--ink-2); }
 .callout .kicker { color: var(--lead); }
@@ -338,10 +338,17 @@ a.issue:hover { color: var(--lead-deep); }
 .jx-say { grid-column: 1 / -1; font-family: var(--f-display); font-style: italic; font-weight: var(--serif-w, 500); font-size: clamp(34px, 5vw, 76px); line-height: 1.02; letter-spacing: -.015em; text-wrap: balance; max-width: 15em; padding-bottom: clamp(20px, 3vw, 44px); }
 :is(.p1, .p2, .p5, .p9, .p10) .jx-ex { font-size: clamp(17px, 1.35vw, 19.5px); }
 .p1 { grid-column: 1 / -1; }
-.p1 a { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 56px); align-items: end; }
+.p1 a { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 4vw, 56px); }
 .p1 .jx-pic { margin-left: calc(-1 * max(var(--gutter), (100vw - var(--maxw)) / 2 + var(--gutter))); height: clamp(420px, 44vw, 820px); }
 .p1 .jx-pic img { height: 100%; aspect-ratio: auto; }
-.p1 .jx-copy { gap: 18px; padding-bottom: 6px; }
+/* the newest essay: its name level with the top of the picture, and its first lines at the foot */
+.p1 .jx-copy { gap: 18px; align-content: stretch; grid-template-rows: auto auto auto 1fr; padding-block: 4px 6px; }
+.jx-foot { display: grid; align-items: end; }   /* what the name and its line leave free: the opening moves in here and never climbs over them */
+.jx-begin { position: sticky; bottom: 26px; display: grid; gap: .5em; max-width: 27em; padding-top: 16px; border-top: var(--rule-3); font: 400 clamp(17px, 1.3vw, 19px)/1.62 var(--f-text); color: var(--ink-2); }   /* sits at the foot of the picture; while that is below the window, at the foot of the window */
+.jx-begin .text-link { margin-top: 10px; color: var(--ink); }
+.jx-begin .text-link svg { transition: transform .3s; }
+.jx-entry a:hover .jx-begin svg { transform: translateX(4px); }
+.is-some .jx-foot { display: none; }
 .p1 .jx-title { font-size: clamp(44px, 5.8vw, 96px); line-height: .94; }
 :is(.p2, .p9) .jx-title { font-size: clamp(32px, 3.4vw, 52px); line-height: 1; }
 .p2 { grid-column: 1 / 6; }
@@ -364,10 +371,12 @@ a.issue:hover { color: var(--lead-deep); }
 .p13 { grid-column: 10 / 13; }
 /* one subject: the same essays in an even row, each picture the same size */
 .is-some .jx-entry { grid-column: span 4; margin-top: 0; padding-top: 0; border-top: 0; align-self: start; }
+@media (min-width: 961px) { .is-some:has(> :nth-child(4 of :not([hidden]))):not(:has(> :nth-child(5 of :not([hidden])))) .jx-entry { grid-column: span 3; } }   /* four stand in one row */
 .is-some .jx-entry a { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .is-some .jx-pic { margin: 0; height: auto; }
 .is-some .jx-pic img { height: auto; aspect-ratio: 9 / 11; }
 .is-some .jx-title { font-size: var(--d3); line-height: 1.04; }
+.is-some .jx-entry .jx-ex { font-size: 16px; }
 .is-some .jx-copy { gap: 10px; }
 .is-some .jx-say { display: none; }
 :root[data-lang="zh"] .jx-subjects button { font-weight: 600; font-size: clamp(18px, 1.5vw, 21px); }
@@ -375,7 +384,7 @@ a.issue:hover { color: var(--lead-deep); }
 :root[data-lang="zh"] .jx-title { font-size: var(--d1); line-height: 1.4; }
 :root[data-lang="zh"] :is(.p2, .p9, .p10) .jx-title { font-size: var(--d3); line-height: 1.3; }
 :root[data-lang="zh"] .p5 .jx-title { font-size: var(--d2); }
-:root[data-lang="zh"] .p1 .jx-title { font-size: var(--d5); line-height: 1.22; }
+:root[data-lang="zh"] .p1 .jx-title { font-size: clamp(36px, 3.6vw, 58px); line-height: 1.22; }
 :root[data-lang="zh"] .is-some .jx-title { font-size: var(--d1); line-height: 1.38; }
 :root[data-lang="zh"] .jx-say { font-family: "Zhuque Fangsong", "Noto Serif SC", serif; font-style: normal; font-weight: 400; font-size: clamp(27px, 3.7vw, 56px); line-height: 1.35; letter-spacing: 0; }
 
@@ -404,6 +413,11 @@ a.issue:hover { color: var(--lead-deep); }
   :is(.p1, .p5, .p10) { grid-column: 1 / -1; }
   .p1 .jx-pic { height: auto; }
   .p1 .jx-pic img { aspect-ratio: 9 / 10; }
+  /* a picture left over at the end of its row takes the whole row, its words beside it: no hole in the page */
+  .jx-list:not(.is-some) > :is(.p4, :last-child), .is-some > :nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])) { grid-column: 1 / -1; }
+  .jx-list:not(.is-some) > :is(.p4, :last-child) a, .is-some > :nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])) a { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(18px, 2.2vw, 32px); align-items: end; }
+  .jx-list:not(.is-some) > :is(.p4, :last-child) img, .is-some > :nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])) .jx-pic img { aspect-ratio: 5 / 4; }
+  .jx-list:not(.is-some) > .p4 .jx-pic { order: 2; }
   .jx-premise { grid-template-columns: 1fr; }
 }
 /* a phone: the large ones fill the page, the others are a line each with a small picture */
@@ -415,6 +429,10 @@ a.issue:hover { color: var(--lead-deep); }
   .jx-list:not(.is-some) :is(.p1, .p5, .p10) a { grid-template-columns: minmax(0, 1fr); }
   .p1 .jx-pic { margin-inline: calc(-1 * var(--gutter)); }
   .p1 .jx-pic img { aspect-ratio: 1; }
+  .jx-foot { display: none; }
+  .jx-list > :is(.p4, :last-child) .jx-pic { order: 0 !important; }
+  .jx-list > :is(.p4, :last-child) .jx-pic img { aspect-ratio: 9 / 11 !important; }
+  .jx-list:not(.is-some) > :is(.p4, :last-child) a, .is-some > :nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])) a { grid-template-columns: 34% minmax(0, 1fr); gap: 18px; align-items: start; }
   .is-some .jx-pic { margin-inline: 0; }
   :is(.p2, .p9) .jx-title, .is-some .jx-title { font-size: 26px; line-height: 1.06; }
   :root[data-lang="zh"] :is(.p2, .p9) .jx-title, :root[data-lang="zh"] .is-some .jx-title { font-size: 20px; line-height: 1.4; }
@@ -490,7 +508,7 @@ a.issue:hover { color: var(--lead-deep); }
 :root[data-lang="zh"] .ratio .rt-frac, :root[data-lang="zh"] .studies .s-name { font-weight: 600; font-size: 20px; line-height: 1.5; }
 :root[data-lang="zh"] .studies .s-v, :root[data-lang="zh"] .rt-log li { line-height: 1.7; }
 :root[data-lang="zh"] .essay-text .sources .src-h { font-weight: 500; font-size: 12px; line-height: 1.4; letter-spacing: .08em; }
-.essay-text .sources .notes-list { columns: 1; }
+.essay-text .sources .notes-list { columns: 1; text-align: start; }   /* names, titles and addresses: justified, they are full of holes */
 /* a phone column is too narrow to justify Chinese mixed with Latin words: Safari stretches the spaces around them */
 @media (max-width: 620px) { :root[data-lang="zh"] .essay-text .prose { text-align: start; } }
 
@@ -862,7 +880,7 @@ a.issue:hover { color: var(--lead-deep); }
    essay.js sets data-margin while the margin is wide enough for them (larger text makes it narrower) */
 .sn { display: none; }
 @media (min-width: 1240px) {
-  .es .prose[data-margin] .sn { --w: min(236px, calc(100cqw - 100% - 48px)); display: block; float: right; clear: right; width: var(--w); margin: .35em calc(-48px - var(--w)) 18px 24px; padding: 0; font: 400 12px/1.5 var(--f-ui); letter-spacing: 0; text-align: left; text-indent: 0; color: var(--ink-3); user-select: none; -webkit-user-select: none; transition: color .2s; overflow-wrap: anywhere; }
+  .es .prose[data-margin] .sn { --w: min(236px, calc(100cqw - 100% - 48px)); display: block; float: right; clear: right; width: var(--w); margin: .35em calc(-48px - var(--w)) 18px 24px; padding: 0; font: 400 12px/1.5 var(--f-ui); letter-spacing: 0; text-align: left; text-indent: 0; white-space: normal; color: var(--ink-3); user-select: none; -webkit-user-select: none; transition: color .2s; overflow-wrap: anywhere; }
   .es .prose[data-margin] .sn b { display: inline-block; margin-right: 7px; font: 500 12px/1 var(--f-mono); color: var(--lead); }
   .es .prose[data-margin] .sn a { color: inherit; text-decoration: none; }
   .es .prose[data-margin] .sn a:hover { color: var(--lead-deep); text-decoration: underline; text-underline-offset: .25em; }
@@ -883,8 +901,8 @@ a.issue:hover { color: var(--lead-deep); }
 .cp-pill:focus-visible { outline: 2px solid var(--lead); outline-offset: 2px; }
 .cp-pill[hidden] { display: none; }
 
-/* a phone's contents: a button over the text, a sheet from below */
-.toc-btn { position: fixed; z-index: 25; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 500 14px/1 var(--f-ui); cursor: pointer; box-shadow: var(--float); }
+/* a phone's contents: a button in the corner, clear of the middle of the text, and a sheet from below */
+.toc-btn { position: fixed; z-index: 25; right: max(var(--gutter), env(safe-area-inset-right, 0px)); bottom: max(18px, env(safe-area-inset-bottom, 0px)); display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 500 14px/1 var(--f-ui); cursor: pointer; box-shadow: var(--float); }
 .toc-btn[hidden] { display: none; }
 .toc-btn-no { font: 400 12px/1 var(--f-mono); opacity: .74; }
 .toc-btn:focus-visible { outline: 2px solid var(--lead); outline-offset: 3px; }
@@ -905,7 +923,7 @@ html:has(.toc-sheet[open]) { overflow: hidden; }
 }
 @keyframes sheet-in { from { transform: translateY(60%); } }
 @keyframes sheet-dim { from { opacity: 0; } }
-@keyframes pill-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+@keyframes pill-in { from { opacity: 0; transform: translateY(14px); } }
 
 /* the end of an essay is the next one, open on its cover: the same halves as its own first screen */
 .nx a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: min(88svh, 60vw); color: var(--ink); text-decoration: none; }
@@ -975,7 +993,7 @@ html:has(.toc-sheet[open]) { overflow: hidden; }
 .hr-axis > span:last-child { justify-content: flex-end; }
 /* 3 and 5 turned round zero */
 .flip { border-top: var(--rule-2); padding-top: 20px; }
-.fl-line { position: relative; aspect-ratio: 12 / 5.35; margin-bottom: 44px; border-bottom: 1px solid var(--ink); }
+.fl-ruler { position: relative; aspect-ratio: 12 / 5.35; margin-bottom: 44px; border-bottom: 1px solid var(--ink); }
 .fl-arc { position: absolute; left: calc(50% - var(--r)); bottom: 0; width: calc(2 * var(--r)); aspect-ratio: 2; border: 1px solid var(--lead-line, var(--hair-2)); border-bottom: 0; border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
 .fl-arc::before { content: ""; position: absolute; left: -4.5px; bottom: 1px; border: 4.5px solid transparent; border-top: 8px solid var(--lead); border-bottom: 0; }
 .fl-op { position: absolute; left: 50%; bottom: 25%; transform: translateX(-50%); font: 400 23px/1.2 var(--f-display); font-variant-numeric: lining-nums; white-space: nowrap; color: var(--ink-2); }

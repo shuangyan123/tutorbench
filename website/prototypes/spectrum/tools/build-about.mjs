@@ -209,7 +209,7 @@ function aboutPage() {
   const faqPairs = siteFaq(benchmark, "en").map((entry, i) => [entry, faqZh[i]]);
   const body = `<main id="main" class="ab">
   <header class="ab-head">
-    <h1 class="essay-title" id="about-title">${bi(`A model can know <br>the answer <em>without being <br>a good tutor.</em>`, `模型可以<wbr>知道答案<wbr><em>${esc(Z("without being"))}<wbr>${esc(Z("a good tutor.")).replace(" ", "&nbsp;")}</em>`)}</h1>
+    <h1 class="essay-title" id="about-title">${bi(`A model can know <br>the answer <em>without being <br>a good tutor.</em>`, `<span class="nw">模型可以知道答案</span><br><em>${esc(Z("without being"))}<wbr>${esc(Z("a good tutor.")).replace(" ", "&nbsp;")}</em>`)}</h1>
     <figure class="ab-plate">
       <img fetchpriority="high" src="../assets/about/press.webp" srcset="../assets/about/press-900.webp 900w, ../assets/about/press.webp 1600w, ../assets/about/press-2x.webp 3840w" sizes="(max-width: 860px) 150vw, 100vw" alt="${esc(ABOUT_COVER[0])}" width="1600" height="960" data-alt-en="${esc(ABOUT_COVER[0])}" data-alt-zh="${esc(ABOUT_COVER[1])}">
       <figcaption>${bi("Five inks on one roller, blending across the line as the five dimensions do across one reply.", "五种墨在同一根墨辊上，沿着一行字彼此相融，正如五个维度在同一条回复里交织。")}</figcaption>
@@ -248,7 +248,7 @@ function aboutPage() {
   <section class="wrap ab-hold" aria-labelledby="about-principles-title">
     <h2 class="kicker" id="about-principles-title">${biE("What we believe")}</h2>
     <div class="ab-principles">
-      ${PRINCIPLES.map(([h, p]) => `<article><h3>${run(h)}</h3>${biPE("p", "", p)}</article>`).join("\n      ")}
+      ${PRINCIPLES.map(([h, p]) => `<article><h3>${run(h).replace(/ (over [^<]+)/u, " <span>$1</span>").replace(/(胜过[^<]+)/u, "<span>$1</span>")}</h3>${biPE("p", "", p)}</article>`).join("\n      ")}
     </div>
     <p class="cx-actions"><a class="text-link" href="../charter/index.html">${bi("Read the Teachometry Charter", "阅读 Teachometry 宪章")} ${ARROW}</a></p>
   </section>
@@ -479,7 +479,7 @@ const mailButton = (cls, label) => [["en", W.hero.mailSubject, label], ["zh", Z(
 
 /* the four things a useful first email covers (WORK_WITH_US.discuss.checklist), as the beginnings of its
    four sentences; about.js puts the answers into the email the button opens */
-const BLANKS = [["We are building", "我们在做"], ["We want to find out", "我们想知道"], ["Our time and budget:", "时间和预算："], ["Please keep in mind", "需要注意的是"]];
+const BLANKS = [["We are building", "我们在做"], ["We want to find out", "我们想知道"], ["Our time and budget", "时间和预算"], ["Please keep in mind", "需要注意的是"]];
 
 function workPage() {
   const body = `<main id="main" class="wk">

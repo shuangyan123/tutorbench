@@ -53,7 +53,11 @@
     }
     return pending[lang];
   }
-  function fold(s) { return String(s).normalize("NFKC").toLowerCase(); }
+  // every character keeps its place ("…" would become three dots), so that a word found in the folded text is marked where it stands
+  function fold(s) {
+    var text = String(s), low = text.toLowerCase();
+    return (low.length === text.length ? low : text).replace(/[^ -~\u4e00-\u9fff]/gu, function (c) { var n = c.normalize("NFKC").toLowerCase(); return n.length === c.length ? n : c; });
+  }
   function terms(q) { return fold(q).split(/[\s,，、。;；]+/).filter(Boolean).slice(0, 8); }
   function count(hay, term) { var n = 0, i = hay.indexOf(term); while (i !== -1 && n < 9) { n++; i = hay.indexOf(term, i + term.length); } return n; }
   function search(pages, q) {
@@ -155,14 +159,14 @@
     dlg.querySelector(".srch-close").textContent = w.close;
     if (!input.value) { status.textContent = w.hint; places(); }
   }
-  function places(few) {
+  function places() {
     var zhNow = zh(), b = base(), w = t();
     var lead = zhNow && root.hasAttribute("data-route-lang") ? "zh-cn/" : "";
     shown = []; look.textContent = "";
     dlg.removeAttribute("data-found");
     list.classList.add("srch-places");
     list.setAttribute("aria-label", w.go);
-    list.innerHTML = PLACES.slice(0, few || PLACES.length).map(function (p) {
+    list.innerHTML = PLACES.map(function (p) {
       return '<li><a href="' + esc(new URL(lead + p[0], b).pathname) + '"><img src="' + esc(picture({ u: p[0] })) + '" alt="" width="600" height="684" decoding="async"><b>' + esc(p[zhNow ? 2 : 1]) + "</b></a></li>";
     }).join("");
   }
@@ -188,7 +192,7 @@
       if (input.value.trim() !== q) return false;
       var hits = search(pages, q), ts = terms(q), b = base();
       status.textContent = hits.length ? (hits.length === 1 ? w.one : w.many.replace("{n}", hits.length)) : w.none.replace("{q}", q);
-      if (!hits.length) { places(3); return false; }
+      if (!hits.length) { places(); return false; }
       list.classList.remove("srch-places"); list.removeAttribute("aria-label");
       // groups stand in the order of their best page
       var groups = [], at = {};

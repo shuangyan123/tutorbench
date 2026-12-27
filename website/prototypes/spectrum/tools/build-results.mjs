@@ -63,8 +63,8 @@ function table() {
   const mf = new Set(models.fields), has = (f) => mf.has(f);
   const lead = ["rank", "model", "overallTutorCapabilityScore"], five = benchmark.dimensions.score, last = ["cost", "latencyMs", "promptVersion"].filter(has);
   for (const f of [...lead, ...five, ...last]) if (!WILL_SAY[f]) throw new Error(`results: say in plain words what ${f} will hold`);
-  const th = (f, i) => `<th scope="col" data-schema-field="${f}">${i === undefined ? "" : `<img src="../assets/gems/gem-${i}.webp" alt="" width="96" height="96" loading="lazy" decoding="async">`}${f === "rank" ? bi("Place", "名次") : fl(FIELD, f)}</th>`;
-  const td = (f) => `<td>${bi(...WILL_SAY[f])}</td>`;
+  const th = (f, i) => `<th scope="col" role="columnheader" data-schema-field="${f}">${i === undefined ? "" : `<img src="../assets/gems/gem-${i}.webp" alt="" width="96" height="96" loading="lazy" decoding="async">`}${f === "rank" ? bi("Place", "名次") : fl(FIELD, f)}</th>`;
+  const td = (f) => `<td role="cell">${bi(...WILL_SAY[f])}</td>`;
   const more = [
     [bi("By subject", "按学科"), Object.keys(benchmark.coverage.casesBySubject).map(tax)],
     [bi("By skill", "按能力"), Object.keys(benchmark.coverage.casesByCapabilityTag).slice(0, 6).map(tax), bi(`and ${Object.keys(benchmark.coverage.casesByCapabilityTag).length - 6} more`, `等 ${Object.keys(benchmark.coverage.casesByCapabilityTag).length} 项`)],
@@ -72,9 +72,9 @@ function table() {
   ];
   const joined = (list, tail) => `${list.join(bi(JOINT.en, JOINT.zh))}${tail ? `${bi(JOINT.en, "，")}${tail}` : ""}${bi(".", "。")}`;
   return `<div class="tbl-wrap rs-table-wrap" tabindex="0" aria-label="Scrollable future leaderboard schema" data-aria-label-en="Scrollable future leaderboard schema" data-aria-label-zh="未来排行榜的结构，可以横向滚动">
-        <table class="rs-table" data-result-schema="future-public-leaderboard">
-          <thead><tr>${lead.map((f) => th(f)).join("")}${five.map((f, i) => th(f, i)).join("")}${last.map((f) => th(f)).join("")}</tr></thead>
-          <tbody><tr>${[...lead, ...five, ...last].map(td).join("")}</tr></tbody>
+        <table class="rs-table" role="table" data-result-schema="future-public-leaderboard">
+          <thead role="rowgroup"><tr role="row">${lead.map((f) => th(f)).join("")}${five.map((f, i) => th(f, i)).join("")}${last.map((f) => th(f)).join("")}</tr></thead>
+          <tbody role="rowgroup"><tr role="row">${[...lead, ...five, ...last].map(td).join("")}</tr></tbody>
         </table>
       </div>
       <p class="rs-swipe"><span data-swipe-hint>${biE("Swipe sideways to see every column.", "可横向滑动查看全部列。")}</span></p>
@@ -114,7 +114,7 @@ function guide() {
   const dims = benchmark.dimensions.score;
   const traceLabel = (l) => TRACE.map((f) => (l === "zh-CN" ? Zor(FIELD[f], FIELD[f]) : FIELD[f]));
   const items = [
-    ["Same benchmark, same version", both((l) => L.formatModelComparison(COHORT, traceLabel(l), l))],
+    ["Same benchmark, same version", both((l) => L.formatModelComparison(COHORT, traceLabel(l), l).replace(/(\p{Script=Han}) (?=\p{Script=Han})/gu, "$1"))],
     ["Context matters", biE("Results belong to specific authored cases and benchmark scope. Model family, snapshot, access method, and generation identity must stay visible.")],
     ["Not a universal ranking", evidence("classroomBoundary")],
     ["Multiple dimensions", both((l) => L.formatDimensionReadingGuide(dims.map((d) => L.displayTaxonomyLabel(d, l)), l))],
@@ -278,7 +278,7 @@ const CHAIN = [
 /** the chart strip: the recorder's own paper (arcs, because its pen swings), and one ink line through
     seven stations. The heights are the station places in the drawing, not measurements. */
 const STATION = [104, 84, 96, 62, 74, 44, 54];
-function strip() {
+function strip(down = false) {
   const W = 1400, H = 150, at = (i) => (i + .5) / CHAIN.length * W;
   const arcs = Array.from({ length: 57 }, (_, i) => { const x = i * 25; return `<path d="M${x} 0Q${x + 20} ${H / 2} ${x} ${H}"${i % 4 ? "" : ' class="m"'}/>`; }).join("");
   const rows = Array.from({ length: 7 }, (_, i) => `<path d="M0 ${15 + i * 20}H${W}"${i % 3 ? "" : ' class="m"'}/>`).join("");
@@ -290,7 +290,10 @@ function strip() {
     const tremble = (Math.sin(x * .31) * .5 + Math.sin(x * .83 + 1) * .35 + Math.sin(x * 1.7 + 2) * .25) * 1.1 * Math.min(1, 4 * Math.abs(u - .5) * (1 - Math.abs(2 * u - 1)) + .25);
     pts.push(`${x} ${(ys[k] + (ys[k + 1] - ys[k]) * e + tremble).toFixed(1)}`);
   }
-  return `<svg class="tr-paper" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g>${arcs}${rows}</g><path class="ink" pathLength="1" d="M${pts.join("L")}"/></svg>`;
+  const drawing = `<g>${arcs}${rows}</g><path class="ink" pathLength="1" d="M${pts.join("L")}"/>`;
+  // on a narrow window the same paper hangs down the left of the names: along it is down, up on it is to the right
+  if (down) return `<svg class="tr-paper tr-down" viewBox="0 0 ${H} ${W}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><g transform="matrix(0 1 -1 0 ${H} 0)">${drawing}</g></svg>`;
+  return `<svg class="tr-paper" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">${drawing}</svg>`;
 }
 
 function trialsPage() {
@@ -321,8 +324,8 @@ function trialsPage() {
       ${biP("p", "jx-p", "Seven stations lie between a benchmark and one judgment. A record keeps all of them, so a reader can walk back from the last to the first.", "从基准到一个判断，中间有七站。一条记录把它们都留着，读的人可以从最后一站走回第一站。")}
     </div>
     <div class="tr-strip">
-      ${strip()}
-      <ol class="tr-chain">${CHAIN.map(([t, en, zh], i) => `<li style="--y:${STATION[i]}" tabindex="0"><i aria-hidden="true"></i><b>${G(t, t === "Trial" ? "评测记录" : t)}</b><p>${bi(en, zh)}</p></li>`).join("")}</ol>
+      ${strip()}${strip(true)}
+      <ol class="tr-chain">${CHAIN.map(([t, en, zh], i) => `<li style="--y:${STATION[i]};--n:${((i + .5) / CHAIN.length).toFixed(3)}" tabindex="0"><i aria-hidden="true"></i><b>${G(t, t === "Trial" ? "评测记录" : t)}</b><p>${bi(en, zh)}</p></li>`).join("")}</ol>
     </div>
   </section>
 

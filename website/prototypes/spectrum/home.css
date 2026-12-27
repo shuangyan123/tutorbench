@@ -480,6 +480,7 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
 .spec blockquote, .voice-in blockquote { font-variant-numeric: lining-nums; }
 .spec blockquote { align-self: center; min-height: 3.2em; display: grid; align-items: center; font-family: var(--f-display); font-style: italic; font-weight: var(--serif-w, 500); font-size: var(--d4); line-height: 1.16; letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
 .spec blockquote:lang(zh-CN) { font-family: "Noto Serif SC", var(--f-text); font-style: normal; font-weight: 600; font-size: var(--d2); line-height: 1.65; letter-spacing: 0; }
+.spec blockquote:lang(zh-CN), .voice-in blockquote:lang(zh-CN) { word-break: keep-all; }
 .spec-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px 24px; }
 .spec-state { font: 400 18px/1.5 var(--f-text); color: var(--ink-3); }
 .spec-state b { font-weight: 500; color: var(--ink); margin-right: 8px; }
@@ -662,7 +663,7 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
   font-family: var(--f-serif), serif; font-style: italic; font-weight: var(--serif-w); letter-spacing: -.02em; }
 :root[data-display="didone"] .nameplate { font-family: var(--f-serif), serif; font-optical-sizing: auto; font-weight: var(--serif-w); letter-spacing: var(--serif-np-ls);
   font-size: clamp(48px, calc((min(100vw, var(--maxw)) - 2 * var(--gutter)) / var(--serif-np-div)), 230px); }
-:root[data-display="didone"] .pq p { font-family: var(--f-serif), serif; font-optical-sizing: auto; }
+:root[data-display="didone"] .pq p { font-family: var(--f-serif), "Noto Serif SC", "Songti SC", serif; font-optical-sizing: auto; }
 :root[data-display="didone"][data-lang="zh"] .display, :root[data-display="didone"][data-lang="zh"] .h2, :root[data-display="didone"][data-lang="zh"] .pp-line {
   font-family: "Noto Serif SC", "Songti SC", serif; font-weight: 600; letter-spacing: 0; }
 @media print {

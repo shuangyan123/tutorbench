@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { runInNewContext } from "node:vm";
 import { join, posix } from "node:path";
 import { buildWebsite } from "../src/cli/website-build.js";
-import { journalFeed, keepLanguage, localizeMarkup, minifyCss, prefetchRules, searchRecord, shareCardCover, shareCardFor, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
+import { breakShortChinese, journalFeed, keepLanguage, keepTogether, localizeMarkup, minifyCss, prefetchRules, scaleWithWindow, searchRecord, shareCardCover, shareCardFor, sizesWithWindow, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
 import { arroganceSectionId, beyondWinningSectionId, journalEssaySectionId, learningAccessSectionId } from "../src/cli/blog-series.js";
 import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "../src/cli/indexnow.js";
 import { siteFaq } from "../src/site/faq.js";
@@ -190,7 +190,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       assert.ok(article.includes(`https://doi.org/${doi}`), `source link ${doi}`);
     }
     assert.ok(article.includes("assets/journal/podium.webp"), "cover plate");
-    assert.ok(stripTags(article, "").includes(locale ? "札记，第 9 篇，共 15 篇" : "Essays, 9 of 15"), "essay number");
+    assert.ok(asRead(article).includes(locale ? "札记，第 9 篇，共 15 篇" : "Essays, 9 of 15"), "essay number");
     const index = await page(`${locale}blog/index.html`);
     assert.ok(index.indexOf(`href="${winning}/"`) >= 0 && index.indexOf(`href="${winning}/"`) < index.indexOf(`href="${arrogance}/"`), "essays are listed newest first");
   }
@@ -230,7 +230,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const doi of essay.dois) assert.ok(article.includes(`https://doi.org/${doi}`), `${route}: source link ${doi}`);
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
-      assert.ok(stripTags(article, "").includes(locale ? `札记，第 ${essay.n} 篇，共 15 篇` : `Essays, ${essay.n} of 15`), "essay number");
+      assert.ok(asRead(article).includes(locale ? `札记，第 ${essay.n} 篇，共 15 篇` : `Essays, ${essay.n} of 15`), "essay number");
     }
     const order = [learn, progress, truth, winning];
     const at = (html: string, needle: (slug: string) => string) => order.map((slug) => html.indexOf(needle(slug)));
@@ -276,7 +276,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       for (const figure of essay.figures) assert.ok(article.includes(`class="${figure}"`), `${route}: figure ${figure}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
-      assert.ok(stripTags(article, "").includes(locale ? `札记，第 ${essay.n} 篇，共 15 篇` : `Essays, ${essay.n} of 15`), "essay number");
+      assert.ok(asRead(article).includes(locale ? `札记，第 ${essay.n} 篇，共 15 篇` : `Essays, ${essay.n} of 15`), "essay number");
     }
     const positions = [steps, limits, writing, learn].map((slug) => index.indexOf(`href="${slug}/"`));
     assert.ok(positions.every((position) => position >= 0), "Journal index: an essay is missing");
@@ -319,7 +319,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
       for (const link of essay.links) assert.ok(article.includes(`<a class="xref" href="${link}"`), `${route}: link ${link}`);
       for (const figure of essay.figures) assert.ok(article.includes(`class="${figure}"`), `${route}: figure ${figure}`);
       assert.ok(article.includes(`assets/journal/${essay.cover}.webp`), "cover plate");
-      const text = stripTags(article, "");
+      const text = asRead(article);
       assert.ok(text.includes(locale ? `札记，第 ${essay.n} 篇，共 15 篇` : `Essays, ${essay.n} of 15`), "essay number");
       assert.ok(text.includes(essay.cite[locale ? 1 : 0]!), `${route}: reference`);
       // the examples say that they are examples, and the essay says what it is not
@@ -337,7 +337,7 @@ test("public data and discovery files are unchanged by the redesign", async () =
     assert.ok(writingEn.includes(phrase), `${writing}: ${phrase}`);
   }
   const limitsZh = await page(`zh-cn/blog/${limits}/index.html`);
-  assert.ok(limitsZh.includes("不应成为给学生贴上永久标签的依据"), `${limits}: no permanent labels`);
+  assert.ok(asRead(limitsZh).includes("不应成为给学生贴上永久标签的依据"), `${limits}: no permanent labels`);
   // the Riemann hypothesis passage states what had been verified, and by whom, on the date it was written
   const truthEn = await page(`blog/${truth}/index.html`);
   for (const needle of ["https://alpo.ge/remark.pdf", "Lean FRO", "Mathlib", "peer review", "28 November 2026"]) assert.ok(truthEn.includes(needle), `Riemann passage: ${needle}`);
@@ -438,13 +438,13 @@ test("Work with us: one way in by email, in each language, with its limits kept 
     assert.ok(hero.includes('<span class="v" id="work-email-top">contact@teachometry.com</span>'), `${file}: address shown under the first button`);
     assert.ok(hero.includes('data-copy-text="contact@teachometry.com" aria-controls="work-email-top"'), `${file}: address can be copied`);
     assert.match(html, /class="nav-work" aria-current="page"/u, file);
-    assert.match(html, preview, `${file}: says what TutorBench cannot show yet`);
+    assert.match(asRead(html), preview, `${file}: says what TutorBench cannot show yet`);
     assert.match(html, /href="\.\.\/(?:\.\.\/)?methodology\/"/u, `${file}: links the methodology and its limits`);
     // no form, no checkout, no published price
     assert.doesNotMatch(withoutScripts(html), /<form\b|checkout|[$€£¥]\s?\d/iu, file);
   }
   assert.match(await page("work-with-us/index.html"), /See how your AI tutor/u);
-  assert.match(await page("zh-cn/work-with-us/index.html"), /讨论合作项目/u);
+  assert.match(asRead(await page("zh-cn/work-with-us/index.html")), /讨论合作项目/u);
   assert.match(await page("work-with-us/index.html"), /<link rel="alternate" hreflang="zh-Hans" href="https:\/\/example\.org\/tb\/zh-cn\/work-with-us\/">/u);
   // every page's menu leads to it first; Contact points there for project work
   for (const file of ["index.html", "zh-cn/about/index.html", "data/cases/index.html"]) assert.match(await page(file), /<a href="[^"]*work-with-us\/" class="nav-work"[^>]*>/u, file);
@@ -928,7 +928,7 @@ test("every essay offers Share at its start, in its own language, with nothing l
 const structuredData = (html: string): Record<string, unknown>[] =>
   [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gu)].map((match) => JSON.parse(match[1] ?? "{}") as Record<string, unknown>);
 // the only markup the FAQ puts inside its text: word breaks in Chinese questions, unbroken licence names
-const faqText = (html: string): string => html.replaceAll("<wbr>", "").replaceAll('<span class="ab-nobr">', "").replaceAll("</span>", "");
+const faqText = (html: string): string => html.replaceAll("<wbr>", "").replaceAll(/<span class="(?:ab-nobr|nw)">/gu, "").replaceAll("</span>", "").replaceAll("\u00a0", " ");
 
 test("the About page answers its questions on the page and as FAQPage data, in each language", async () => {
   const benchmark = JSON.parse(await readFile(join(spectrum, "public-data/benchmark.json"), "utf8")) as Parameters<typeof siteFaq>[0];
@@ -1042,10 +1042,10 @@ test("the home page shows the four newest essays, as its contents promise, and c
     const all = [...new Set([...index.matchAll(/<a href="([a-z0-9-]+)\/"/gu)].map((match) => match[1]))];
     assert.equal(all.length, 15, `${locale}Journal index`);
     assert.deepEqual(shown, all.slice(0, 4), `${locale}home: the four newest essays, newest first`);
-    assert.ok(home.includes(locale ? "全部 15 篇札记" : "All 15 essays"), `${locale}home: the link to the Journal counts every essay`);
+    assert.ok(asRead(home).includes(locale ? "全部 15 篇札记" : "All 15 essays"), `${locale}home: the link to the Journal counts every essay`);
     // issue 2 asks the question in its contents and answers it upside down at their foot
-    assert.ok(home.includes(locale ? "很多。札记里写的都是假设，也都这么标着。" : "Plenty. The essays are hypotheses, and say so."), `${locale}home: contents line`);
-    assert.ok((await page(`${locale}issues/1/index.html`)).includes(locale ? "四篇假设，和一次 60 秒评审。" : "Four hypotheses and a sixty-second review."), `${locale}issue 1: contents line`);
+    assert.ok(asRead(home).includes(locale ? "很多。札记里写的都是假设，也都这么标着。" : "Plenty. The essays are hypotheses, and say so."), `${locale}home: contents line`);
+    assert.ok(asRead(await page(`${locale}issues/1/index.html`)).includes(locale ? "四篇假设，和一次 60 秒评审。" : "Four hypotheses and a sixty-second review."), `${locale}issue 1: contents line`);
   }
 });
 
@@ -1090,6 +1090,8 @@ const removeAll = (text: string, pattern: RegExp, by: string): string => {
   } while (out !== before);
   return out;
 };
+/** a page's text as a reader reads it: without tags or marks for where a line may break, a space that may not break being a space */
+const asRead = (html: string): string => stripTags(html, "").replaceAll("\u00a0", " ").replaceAll("&nbsp;", " ");
 const stripTags = (text: string, by: string): string => removeAll(text, /<[^>]*>/gu, by);
 /** The page's visible text in its own language: scripts, styles, tags and the other language's spans dropped. */
 const textOf = (html: string, language: "en" | "zh"): string => stripTags(removeAll(html
@@ -1508,4 +1510,36 @@ test("sw.js keeps versioned files only, checks what it keeps, and never answers 
   assert.deepEqual([...store.keys()], [file]);
   assert.equal(await ask(later), answer);
   assert.deepEqual([...store.keys()], [later]);
+});
+
+test("a large window sets the page larger: measures count in the root's size, queries and hairlines do not", () => {
+  assert.equal(
+    scaleWithWindow(".a{padding:24px 1px;margin:-8px}@media (max-width: 860px){.a{width:calc(100% - 40px)}}"),
+    ".a{padding:1.5rem 1px;margin:-.5rem}@media (max-width: 860px){.a{width:calc(100% - 2.5rem)}}",
+  );
+  // a picture says so too, so that the sharper file is asked for; an icon's size and a query stay
+  assert.equal(
+    sizesWithWindow('<img sizes="(max-width: 640px) 40vw, 260px"><link sizes="32x32">'),
+    '<img sizes="(max-width: 640px) 40vw, max(260px, 130px + 8.125vw)"><link sizes="32x32">',
+  );
+});
+
+test("short Chinese breaks between phrases, long Chinese does not end on a word alone, and nothing is lost", async () => {
+  assert.equal(breakShortChinese("<!doctype html>\n<p>也不调用模型</p>"), "<!doctype html>\n<p>也不<wbr>调用模型</p>");
+  assert.equal(breakShortChinese("<h1>模型<wbr>可以知道</h1>"), "<h1>模型<wbr>可以知道</h1>", "breaks marked by hand are kept");
+  assert.match(breakShortChinese('<div class="prose"><p>能够回答问题，不等于真正促进了学习。</p></div>'), /真正<no-break>促进了学习。<\/no-break><\/p>/u);
+  assert.equal(breakShortChinese('<p><a class="cta">也不调用模型</a></p>'), '<p><a class="cta">也不调用模型</a></p>', "a row of boxes gets no box more");
+  assert.equal(breakShortChinese("<p><a>也不调用模型 <svg></svg></a></p>"), "<p><a>也不调用模型 <svg></svg></a></p>", "nor does a link with its icon");
+  assert.equal(breakShortChinese("<pre>也不调用模型</pre><p>1 < 2</p>"), "<pre>也不调用模型</pre><p>1 < 2</p>", "code and stray signs stay as written");
+  // sums, records, dates and counted things stay on one line; a line never starts with a dot
+  assert.equal(
+    keepTogether("<p>48 个案例 · 2026 年 12 月 7 日，2/3 + 1/3 = 1，RESEARCH-006</p>"),
+    '<p>48\u00a0个案例\u00a0· 2026\u00a0年 12\u00a0月 7\u00a0日，<no-break>2/3 + 1/3 = 1</no-break>，<no-break>RESEARCH-006</no-break></p>'
+      .replace("年 12", "年\u00a012").replace("月 7", "月\u00a07"),
+  );
+  for (const file of (await htmlFiles(spectrum)).filter((name) => name.startsWith("zh-cn/"))) {
+    const html = await page(file);
+    assert.ok(html.startsWith("<!doctype html>\n<html "), `${file}: starts as a page does`);
+    assert.equal(breakShortChinese(html).replaceAll("<wbr>", "").replaceAll(/<\/?no-break>/gu, ""), html.replaceAll("<wbr>", "").replaceAll(/<\/?no-break>/gu, ""), `${file}: only marks for line breaks are added`);
+  }
 });

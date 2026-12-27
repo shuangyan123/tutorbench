@@ -89,8 +89,19 @@
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
     svg.setAttribute("aria-hidden", "true");
     svg.setAttribute("class", "kg-lines");
-    edges.forEach(function (e) { e.path = document.createElementNS(NS, "path"); svg.appendChild(e.path); });
+    // the lines pass behind the names: a mask takes them out where words stand
+    var run = document.createElementNS(NS, "g"), mask = document.createElementNS(NS, "mask"), page = document.createElementNS(NS, "rect"), gaps = {};
+    mask.id = "kg-behind";
+    mask.setAttribute("maskUnits", "userSpaceOnUse");
+    page.setAttribute("fill", "#fff");
+    mask.appendChild(page);
+    Object.keys(nodes).forEach(function (id) { gaps[id] = mask.appendChild(document.createElementNS(NS, "rect")); gaps[id].setAttribute("rx", 7); });
+    run.setAttribute("mask", "url(#kg-behind)");
+    edges.forEach(function (e) { e.path = document.createElementNS(NS, "path"); e.path.setAttribute("pathLength", 1); run.appendChild(e.path); });
+    svg.appendChild(mask);
+    svg.appendChild(run);
     lanes.appendChild(svg);
+    function size(rect, x, y, w, h) { rect.setAttribute("x", x.toFixed(1)); rect.setAttribute("y", y.toFixed(1)); rect.setAttribute("width", w.toFixed(1)); rect.setAttribute("height", h.toFixed(1)); }
     // every curve leaves its dot to the right and arrives from the left
     function draw() {
       var box = lanes.getBoundingClientRect();
@@ -99,7 +110,11 @@
       Object.keys(nodes).forEach(function (id) {
         var r = $("i", nodes[id].el).getBoundingClientRect();
         at[id] = [r.left - box.left + r.width / 2, r.top - box.top + r.height / 2];
+        var t = $(".kn-t", nodes[id].el).getBoundingClientRect();
+        size(gaps[id], t.left - box.left - 5, t.top - box.top - 1, t.width + 10, t.height + 3);
       });
+      size(mask, 0, 0, box.width, box.height);
+      size(page, 0, 0, box.width, box.height);
       svg.setAttribute("viewBox", "0 0 " + box.width + " " + box.height);
       edges.forEach(function (e) {
         var a = at[e.from], b = at[e.to], dx = Math.max(24, (b[0] - a[0]) * 0.5);
