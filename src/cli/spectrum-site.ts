@@ -882,7 +882,12 @@ export function breakChineseTitles(html: string): string {
 /** Text that is kept as written: never broken by hand, never held together. */
 const AS_WRITTEN = "script|style|pre|code|kbd|samp|svg|math|head|title|textarea|select|template|noscript";
 const PIECE = new RegExp(`<!--[\\s\\S]*?-->|<![^>]*>|<(${AS_WRITTEN})\\b[\\s\\S]*?</\\1\\s*>|<(/?)([a-z][a-z0-9]*)\\b([^>]*)>|[^<]+|<`, "giu");
-const INLINE_TAGS: ReadonlySet<string> = new Set(["a", "abbr", "b", "button", "cite", "del", "em", "i", "mark", "q", "s", "small", "span", "strong", "sub", "sup", "time", "u"]);
+const INLINE_TAGS: ReadonlySet<string> = new Set(["a", "abbr", "b", "button", "cite", "del", "em", "i", "mark", "no-break", "q", "s", "small", "span", "strong", "sub", "sup", "time", "u"]);
+/**
+ * Labels laid out as a row of boxes: a link or a button with its icon, a card's tab. A mark set directly inside one would
+ * be a box of its own there, with the row's gap around it, so their own text carries none.
+ */
+const ROW_OF_BOXES = /(?:^|\s)(?:cta|text-link|bx-t|tag)(?:\s|$)/u;
 /** The most Chinese characters a text may have to be set by phrases: a caption, a label, a card's two or three lines. */
 const SHORT_CHINESE = 130;
 /**
@@ -892,7 +897,7 @@ const SHORT_CHINESE = 130;
  */
 export function breakShortChinese(html: string): string {
   interface Unit { readonly pieces: number[]; readonly justified: boolean; han: number; marked: boolean }
-  interface Open { readonly tag: string; readonly unit: Unit; readonly justified: boolean }
+  interface Open { readonly tag: string; readonly unit: Unit; readonly justified: boolean; readonly row: boolean }
   const pieces: string[] = [];
   const units: Unit[] = [];
   const unit = (justified: boolean): Unit => {
@@ -900,14 +905,14 @@ export function breakShortChinese(html: string): string {
     units.push(made);
     return made;
   };
-  const stack: Open[] = [{ tag: "", unit: unit(false), justified: false }];
+  const stack: Open[] = [{ tag: "", unit: unit(false), justified: false, row: false }];
   for (const match of html.matchAll(PIECE)) {
     const [piece, whole, closing, name, attributes = ""] = match;
     pieces.push(piece);
     const top = stack.at(-1) as Open;
     if (whole !== undefined || piece.startsWith("<!") || piece === "<") continue;
     if (name === undefined) {
-      top.unit.pieces.push(pieces.length - 1);
+      if (!top.row) top.unit.pieces.push(pieces.length - 1);
       top.unit.han += (piece.match(/\p{Script=Han}/gu) ?? []).length;
       continue;
     }
@@ -922,7 +927,9 @@ export function breakShortChinese(html: string): string {
     const classes = /\sclass="([^"]*)"/u.exec(attributes)?.[1]?.split(/\s+/u) ?? [];
     const own = !INLINE_TAGS.has(tag) || classes.includes("zh");
     const justified = top.justified || classes.includes("prose") || classes.includes("abs-text");
-    stack.push({ tag, unit: own ? unit(justified) : top.unit, justified });
+    const link = tag === "a" || tag === "button";
+    const row = ROW_OF_BOXES.test(classes.join(" ")) || (link && html.slice(match.index, html.indexOf(`</${tag}`, match.index)).includes("<svg"));
+    stack.push({ tag, unit: own ? unit(justified) : top.unit, justified, row });
   }
   for (const { pieces: own, han, marked, justified } of units) {
     const last = own.filter((index) => /\S/u.test(pieces[index] ?? "")).at(-1);
@@ -934,7 +941,7 @@ export function breakShortChinese(html: string): string {
     // a long text breaks where it likes, and still does not end on a word alone
     const parts = phrasesToTheEnd(pieces[last] ?? "");
     const end = parts.at(-1) ?? "";
-    if (parts.length > 1 && end.trimEnd().length < 7) pieces[last] = `${parts.slice(0, -1).join("")}<span class="nw">${end}</span>`;
+    if (parts.length > 1 && end.trimEnd().length < 7) pieces[last] = `${parts.slice(0, -1).join("")}<no-break>${end}</no-break>`;
   }
   return pieces.join("");
 }
@@ -947,9 +954,9 @@ const ONE_PIECE = new RegExp(String.raw`(?<![\w/.-])${TERM}(?: ?(?:[+×÷=−≠
 export function keepTogether(html: string): string {
   return html
     .replace(PIECE, (piece, whole: string | undefined, _closing, name: string | undefined) =>
-      whole !== undefined || name !== undefined || piece.startsWith("<") ? piece : piece.replace(ONE_PIECE, (found) => (/[ -]/u.test(found) ? `<span class="nw">${found}</span>` : found)).replace(/(?<=\S) · /gu, "\u00a0· ").replace(/(?<=\d) (?=\p{Script=Han})|(?<=\d[ \u00a0]?[年月]|[约第共]) (?=\d)/gu, "\u00a0"))
+      whole !== undefined || name !== undefined || piece.startsWith("<") ? piece : piece.replace(ONE_PIECE, (found) => (/[ -]/u.test(found) ? `<no-break>${found}</no-break>` : found)).replace(/(?<=\S) · /gu, "\u00a0· ").replace(/(?<=\d) (?=\p{Script=Han})|(?<=\d[ \u00a0]?[年月]|[约第共]) (?=\d)/gu, "\u00a0"))
     .replace(/<code( translate="no")?>(tutor-eval-v[^<\s]{1,16})<\/code>/gu, '<code class="nw"$1>$2</code>')
-    .replace(/([^\s<>;])(<a class="fn"[^>]*>[^<]*<\/a>)/gu, '<span class="nw">$1$2</span>');
+    .replace(/([^\s<>;])(<a class="fn"[^>]*>[^<]*<\/a>)/gu, '<no-break>$1$2</no-break>');
 }
 
 function redirectPage(target: string, output: string, zh: boolean, canonical?: string): string {

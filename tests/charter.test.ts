@@ -213,8 +213,8 @@ test("the published Charter pages show every paragraph of their edition, under s
   const { en, zh } = await editions();
   for (const [file, edition, locale] of [["charter/index.html", en, "en"], ["zh-cn/charter/index.html", zh, "zh-CN"]] as const) {
     // Chinese display lines carry <wbr> between words (breakChineseTitles) and hold their last words together
-    // (class nw, breakShortChinese): where a line may break, not text
-    const source = (await page(spectrum, file)).replaceAll("<wbr>", "").replace(/<span class="nw">([^<]*)<\/span>/gu, "$1");
+    // (no-break, breakShortChinese): where a line may break, not text
+    const source = (await page(spectrum, file)).replaceAll("<wbr>", "").replace(/<\/?no-break>/gu, "");
     // the sentences a revision wrote are marked, so the revision history can point at them: a mark, not text
     const WROTE = /<span class="ch-was" data-wrote="([^"]+)" data-s="\d+">([^<]+)<\/span>/gu;
     const versions = new Set(edition.revisions.map((revision) => revision.version ?? revision.date));

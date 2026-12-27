@@ -176,6 +176,7 @@ html { -webkit-tap-highlight-color: transparent; }
 .kicker { font: var(--label); color: var(--ink-3); }
 .nocase { font: 400 .84em/1.4 var(--f-mono); }   /* identifiers and file names stay in the code face inside a label */
 .nw { white-space: nowrap; }   /* a reading time or a date never breaks inside */
+no-break { white-space: nowrap; }   /* the same, set by the build (spectrum-site.ts): an element of its own, so that no page's rule for spans takes hold of it */
 
 .display {
   font-family: var(--f-head); font-weight: 500;

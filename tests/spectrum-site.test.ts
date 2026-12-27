@@ -1527,17 +1527,19 @@ test("a large window sets the page larger: measures count in the root's size, qu
 test("short Chinese breaks between phrases, long Chinese does not end on a word alone, and nothing is lost", async () => {
   assert.equal(breakShortChinese("<!doctype html>\n<p>也不调用模型</p>"), "<!doctype html>\n<p>也不<wbr>调用模型</p>");
   assert.equal(breakShortChinese("<h1>模型<wbr>可以知道</h1>"), "<h1>模型<wbr>可以知道</h1>", "breaks marked by hand are kept");
-  assert.match(breakShortChinese('<div class="prose"><p>能够回答问题，不等于真正促进了学习。</p></div>'), /真正<span class="nw">促进了学习。<\/span><\/p>/u);
+  assert.match(breakShortChinese('<div class="prose"><p>能够回答问题，不等于真正促进了学习。</p></div>'), /真正<no-break>促进了学习。<\/no-break><\/p>/u);
+  assert.equal(breakShortChinese('<p><a class="cta">也不调用模型</a></p>'), '<p><a class="cta">也不调用模型</a></p>', "a row of boxes gets no box more");
+  assert.equal(breakShortChinese("<p><a>也不调用模型 <svg></svg></a></p>"), "<p><a>也不调用模型 <svg></svg></a></p>", "nor does a link with its icon");
   assert.equal(breakShortChinese("<pre>也不调用模型</pre><p>1 < 2</p>"), "<pre>也不调用模型</pre><p>1 < 2</p>", "code and stray signs stay as written");
   // sums, records, dates and counted things stay on one line; a line never starts with a dot
   assert.equal(
     keepTogether("<p>48 个案例 · 2026 年 12 月 7 日，2/3 + 1/3 = 1，RESEARCH-006</p>"),
-    '<p>48\u00a0个案例\u00a0· 2026\u00a0年 12\u00a0月 7\u00a0日，<span class="nw">2/3 + 1/3 = 1</span>，<span class="nw">RESEARCH-006</span></p>'
+    '<p>48\u00a0个案例\u00a0· 2026\u00a0年 12\u00a0月 7\u00a0日，<no-break>2/3 + 1/3 = 1</no-break>，<no-break>RESEARCH-006</no-break></p>'
       .replace("年 12", "年\u00a012").replace("月 7", "月\u00a07"),
   );
   for (const file of (await htmlFiles(spectrum)).filter((name) => name.startsWith("zh-cn/"))) {
     const html = await page(file);
     assert.ok(html.startsWith("<!doctype html>\n<html "), `${file}: starts as a page does`);
-    assert.equal(breakShortChinese(html).replaceAll("<wbr>", "").replaceAll(/<\/?span[^>]*>/gu, ""), html.replaceAll("<wbr>", "").replaceAll(/<\/?span[^>]*>/gu, ""), `${file}: only marks for line breaks are added`);
+    assert.equal(breakShortChinese(html).replaceAll("<wbr>", "").replaceAll(/<\/?no-break>/gu, ""), html.replaceAll("<wbr>", "").replaceAll(/<\/?no-break>/gu, ""), `${file}: only marks for line breaks are added`);
   }
 });
