@@ -1338,6 +1338,23 @@ for (const lang of ["en", "zh"]) test(`the list's columns hold their words apart
   });
 });
 
+test("no view prints the word null, undefined or NaN where nothing was meant to stand", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    const stray = `(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = []; for (let n; (n = w.nextNode());) if (/^(?:null|undefined|NaN|\\[object \\w+\\])$/u.test(n.data.trim()) && !n.parentElement.closest("script, style")) out.push(st.view + " " + n.parentElement.tagName + "." + n.parentElement.className + ": " + n.data.trim()); return out; })()`;
+    for (const view of ["desk", "new", "catalogue", "workbench", "checks", "overview", "compare", "runs", "calibration", "probes", "instruments"]) {
+      await h.eval(`setView(${JSON.stringify(view)}); true`); await h.page.drawn();
+      assert.deepEqual(await h.eval(stray), [], view);
+    }
+    // The list with nothing in it, with one conversation, and as a wall of flowers.
+    const one = await h.eval(`views()[0].record.runId`);
+    for (const [name, set] of [["nothing", `st.runFilter.q = "zzzz"`], ["one", `st.runFilter.q = ${JSON.stringify(one)}`], ["wall", `st.runFilter.q = ""; st.wall = true`]]) {
+      await h.eval(`st.view = "runs"; ${set}; render(); true`); await h.page.drawn();
+      assert.deepEqual(await h.eval(stray), [], name);
+    }
+  });
+});
+
 test("a word nobody says that is a tutor's name: the empty list offers the names, one press opens them", async () => {
   await withPage({ width: 1440, height: 900, lang: "zh" }, async h => {
     await h.sample();

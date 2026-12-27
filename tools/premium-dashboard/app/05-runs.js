@@ -548,7 +548,7 @@ function renderRuns(vs) {
   box.append(el("header", { class: "mast" }, el("div", { class: "title" }, st.view === "runs" ? plateNo("I", t("pk_runs")) : null, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length), st.view === "runs" && $("tutor").hidden ? answerLine(answerRuns(list)) : null), notesBar()));
   const ways = el("div", { class: "seg runs-as", role: "group", "aria-label": t("runsAs") }, ["list", "wall"].map(k => el("button", { type: "button", class: "tab", "data-as": k, "aria-pressed": (st.wall ? "wall" : "list") === k ? "true" : "false",
     onclick: () => { if (!!st.wall === (k === "wall")) return; st.wall = k === "wall"; renderRunsOnly(); syncHash(); const b = box.querySelector(`.runs-as [data-as="${k}"]`); if (b) b.focus({ preventScroll: true }); } }, t("runsAs_" + k))));
-  box.append(el("div", { class: "search-row" }, searchBar(rf), st.wall && list.length ? wallSize() : null, ways), pickLine(box, vs, rf, answer), st.wall || list.length < 2 ? null : orderLine(box));
+  box.append(el("div", { class: "search-row" }, searchBar(rf), st.wall && list.length ? wallSize() : null, ways), pickLine(box, vs, rf, answer), ...(st.wall || list.length < 2 ? [] : [orderLine(box)]));
   // Newest first. Where kinds are mixed the scored tutors come before the calibrations and the replaced runs, each kind under its name.
   const partOf = v => 1 + M.NOT_EVALUATION.indexOf(v.state), parts = new Map();
   for (const v of list) parts.set(partOf(v), (parts.get(partOf(v)) || 0) + 1);
