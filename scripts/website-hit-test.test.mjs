@@ -20,6 +20,7 @@ const modes = [
   ["click-noop", 1, /Page load timed out|Document response timed out/],
   ["http-error", 1, /Navigation returned HTTP 404/],
   ["close-stalled", 1, /forced termination/],
+  ["close-dropped", 0, /close-dropped: exit=0/],
   ["geometry", 0, /Content-only overflow PASS; covered target FAIL; overflowing header FAIL/],
   ["nojs-navigation", 0, /nojs-navigation: exit=0/],
 ];

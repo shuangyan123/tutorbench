@@ -22,6 +22,11 @@ try {
         const send = socket.send.bind(socket);
         socket.send = (data) => { if (JSON.parse(data).method !== "Browser.close") send(data); };
       }
+      // The browser takes the command and drops the connection without an answer, a moment before its process ends.
+      if (mode === "close-dropped") {
+        const send = socket.send.bind(socket);
+        socket.send = (data) => { send(data); if (JSON.parse(data).method === "Browser.close") socket.dispatchEvent(new globalThis.Event("error")); };
+      }
       return socket;
     },
   });
