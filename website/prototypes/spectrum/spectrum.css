@@ -727,7 +727,8 @@ a:hover :is(.kicker, .nx-k) kbd { color: var(--ink); border-color: currentColor;
   html, body { background: #fff !important; color: #000; }
   body::before, .bar, .menu, .skip, .foot, .essay-share, .essay-toc, .read-line,
   .ch-index, .essay-nav, [data-share], .hero-hint { display: none !important; }
-  main { padding-top: 0 !important; }
+  main { padding-block: 0 !important; }
+  :is(main, main > :last-child, main > :last-child > :last-child) { margin-bottom: 0 !important; padding-bottom: 0 !important; border-bottom: 0; }   /* the air under the last words is not worth a sheet */
   body::after, .copied, .essay-nav kbd, .nx kbd { display: none !important; }
   [data-rise] { opacity: 1 !important; }
   img[data-dev] { filter: none !important; animation: none !important; }
@@ -736,6 +737,8 @@ a:hover :is(.kicker, .nx-k) kbd { color: var(--ink); border-color: currentColor;
   h1, h2, h3, h4, summary, .kicker { break-after: avoid; }
   h1, h2, h3, h4, figure, blockquote, tr, img, li, dd { break-inside: avoid; }
   p { orphans: 3; widows: 3; }
+  .notes-list, .essay-text .sources .notes-list { columns: auto; }   /* a single column over two sheets loses the notes on the second */
+  .notes-list a { padding-block: 0; }
   details::details-content { display: block !important; content-visibility: visible !important; block-size: auto !important; overflow: visible !important; opacity: 1 !important; }
   /* controls are for the screen: buttons that lead on, copy, "#", fold-all and search buttons, and the Archive's side column */
   button, .cta, .h-link, .ax-part-link, .cite-copy, .ax-all, .ax-deep-side, .search-btn, [data-search-open] { display: none !important; }
