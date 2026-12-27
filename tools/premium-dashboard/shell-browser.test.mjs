@@ -1391,7 +1391,7 @@ test("the judges' agreement is one stop for the Tab key, and the arrow keys go f
     await h.key("ArrowLeft"); await h.key("ArrowLeft");
     assert.deepEqual(await at(), from, "back, and no farther than the first");
     // With Alt the arrow is the browser's own Back: no row of anything takes it.
-    const free = where => h.eval(`(() => { const n = document.querySelector(${JSON.stringify(where)}); n.focus(); const e = new window.KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }); n.dispatchEvent(e); return !e.defaultPrevented && document.activeElement === n; })()`);
+    const free = where => h.page.call(s => { const n = document.querySelector(s); n.focus(); const e = new window.KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }); n.dispatchEvent(e); return !e.defaultPrevented && document.activeElement === n; }, where);
     assert.ok(await free(".ja-table .ja[tabindex=\"0\"]"), "a ring");
     await go(h, "overview"); assert.ok(await free("#board .sp[tabindex=\"0\"]"), "a plant");
     await go(h, "catalogue"); assert.ok(await free(".cat-spines button"), "a spine");
