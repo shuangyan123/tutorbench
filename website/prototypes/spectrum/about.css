@@ -374,6 +374,8 @@ a.v:hover { color: var(--lead); }
 .wk-indep { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 30px clamp(28px, 5vw, 80px); padding-block: clamp(48px, 6vw, 96px); scroll-margin-top: var(--bar-h); }
 .wk-indep h2 { font-size: clamp(38px, 5vw, 84px); }
 :root[data-lang="zh"] .wk-indep h2 { font-size: var(--d5); }
+/* 费用买的是工作 stays one line: the first column is as wide as it */
+@media (min-width: 961px) { :root[data-lang="zh"] .wk-indep { grid-template-columns: minmax(max-content, 1fr) minmax(0, 1.25fr); } }
 .wk-indep .cm-lead { margin-top: 0; }
 .wk-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px clamp(20px, 3vw, 48px); margin: 30px 0 34px; }
 .wk-rules h3 { margin: 0 0 8px; font: var(--serif-w, 500) var(--d3)/1.08 var(--f-display); }

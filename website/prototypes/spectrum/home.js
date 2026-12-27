@@ -164,7 +164,9 @@
   function plate(i) { return zh() ? "图版 " + pad(i + 1) : "Plate " + pad(i + 1); }
   function pad(n) { return String(n).padStart(2, "0"); }
   function where(s) { return L(SUBJ[s.subject]) + " · " + (L(LEVEL[s.level]) || s.level); }
-  function said(s, l) { return '<blockquote lang="' + ((l || (zh() ? "zh" : "en")) === "zh" ? "zh-CN" : "en") + '">' + esc(own(s, l).msg) + "</blockquote>"; }
+  // the published specimens bring the phrases a Chinese line may break between (spectrum-site.ts)
+  function lines(o) { return o.phrases ? o.phrases.map(esc).join("<wbr>") : esc(o.msg); }
+  function said(s, l) { return '<blockquote lang="' + ((l || (zh() ? "zh" : "en")) === "zh" ? "zh-CN" : "en") + '"><span>' + lines(own(s, l)) + "</span></blockquote>"; }
   var GO = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg>';
   function open(s) { return '<a class="text-link" href="' + caseUrl(s) + '">' + (zh() ? "打开这个案例" : "Open this case") + GO + "</a>"; }
 

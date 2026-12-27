@@ -806,7 +806,8 @@ const ZH_WHOLE = ["开发者", "预览版", "预览", "密钥", "判据", "评�
   "评测", "案例集", "所有人", "机器人", "写入", "脚尖", "问责", "纠错", "真值", "构建", "稀缺", "可替代", "可感知", "可检验", "改动", "复用", "协调者", "练习本", "哪一步",
   "校园卡", "非常规", "下一节", "用工", "自主性", "可理解", "哪里去了", "这道题", "同一个", "另一个", "每一座", "一份",
   "理由", "尚无", "答对", "答错", "标准", "权威", "花的是", "怕的是", "缺的是", "每多问", "就烦", "差一两步", "同一句话", "这句话", "但思路", "小于号", "大于号", "除以",
-  "调用", "数据集", "案例组", "提供方", "适应能力", "诊断能力", "引导能力"];
+  "调用", "数据集", "案例组", "提供方", "适应能力", "诊断能力", "引导能力",
+  "语境", "就不做", "就不报", "而不仅", "它是加到", "作用在", "平衡的吗"];
 /** One-character words that lean on the word before them, and on the word after them. */
 const ZH_LEANS_BACK = /^[的了着过们吗呢吧地得者性化里上下中时后前台馆版页条个次种篇项份位名]$/u;
 const ZH_LEANS_ON = /(?:^|[^\p{Script=Han}])[不没未无也都就才还很最更只再把被让给从在向对和与或为是有能会要可一每各这那当却我你他她它需用由以按请先再将正本该第两三四五六七八九十越别太够真去做想猜替]$/u;
@@ -841,6 +842,15 @@ function phrasesToTheEnd(text: string): string[] {
   const parts = chinesePhrases(text);
   for (let last = parts.at(-1) ?? ""; parts.length > 1 && last.trim().length < 4; last = parts.at(-1) ?? "") parts.splice(-2, 2, `${parts.at(-2) ?? ""}${last}`);
   return parts;
+}
+/** The students' lines that home.js draws from specimens.js: each Chinese one brings the phrases it may break between. */
+export function specimensWithPhrases(source: string): string {
+  const from = source.indexOf("[");
+  const to = source.lastIndexOf("]") + 1;
+  const specimens = JSON.parse(source.slice(from, to)) as { readonly zh?: { readonly msg: string } }[];
+  const told = specimens.map((specimen) => specimen.zh === undefined ? specimen
+    : { ...specimen, zh: { ...specimen.zh, phrases: phrasesToTheEnd(specimen.zh.msg) } });
+  return `${source.slice(0, from)}${JSON.stringify(told)}${source.slice(to)}`;
 }
 /** Titles, and the lines set in display type like titles (the same list as in spectrum.css). */
 const ZH_DISPLAY = /<(h[1-4]|p|b|blockquote|span|li|dt|strong)\b([^>]*)>/giu;
@@ -896,16 +906,16 @@ const SHORT_CHINESE = 130;
  * breaks anywhere, and so do the justified columns (.prose), where a line left short would be pulled apart.
  */
 export function breakShortChinese(html: string): string {
-  interface Unit { readonly pieces: number[]; readonly justified: boolean; han: number; marked: boolean }
-  interface Open { readonly tag: string; readonly unit: Unit; readonly justified: boolean; readonly row: boolean }
+  interface Unit { readonly pieces: number[]; readonly justified: boolean; readonly cell: boolean; han: number; marked: boolean }
+  interface Open { readonly tag: string; readonly unit: Unit; readonly justified: boolean; readonly cell: boolean; readonly row: boolean }
   const pieces: string[] = [];
   const units: Unit[] = [];
-  const unit = (justified: boolean): Unit => {
-    const made: Unit = { pieces: [], justified, han: 0, marked: false };
+  const unit = (justified: boolean, cell: boolean): Unit => {
+    const made: Unit = { pieces: [], justified, cell, han: 0, marked: false };
     units.push(made);
     return made;
   };
-  const stack: Open[] = [{ tag: "", unit: unit(false), justified: false, row: false }];
+  const stack: Open[] = [{ tag: "", unit: unit(false, false), justified: false, cell: false, row: false }];
   for (const match of html.matchAll(PIECE)) {
     const [piece, whole, closing, name, attributes = ""] = match;
     pieces.push(piece);
@@ -927,15 +937,22 @@ export function breakShortChinese(html: string): string {
     const classes = /\sclass="([^"]*)"/u.exec(attributes)?.[1]?.split(/\s+/u) ?? [];
     const own = !INLINE_TAGS.has(tag) || classes.includes("zh");
     const justified = top.justified || classes.includes("prose") || classes.includes("abs-text");
+    const cell = top.cell || tag === "td" || tag === "th";
     const link = tag === "a" || tag === "button";
     const row = ROW_OF_BOXES.test(classes.join(" ")) || (link && html.slice(match.index, html.indexOf(`</${tag}`, match.index)).includes("<svg"));
-    stack.push({ tag, unit: own ? unit(justified) : top.unit, justified, row });
+    stack.push({ tag, unit: own ? unit(justified, cell) : top.unit, justified, cell, row });
   }
-  for (const { pieces: own, han, marked, justified } of units) {
+  for (const { pieces: own, han, marked, justified, cell } of units) {
     const last = own.filter((index) => /\S/u.test(pieces[index] ?? "")).at(-1);
     if (marked || han < 4 || last === undefined) continue;
     if (!justified && han <= SHORT_CHINESE) {
-      for (const index of own) pieces[index] = (index === last ? phrasesToTheEnd : chinesePhrases)(pieces[index] ?? "").join("<wbr>");
+      for (const index of own) {
+        const phrases = (index === last ? phrasesToTheEnd : chinesePhrases)(pieces[index] ?? "");
+        // the stylesheet holds together what stands beside a mark: a text that is one phrase gets its mark at the end,
+        // but not in a table, where a held head would push the other columns together
+        const one = !cell && phrases.length === 1 && index === last && (phrases[0]?.match(/\p{Script=Han}/gu) ?? []).length > 2;
+        pieces[index] = `${phrases.join("<wbr>")}${one ? "<wbr>" : ""}`;
+      }
       continue;
     }
     // a long text breaks where it likes, and still does not end on a word alone
@@ -1010,7 +1027,10 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
       if (file !== FONT_SHEET) sheets.set(file, published);
       await writeFile(destination, published, "utf8");
     }
-    else if (file.endsWith(".js") && !file.includes("/")) await writeFile(destination, minifyJs(await readFile(join(prototypeRoot, file), "utf8"), file), "utf8");
+    else if (file.endsWith(".js") && !file.includes("/")) {
+      const script = await readFile(join(prototypeRoot, file), "utf8");
+      await writeFile(destination, minifyJs(file === "specimens.js" ? specimensWithPhrases(script) : script, file), "utf8");
+    }
     else await copyFile(join(prototypeRoot, file), destination);
   }
 
