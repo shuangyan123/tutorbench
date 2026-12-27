@@ -6,7 +6,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global kindOf, leafBed, whenShort, plateNo, $, sortable, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
-  tOr, usd, when */
+  tOr, usd, when, answerCatalogue, answerLine */
 /* exported commonCut, shelfBook, openFromSpine, DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
 
@@ -134,7 +134,7 @@ function catFinder(c, f, shown, total) {
   // The other systems' purposes are their systems again: the line above already offers them.
   const purposes = f.purpose.filter(p => !f.system.includes(p) || p === c.purpose);
   const sec = el("section", { class: "sec cat-find", "aria-labelledby": "cat-lead" },
-    el("header", { class: "mast" }, leadTitle("cat-lead", total === 1 ? "catLeadOne" : "catLead", total), el("p", { class: "mast-note", text: t("catRule") })),
+    el("header", { class: "mast" }, el("div", { class: "title" }, leadTitle("cat-lead", total === 1 ? "catLeadOne" : "catLead", total), answerLine(answerCatalogue(entries))), el("p", { class: "mast-note", text: t("catRule") })),
     el("div", { class: "cat-seek" },
       el("div", { class: "cat-search", role: "search", "aria-label": t("catFindTitle") }, input, el("span", { class: "cat-count muted small", id: "cat-count", role: "status" }), reset),
       timeLine(c, entries, narrow)),

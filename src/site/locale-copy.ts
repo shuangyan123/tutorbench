@@ -1537,7 +1537,7 @@ export const SITE_ZH_CN_COPY: Readonly<Record<string, string>> = {
   "What do the other tests report?": "别的测试报告了什么？",
   "What will the next batch cost, and how far is it?": "下一批要花多少，跑到哪了？",
   "one set of files.": "同一组文件。",
-  "Five plates: outcomes by tutor, which cards separate the tutors, cost against pass rate, whether a new version did better, and what still needs you.": "五块图版：各导师的结局、哪张卡拉开了差距、花费和通过率、新版本有没有更好，以及还有哪些等你来看。",
+  "Six plates: outcomes by tutor, the turn at which it goes wrong, which cards separate the tutors, cost against pass rate, whether a new version did better, and what still needs you.": "六块图版：各导师的结局、通常错在第几轮、哪张卡拉开了差距、花费和通过率、新版本有没有更好，以及还有哪些等你来看。",
   "Calibration and probes": "校准与探针",
   "Whether the simulated student can be trusted, with the checker's report and the evidence it rests on.": "模拟学生靠不靠得住，附检查器的报告和它依据的证据。",
   "Compare": "对照",

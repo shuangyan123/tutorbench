@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global twinFields, listJoin, colon, remark, $, M, afterReview, batchOption, calibLayers, ckLine, clear, code, el, eventWords, langName, langShort, openRun, pip,
-  plateHead, render, select, shortHash, st, studentField, t, tOr */
+  plateHead, render, select, shortHash, st, studentField, t, tOr, answerLine, answerProbes */
 /* exported renderProbes */
 
 // ---------- Probes ----------
@@ -18,7 +18,7 @@ function renderProbes() {
   const pv = M.probeView(d, st.probe, shaHex), c = pv.calibration;
   if (!pv.probes.some(p => p.probeId === st.probeSel)) st.probeSel = pv.probes.length ? pv.probes[0].probeId : null;
   const box = $("probe");
-  box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "probe-title", text: t("probesTitle") })),
+  box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "probe-title", text: t("probesTitle") }), st.view === "dossier" ? null : answerLine(answerProbes(pv))),
     list.length > 1 && st.view !== "dossier" ? el("div", { class: "filters" }, select("probe-batch", t("probeBatch"), st.probe, list.map(b => [b.batchId, batchOption(b)]),
       v => { st.probe = v; st.probeSel = null; render(); })) : el("span", { class: "mono muted", text: st.probe })));
   const left = el("div", { class: "probe-left" });

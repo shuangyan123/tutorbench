@@ -14,12 +14,12 @@
   contextPlate, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList,
   flowerMark, fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
   purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
-  spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, whenShort */
+  spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, whenShort, cardName, tutorName */
 /* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, turnChapter, useScope */
 
 // The existing plates a dossier can show. renderPage (app/02-core.js) draws each one only when its chapter shows it.
-const DOSSIER_SECS = ["board", "cards", "value", "trends", "attention", "runs", "ops", "calib", "calib-groups", "calib-rewrites", "calib-dev",
+const DOSSIER_SECS = ["board", "turns", "tutor", "cards", "value", "trends", "attention", "runs", "ops", "calib", "calib-groups", "calib-rewrites", "calib-dev",
   "calib-review", "calib-agree", "calib-int", "calib-usage", "probe", "probe-detail"];
 const NONE_BATCH = "\u0000";
 
@@ -122,7 +122,7 @@ function chapterPlan(e) {
     // read first; II ends with Core's spec check; V adds the student calibration link and its boundary (P-6).
     case "conclusion": return { lead: [conclusionPlate], tail: [studyPlate], secs: !recs ? [] : probe ? ["probe"] : calib ? ["calib"] : e.purpose.cls === "unknown" ? [] : ["board"] };
     case "protocol": return { lead: [protocolPlate, specPlate], secs: [] };
-    case "diagnostics": return { lead: recs ? [] : [emptyPlate], secs: !recs ? [] : probe ? ["probe-detail"] : calib ? ["calib-groups", "calib-rewrites", "calib-dev"] : ["cards", "value", "attention"] };
+    case "diagnostics": return { lead: recs ? [] : [emptyPlate], secs: !recs ? [] : probe ? ["probe-detail"] : calib ? ["calib-groups", "calib-rewrites", "calib-dev"] : ["turns", "cards", "value", "attention"] };
     case "evidence": return { lead: recs ? [] : [emptyPlate], secs: recs ? ["runs"] : [] };
     case "reliability": return { lead: [reliabilityPlate, calibPlate], secs: recs && (calib || probe) ? ["calib-review", "calib-agree", "calib-int"] : [] };
     case "execution": return { lead: [executionPlate], secs: [...(ops ? ["ops"] : []), ...(recs && (calib || probe) ? ["calib-usage"] : [])] };
@@ -155,8 +155,9 @@ function dossierNumbers() {
   const no = DOS.ROMAN[DOS.CHAPTERS.indexOf(st.dossier.ch)];
   let k = 0;
   const secs = [...document.querySelectorAll("#plates section.sec")];
-  // In the diagnostics what waits for a reader stands first (at the left, look.css), so it is counted first.
-  if (st.dossier.ch === "diagnostics") secs.sort((a, b) => (b.id === "attention") - (a.id === "attention"));
+  // The diagnostics have an order of their own (look.css): the turns first, then what waits for a reader.
+  const first = s => (s.classList.contains("clear") ? -2 : ["attention", "turns"].indexOf(s.id));
+  if (st.dossier.ch === "diagnostics") secs.sort((a, b) => first(b) - first(a));
   for (const s of secs) {
     if (s.hidden || s.closest("[hidden]")) continue;
     const n = s.querySelector(":scope > .plate-head .plate-no");
@@ -193,7 +194,7 @@ function dossierHead(e, vs) {
   const facts = [scaleWord(e) + (e.scale.planned != null && e.scale.planned !== e.scale.n ? " / " + fmtInt(e.scale.planned) + " " + t("dosPlanned") : ""),
     e.scale.superseded ? t("dosSuperseded", { n: e.scale.superseded }) : null,
     e.at ? whenShort(e.at) : null].filter(Boolean);
-  const who = e.who.length ? el("span", null, el("span", { class: "faint", text: t("catWho") + " " }), e.who.join(", ")) : null;
+  const who = e.who.length ? el("span", null, el("span", { class: "faint", text: t("catWho") + " " }), e.who.map(tutorName).join(", ")) : null;
   const judges = versions.length > 1 ? el("label", { class: "dos-judges", for: "dos-judges" }, t("fVersion"),
     el("select", { id: "dos-judges", onchange: ev => { st.f.version = ev.target.value; render(); } },
       versions.map(v => { const o = el("option", { value: v, text: v }); if (v === st.f.version) o.selected = true; return o; }))) : null;
@@ -494,7 +495,7 @@ function routeSlip(e, vs, b, rows) {
   const recs = vs.map(v => v.record);
   if (!recs.length) return null;
   const uniq = xs => [...new Set(xs.filter(x => x != null && x !== ""))], off = k => { const r = rows.find(x => x[0] === k); return !!r && differs(r[5], r[6]); };
-  const cards = uniq(recs.map(r => r.card.id)), langs = uniq(recs.map(r => r.card.lang)), tutors = uniq(recs.map(r => r.tutor.label || r.tutor.id)), student = uniq(recs.map(r => r.student && (r.student.resolvedModel || r.student.requestedModel)));
+  const cards = uniq(recs.map(r => r.card.id)).map(cardName), langs = uniq(recs.map(r => r.card.lang)), tutors = uniq(recs.map(r => r.tutor.label || r.tutor.id)).map(tutorName), student = uniq(recs.map(r => r.student && (r.student.resolvedModel || r.student.requestedModel)));
   const judges = b && b.judges ? b.judges.length : 0, reps = Math.max(0, ...recs.map(r => (r.repeat && Number.isInteger(r.repeat.index) ? r.repeat.index : 0))), versions = uniq(vs.map(v => v.judgeVersion)), few = xs => xs.slice(0, 4).join(st.lang === "zh" ? "、" : ", ") + (xs.length > 4 ? " +" + (xs.length - 4) : "");
   const stops = [["dpCards", cards.length, few(cards)], ["rsTimes", null, t(reps > 1 ? "rsTimesN" : "rsTimes1", { l: langs.join(st.lang === "zh" ? "、" : ", "), n: reps })], ["dpStudent", null, few(student)], ["dpTutors", tutors.length, few(tutors)], ["dpJudges", judges || null, few(versions)], ["rsOut", recs.length, t("rsOutIs")]];
   return el("figure", { class: "route", "aria-label": t("rsTitle") }, el("figcaption", null, el("span", { text: t("rsTitle") }), el("b", { class: "mono", text: e.batchId })),

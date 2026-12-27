@@ -21,6 +21,7 @@
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
 /* global document, GLASS, openRun, paintPlant, ROOM, setTimeout, window */
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -333,7 +334,7 @@ test("quick find lands on a batch and on a run id from the bottom of any view", 
       await sleep(300);
     };
     await find(batch);
-    await h.eval(`[...document.querySelectorAll('#find-results .find-item')].find(b => b.querySelector('.find-name').textContent === ${JSON.stringify(batch)}).click(); true`);
+    await h.eval(`[...document.querySelectorAll('#find-results .find-item')].find(b => b.querySelector('.find-name').textContent === cardName(${JSON.stringify(batch)})).click(); true`);
     await sleep(200);
     assert.deepEqual(await h.eval("[st.view, st.f.batch, window.scrollY]"), ["runs", batch, 0]);
     assert.match(await h.eval("document.getElementById('source').textContent"), /Filtered/u, "the bar says the view is filtered");
@@ -1103,7 +1104,7 @@ test("Find opens with what was opened last, a view gone back to is as it was, an
     await h.eval("openFind(); true"); await sleep(150);
     const [first] = await kinds();
     assert.equal(first[1], 1, "the one that was opened");
-    assert.match(await h.eval("document.querySelector('#find .find-item').textContent"), /synthetic-pilot-02/u);
+    assert.match(await h.eval("document.querySelector('#find .find-item').textContent"), /^pilot-02/u);
     await h.eval("closeFind(true); true");
     // The conversation goes, and the hand is already on the next thing.
     await go(h, "runs");
@@ -1198,7 +1199,8 @@ test("what is wider than a phone fades out at the side where more is, and the fi
     await h.eval(`(() => { const f = document.querySelector("#board .field"); globalThis.went = 0; f.addEventListener("scroll", () => { globalThis.went = Math.max(globalThis.went, f.scrollLeft); }); f.scrollIntoView({ block: "center" }); return true; })()`);
     const past = () => h.eval(`(() => { const f = document.querySelector("#board .field"), s = getComputedStyle(f); return { slides: f.classList.contains("slides"), l: parseFloat(f.style.getPropertyValue("--past-l")), r: parseFloat(f.style.getPropertyValue("--past-r")), mask: /gradient/u.test(s.maskImage || s.webkitMaskImage), at: f.scrollLeft }; })()`);
     await h.until("globalThis.went > 10", "the bed gives way");
-    await h.until("document.querySelector('#board .field').scrollLeft === 0", "and settles back");
+    // The fade follows on the scroll event, a frame after the bed itself is back.
+    await h.until("(f => f.scrollLeft === 0 && f.style.getPropertyValue('--past-l') === '0px')(document.querySelector('#board .field'))", "and settles back");
     const start = await past();
     assert.deepEqual([start.slides, start.l, start.r, start.mask], [true, 0, 36, true]);
     await h.eval("(() => { const f = document.querySelector('#board .field'); f.scrollLeft = f.scrollWidth; return true; })()");
@@ -1266,7 +1268,7 @@ test("the letters run down the rows as they stand: the first tutor is A in every
   await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
     await h.sample(); await go(h, "overview");
     const read = () => h.eval(`(() => {
-      const rows = [...document.querySelectorAll("#board .tutor")].map(n => [n.querySelector(".tkey").textContent.trim(), n.dataset.row]);
+      const rows = [...document.querySelectorAll("#board .tutor")].map(n => [n.querySelector(".tkey").textContent.trim(), n.dataset.row, tutorName(n.dataset.row)]);
       const cards = [...document.querySelectorAll("#cards .letters .letter")].map(n => n.textContent.trim());
       return { rows, cards, find: rows.map(r => tutorKeys().get(r[1])) };
     })()`), seen = new Set();
@@ -1275,7 +1277,7 @@ test("the letters run down the rows as they stand: the first tutor is A in every
       await h.page.drawn();
       const s = await read();
       assert.equal(s.rows.map(r => r[0]).join(""), "ABCDE", "by " + by);
-      assert.deepEqual(s.cards, s.rows.map(([key, name]) => key + name), "the cards' plate: by " + by);
+      assert.deepEqual(s.cards, s.rows.map(([key, , name]) => key + name), "the cards' plate: by " + by);
       assert.deepEqual(s.find, s.rows.map(r => r[0]), "Find: by " + by);
       assert.equal(await h.eval("document.querySelector('.board-sort [aria-pressed=\"true\"]').dataset.sort"), by);
       if (by !== "rate") assert.equal(await h.eval("document.activeElement.dataset.sort"), by, "the button keeps the focus");
@@ -1319,5 +1321,108 @@ test("a word nobody says that is a tutor's name: the empty list offers the names
     // A word that is no name says so as before.
     await h.eval(`st.runFilter.q = "zzzz"; render(); true`); await h.page.drawn();
     assert.equal(await h.eval(`document.querySelectorAll("#runs .none-names").length + "|" + document.querySelectorAll("#runs .none-hint").length`), "0|1");
+  });
+});
+
+test("a plate's title asks and a sentence under it answers, from the plate's own numbers; it can be taken along", async () => {
+  for (const lang of ["en", "zh"]) await withPage({ width: 1440, lang }, async h => {
+    await h.sample();
+    // Every view that asks has its answer, whole: no empty place left in a sentence, none said twice.
+    for (const [view, n] of [["overview", 5], ["checks", 3], ["compare", 1], ["calibration", 1], ["probes", 1], ["runs", 1], ["catalogue", 1]]) {
+      await h.eval(`setView(${JSON.stringify(view)}); true`);
+      await h.until(`document.querySelectorAll("#plates .answer-line").length === ${n}`, n + " answers on " + view);
+      const said = await h.eval(`[...document.querySelectorAll("#plates .answer-line .answer-words")].map(x => x.textContent)`);
+      for (const s of said) { assert.ok(s.length > 12, view + ": " + s); assert.ok(!/[{}]|undefined|NaN|null|\\bansw?[A-Z]/u.test(s), view + ": " + s); }
+      assert.equal(new Set(said).size, said.length, view + " says nothing twice");
+    }
+    // Plate I names nobody as behind whom the ranges do not put behind.
+    await h.eval("setView('overview'); true");
+    await h.until("document.querySelectorAll('#board .answer-line').length === 1", "the first plate's answer");
+    const first = await h.eval(`(() => { const s = M.standings(tutorRows(views().filter(isEval))); return { said: document.querySelector("#board .answer-words").textContent, lead: s.lead.map(r => tutorName(r.tutor)), behind: s.behind.map(r => tutorName(r.tutor)) }; })()`);
+    assert.ok(first.lead.length && first.behind.length, "the sample has both");
+    const at = name => first.said.indexOf(name), last = Math.min(...first.behind.map(at));
+    for (const name of first.behind) assert.ok(at(name) >= 0, first.said + " names " + name);
+    assert.ok(at(first.lead[0]) >= 0 && at(first.lead[0]) < last, "the one in front is said first: " + first.said);
+    // The small button takes the sentence, what it was read from and the address.
+    await h.eval(`navigator.clipboard.writeText = async x => { globalThis.__took = x; }; true`);
+    await h.eval(`document.querySelector("#board .title").scrollIntoView({ block: "center" }); true`);
+    await h.click("#board .answer-copy");
+    await h.until("globalThis.__took", "the copied text");
+    const took = await h.eval("globalThis.__took");
+    assert.ok(took.includes(first.said.replace(/\u00a0/gu, " ")), took);
+    assert.ok(took.includes(lang === "zh" ? "合成示例" : "synthetic sample") && took.endsWith(await h.eval("location.href")), took);
+    assert.ok(!/ {2}|\u00a0/u.test(took), "plain words: " + took);
+  });
+});
+
+test("the plate of turns puts every wrong conversation at its turn, and a place opens the first of them there", async () => {
+  await withPage({ width: 1440 }, async h => {
+    await h.sample();
+    await h.eval("setView('overview'); true");
+    await h.until("document.querySelectorAll('#turns .turn-go').length > 3", "the places");
+    const r = await h.eval(`(() => {
+      const want = new Map(), heads = [...document.querySelectorAll("#turns .turn-heads .turn-col")].map(x => x.textContent);
+      const ev = views().filter(isEval), latest = M.latestVersions(ev, M.tutorVersions(st.dataset.runs.filter(r => !M.isCalibrationKind(r.batchKind))));
+      for (const v of ev.filter(x => M.versionKey(x.record) === latest.get(x.record.tutor.label).key)) { const w = M.wrongTurn(v); if (w && w.turn) { const k = v.record.tutor.label + "|" + w.turn; want.set(k, (want.get(k) || 0) + 1); } }
+      const drawn = new Map();
+      for (const c of document.querySelectorAll("#turns canvas.turn-marks")) { const x = c.marks[0]; drawn.set(x.v.record.tutor.label + "|" + x.w.turn, c.marks.length); }
+      return { want: [...want].sort(), drawn: [...drawn].sort(), heads };
+    })()`);
+    assert.ok(r.want.length > 3);
+    assert.deepEqual(r.drawn, r.want, "one mark for each, at its turn, in its tutor's row");
+    assert.equal(new Set(r.heads).size, r.heads.length);
+    // A record that names no turn is counted under the plate, not put anywhere.
+    assert.equal(await h.eval("document.querySelector('.turn-lost')"), null);
+    const lost = await h.eval(`(() => {
+      const m = document.querySelector("#turns canvas.turn-marks").marks.concat(...[...document.querySelectorAll("#turns canvas.turn-marks")].map(c => c.marks)).find(x => x.w.kind === "other"), keep = m.v.scoring.merged.turns;
+      m.v.scoring.merged.turns = []; render(); const b = document.querySelector(".turn-lost"), drawn = [...document.querySelectorAll("#turns canvas.turn-marks")].reduce((n, c) => n + c.marks.length, 0);
+      m.v.scoring.merged.turns = keep; render(); return [b && b.textContent, drawn];
+    })()`), all = r.want.reduce((n, x) => n + x[1], 0);
+    assert.deepEqual(lost, ["1 more: the record names no turn", all - 1]);
+    // The first place opens a conversation at that very turn, with the others of the place behind it.
+    const to = await h.eval(`(() => { const b = document.querySelector("#turns .turn-go"), x = b.querySelector("canvas").marks; b.scrollIntoView({ block: "center" }); return { ids: x.map(y => y.v.record.runId), turn: x[0].w.turn }; })()`);
+    await h.click("#turns .turn-go");
+    await h.until("document.documentElement.classList.contains('in-room')", "the conversation");
+    const open = await h.eval("({ hash: decodeURIComponent(location.hash), seq: ROOM.seq.slice() })");
+    assert.ok(to.ids.some(id => open.hash.includes(id)), open.hash);
+    assert.deepEqual([...open.seq].sort(), [...to.ids].sort(), "the list behind it is the place's own");
+  });
+});
+
+test("a tutor's own page says what goes wrong, where and in whose words; it prints as one sheet; names go without the sample's mark", async () => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) await withPage({ width, height }, async h => {
+    await h.sample();
+    const who = await h.eval("tutorRows(views().filter(isEval)).find(r => r.g.fail > 2).tutor");
+    assert.match(who, / \(synthetic\)$/u, "the record keeps its full name");
+    await h.eval(`showRuns({ focus: { tutor: ${JSON.stringify(who)}, version: null } }); true`);
+    await h.until("document.querySelector('#tutor:not([hidden]) .wrong')", "the tutor's page");
+    const r = await h.eval(`(() => {
+      const box = document.getElementById("tutor"), mine = views().filter(isEval).filter(v => v.record.tutor.label === ${JSON.stringify(who)});
+      const wrong = mine.filter(v => M.wrongTurn(v)).length, first = box.querySelector(".wrong");
+      return { title: document.getElementById("tutor-title").textContent, text: box.textContent, sum: [...box.querySelectorAll(".wrong-n .num")].reduce((n, x) => n + Number(x.textContent), 0), wrong,
+        quotes: [...first.querySelectorAll(".wrong-text")].map(x => x.textContent), all: mine.flatMap(v => v.record.transcript.map(m => m.text)), wide: document.documentElement.scrollWidth - innerWidth };
+    })()`);
+    assert.ok(r.title.endsWith(who.replace(/ \(synthetic\)$/u, "")), r.title);
+    assert.ok(!/\(synthetic\)/u.test(r.text), "the names go without the mark");
+    assert.equal(r.sum, r.wrong, "every conversation that is not good is counted under one reason");
+    assert.ok(r.quotes.length && r.quotes.every(q => r.all.some(x => x === q)), "the words are the conversation's own");
+    assert.ok(r.wide <= 0, "nothing sticks out at " + width);
+    // Printed, the page is one sheet without the list under it.
+    await h.eval("window.print = () => { globalThis.__printed = document.documentElement.classList.contains('one-tutor-sheet'); }; [...document.querySelectorAll('.tutor-acts .btn-quiet')].at(-1).click(); true");
+    assert.equal(await h.eval("globalThis.__printed"), true);
+    const pdf = await h.page.send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true });
+    const sheets = (Buffer.from(pdf.data, "base64").toString("latin1").match(/\/Type\s*\/Page\b/gu) || []).length;
+    assert.equal(sheets, 1, "one sheet");
+    await h.eval("window.dispatchEvent(new Event('afterprint')); true");
+    assert.equal(await h.eval("document.documentElement.classList.contains('one-tutor-sheet')"), false);
+  });
+});
+
+test("an address whose view has nothing to show here changes to the view that opened instead", async () => {
+  await withPage({}, async h => {
+    await h.sample();
+    await h.eval("const s = st.dataset; st.quota = null; location.hash = '#quota'; true");
+    await h.until("location.hash !== '#quota' || st.view === 'quota'", "the address to settle");
+    assert.equal(await h.eval("location.hash.slice(1).split('?')[0] || 'overview'"), await h.eval("st.view"));
   });
 });

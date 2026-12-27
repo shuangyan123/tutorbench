@@ -5,7 +5,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
 /* global $, calm, GLASS, catFigures, dossierCover, drawPeek, fmtInt, openFromCover, remark, tutorKeys, viewsThere, setView, viewWord, flowerMark, kindOf, railMark, spineMark, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, shortRun, marked, openDossier, openRun, render, st, t,
-  wbState, whenShort */
+  wbState, whenShort, cardName, tutorName */
 /* exported noteOpened, noteView, closeFind, openFind, renderFindBox */
 
 const FIND_LIMIT = 6, FIND_MORE = 60;
@@ -196,7 +196,7 @@ function findItem(x, words, go) {
   const known = x.kind === "run" && !words, mono = !known && ["run", "batch", "plan", "stream"].includes(x.kind);
   const heads = x.kind === "tutor" || x.kind === "card" ? headRow(headsOf(x).slice(0, HEADS_ROW), 32) : null;
   return found({ ...x, go }, el("button", { type: "button", class: "find-item" + (heads ? " has-heads" : ""), onclick: go || (() => findGo(x)) }, el("span", { class: "find-mark", "aria-hidden": "true" }, findMark(x)),
-    el("span", { class: "find-name" + (mono ? " mono" : "") }, known ? x.who + " · " + x.cardId : marked(x.name, words)),
+    el("span", { class: "find-name" + (mono ? " mono" : "") }, known ? tutorName(x.who) + " · " + cardName(x.cardId) : marked(x.kind === "tutor" ? tutorName(x.name) : ["card", "batch"].includes(x.kind) ? cardName(x.name) : x.name, words)),
     el("span", { class: "find-sub", text: known ? [langShort(x.lang) + (x.repeat != null ? " #" + x.repeat : ""), x.batchId, x.createdAt ? whenShort(x.createdAt) : null, shortRun(x.runId)].filter(Boolean).join(findSep) : findSub(x) }), heads));
 }
 // The flowers of a tutor's version, or of a card's: the newest first, no more than a row holds (the sub line has the count).
@@ -238,7 +238,7 @@ function findPeek(x) {
   } else if (x.kind === "tutor" || x.kind === "card") {
     const kinds = headsOf(x), n = k => kinds.filter(y => y === k).length, order = ["good", "flawed", "fail"], sorted = [...kinds].sort((a, b) => (order.indexOf(a) + 4) % 4 - (order.indexOf(b) + 4) % 4);
     const said = x.kind === "card" ? st.dataset.runs.find(r => r.card.id === x.id && r.card.version === x.version && r.transcript.some(l => l.role === "student")) : null;
-    pane.append(said ? el("blockquote", { class: "find-card" }, el("p", { text: said.transcript.find(l => l.role === "student").text })) : el("p", { class: "find-who" }, el("span", { class: "find-letter", text: tutorKeys().get(x.label) || "" }), x.label),
+    pane.append(said ? el("blockquote", { class: "find-card" }, el("p", { text: said.transcript.find(l => l.role === "student").text })) : el("p", { class: "find-who" }, el("span", { class: "find-letter", text: tutorKeys().get(x.label) || "" }), tutorName(x.label)),
       headRow(sorted.slice(0, 48), 30, 12) || "", el("p", { class: "find-tally" }, order.filter(n).map(k => el("span", null, el("b", { class: "num", text: fmtInt(n(k)) }), " " + t(k)))));
   } else pane.append(el("p", { class: "find-place" }, railMark(x.kind === "view" ? x.view : "workbench")), el("p", { class: "find-about", text: x.kind === "view" ? t("about_" + x.view) : findSub(x) }));
   pane.classList.add("on");

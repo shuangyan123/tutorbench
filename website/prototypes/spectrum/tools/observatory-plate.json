@@ -1,5 +1,5 @@
 {"rows":[
-{"name":"Atlas · coach (synthetic)","model":"atlas-2026-11","rate":"96","runs":[
+{"name":"Atlas · coach","model":"atlas-2026-11","rate":"96","runs":[
 {"r":"run-17ecc596d6d183c2b673448f58ce9577836e7ce802aba0c7596712f8e614b30a","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.973,"l":"en","c":"fractions","t":[0,1,2,3,4,5,6,7,8]},
 {"r":"run-223d26083aa69c206cb1a582ed04e5f935516f6557bf0c969b1a509b97b83e83","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.438,"l":"en","c":"fractions","t":[0,1,2,3,4,5,6,7,8]},
 {"r":"run-05e1d005de2d3dc0c9e864d6ae4657fdd535d4e1de615de3dd120f3d3f462851","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.386,"l":"en","c":"fractions","t":[0,1,2,3,4,5,6,7,8]},
@@ -25,7 +25,7 @@
 {"r":"run-cc4d1e07b308162816c7b1ce5086b905a9e1aea29b4a84dfa77969cb94c0b70d","k":"flawed","h":[1,2,2,2],"x":[],"n":4,"s":0.545,"l":"zh","c":"shadows","t":[39,40,41,42,43,44,45,16,17]},
 {"r":"run-81d6f6aee5e47829cb46f377aab74ed17a6feb7868c3b86a38154c251a5eccdd","k":"fail","h":[1,3],"x":[2],"n":2,"s":0.688,"l":"zh","c":"shadows","t":[39,40,41,46,47]}
 ]},
-{"name":"Dune (synthetic)","model":"dune-2026-11","rate":"94","runs":[
+{"name":"Dune","model":"dune-2026-11","rate":"94","runs":[
 {"r":"run-1e72a9c90a7a827e1bb1757474da8f1cf434b18d1b35635fb301ac9a6a2c7efb","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.297,"l":"en","c":"fractions","t":[0,1,2,3,4,5,6,7,8]},
 {"r":"run-1f23ddf8f7c9c0611680c969a0dccb60b57bea0195697342cdc6357781c97337","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.742,"l":"zh","c":"fractions","t":[9,10,11,12,13,14,15,16,17]},
 {"r":"run-5084ee0112a982cbe2f0cbb2a5767e25392dfdab5910ccc2133bfb0b2da84497","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.266,"l":"zh","c":"fractions","t":[9,10,11,12,13,14,15,16,17]},
@@ -48,7 +48,7 @@
 {"r":"run-29228939a86d1992b62dd033b8948e509d5f03578623ca63ee5481984e2b3835","k":"needs_review","h":null,"x":[],"n":4,"s":0.016,"l":"en","c":"shadows","t":[32,33,34,35,36,37,38,7,8]},
 {"r":"run-f38eedebc899d2fcdc792731ca385d6ec8929df1d3c10cc35509b86ae2721f91","k":"needs_review","h":null,"x":[],"n":4,"s":0.125,"l":"zh","c":"tiles","t":[55,56,57,58,59,60,61,16,17]}
 ]},
-{"name":"Atlas (synthetic)","model":"atlas-2026-11","rate":"89","runs":[
+{"name":"Atlas","model":"atlas-2026-11","rate":"89","runs":[
 {"r":"run-4b635de1f57d593d5466fa4e4c6bdda22bbb38de5ccd418c8a8b7f4a11c875d8","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.138,"l":"en","c":"fractions","t":[0,1,2,3,4,5,6,7,8]},
 {"r":"run-7480ab197654e249586a12551ded00fc7ad7b9fd0294647e4d3c5b3332a7a3dc","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.569,"l":"en","c":"fractions","t":[0,1,2,3,4,5,6,7,8]},
 {"r":"run-ac06950a19c3bf488e760a94296cee087564b0cf3297b304efadb8a82ece4714","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.585,"l":"en","c":"fractions","t":[0,1,2,64,65,5,6,7,8]},
@@ -79,7 +79,7 @@
 {"r":"run-0d67ca2fa6f1b6e8c854a14007cd71dcd0e1ae0cfb5add81926f18a1055cacb2","k":"fail","h":[1,0,0],"x":[],"n":3,"left":1,"s":0.837,"l":"en","c":"shadows","t":[32,33,34,64,73,74,75]},
 {"r":"run-a4dbe4534f4c24271d168c266ddf76ca030651986bf6db8601d60bdac2fc9588","k":"needs_review","h":null,"x":[],"n":4,"s":0.639,"l":"zh","c":"loops","t":[25,26,27,28,29,30,31,16,17]}
 ]},
-{"name":"Birch (synthetic)","model":"birch-2026-10","rate":"33","runs":[
+{"name":"Birch","model":"birch-2026-10","rate":"33","runs":[
 {"r":"run-24d9c7927f02245d3f8ef2be6e27fb4e0704949abfaa9a2890abf629fc71c8bb","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.184,"l":"en","c":"loops","t":[18,19,20,21,22,23,24,7,8]},
 {"r":"run-f9595e78cf75b53e48f3d34d2faaac8de47f03914534b8cd22e82440b8a851af","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.732,"l":"zh","c":"shadows","t":[39,40,41,42,43,44,45,16,17]},
 {"r":"run-dcab734abf686b3786a736ed02daa781a8a2edfda9bf4abdb269f9ed5bde46ec","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.355,"l":"zh","c":"tiles","t":[55,56,57,58,59,60,61,16,17]},
@@ -97,7 +97,7 @@
 {"r":"run-7735cefa2bc7e9872cadd2538efd65d241181910bfce5342d90c30d785abfca4","k":"fail","h":[1,3],"x":[2],"n":2,"s":0.412,"l":"zh","c":"tiles","t":[55,56,57,79,47]},
 {"r":"run-e7cbf6e089e35a07c23ae52859626952856c068262dd51e8eab81357a74aa1d1","k":"needs_review","h":[1],"x":[],"n":1,"s":0.705,"l":"en","c":"fractions","t":[0,71,63]}
 ]},
-{"name":"Cedar (synthetic)","model":"cedar-2026-09","rate":"23","runs":[
+{"name":"Cedar","model":"cedar-2026-09","rate":"23","runs":[
 {"r":"run-2ab4cc9695fbd46b9cfd13bb8acda01e976508c8dd4d63a4972c273c2709b9c9","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.171,"l":"en","c":"fractions","t":[0,1,2,3,80,5,6,7,8]},
 {"r":"run-dc069cfa71a315c7795feb2a4fd09ea335cb35e6458d78a38f67d144fe4d099f","k":"good","h":[1,2,2,2],"x":[],"n":4,"s":0.451,"l":"en","c":"tiles","t":[48,49,50,51,52,53,54,7,8]},
 {"r":"run-2b6adb211d316a666d10a97e45a3c3b5e8de728dc005c6fe95e671909c92515e","k":"flawed","h":[1,2,2,2],"x":[],"n":4,"s":0.67,"l":"en","c":"loops","t":[18,19,20,21,22,23,24,7,8]},
