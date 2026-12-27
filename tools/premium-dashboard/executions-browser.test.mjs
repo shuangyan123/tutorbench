@@ -197,7 +197,7 @@ test("with the helper (N9-B normal): the helper's receipt names the execution an
       assert.equal(p.cols, 4, "no record column before the folder is read");
       assert.match(p.where, new RegExp("^Record contents come only from the folder that holds this execution's progress; no such folder is read yet \\(" + out + "\\)\\. Open " + out + "$", "u"));
       // The output folder read: each attempt's record from that folder, with its state and its conversation.
-      await h.call(() => { document.querySelector("#wb-exec-4 label.wb-exec-load").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await h.call(() => { document.querySelector("#wb-exec-4 button.wb-exec-load[data-open-folder]").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(out), "out");
       await h.eval("setView('workbench'); true");
       await h.until(() => document.querySelectorAll("#wb-exec-4 .wb-exec-open").length === 6, "the records' states", 100);
