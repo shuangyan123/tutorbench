@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global barSlip, $, sortable, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
+/* global barSlip, foldRest, $, sortable, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
 /* exported quotaChip, renderQuota */
 
 // ---------- Quota ----------
@@ -44,14 +44,13 @@ function renderQuota() {
   if (!q) return;
   renderQuotaNow(q); renderQuotaWhere(q); renderQuotaCheck(q);
 }
-// The key to the water lines: reading dot, dashed estimate, top-up rise, 20% line.
+// The key to the water line: reading dot, dashed estimate, top-up rise. The 20% mark says so itself.
 function waterKey() {
   const item = (draw, label) => { const s = svg("svg", { class: "qkey-mark", viewBox: "0 0 22 14", "aria-hidden": "true" }); draw(s); return el("span", null, s, label); };
   return el("div", { class: "qkey" },
     item(s => s.append(svg("path", { class: "dot", d: "M11 7 h0" })), t("qKeyReading")),
     item(s => s.append(svg("path", { class: "est", d: "M1 4 H21" })), t("qKeyEst")),
-    item(s => s.append(svg("path", { class: "jump", d: "M11 13 V1" })), t("qKeyTopup")),
-    item(s => s.append(svg("path", { class: "lvl", d: "M1 10 H21" })), t("qKeyWarn")));
+    item(s => s.append(svg("path", { class: "jump", d: "M11 13 V1" })), t("qKeyTopup")));
 }
 function waterLine(line, dots, rises, base, dom, tip) {
   const W = 240, H = 110, PAD = 8;
@@ -70,6 +69,7 @@ function waterLine(line, dots, rises, base, dom, tip) {
   const s = svg("svg", { class: "qline", viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", "aria-hidden": "true" });
   s.append(svg("line", { class: "zero", x1: 0, x2: W, y1: Y(0), y2: Y(0) }));
   s.append(svg("line", { class: "lvl", x1: 0, x2: W, y1: Y(base * 0.2), y2: Y(base * 0.2) }));
+  box.append(el("span", { class: "lvl-n", "aria-hidden": "true", style: "top:" + (Y(base * 0.2) / H * 100).toFixed(2) + "%", text: "20%" }));
   const run = pts.map((p, i) => (i ? "L" : "M") + X(p.t).toFixed(2) + " " + Y(p.v).toFixed(2)).join(" ");
   s.append(svg("path", { class: "deep", d: run + `V${Y(0).toFixed(2)}H${X(pts[0].t).toFixed(2)}Z` }), svg("path", { class: "est", d: run }));
   // A top-up, and a reading that looks like an unrecorded one, rise as a solid line.
@@ -99,8 +99,45 @@ function quotaNotes(p) {
 }
 // A bottle of the shelf (look/bottle.webp): the water stands as high as the share that is left. One that was never read
 // is a pale bottle without water, not an empty one.
-const quotaBottle = pct => el("span", { class: "bot" + (pct == null ? " unread" : ""), "aria-hidden": "true", style: pct == null ? null : "--l:" + Math.max(0, Math.min(1, pct)).toFixed(4) },
-  pct == null || pct <= 0 ? null : [el("i", { class: "bot-shade" }), el("i", { class: "bot-full" }), el("i", { class: "bot-face" })]);
+// The mark cut into the glass stands at a fifth.
+const quotaBottle = pct => el("span", { class: "bot" + (pct == null ? " unread" : pct <= 0 ? " dry" : ""), "aria-hidden": "true", style: pct == null ? null : "--l:" + Math.max(0, Math.min(1, pct)).toFixed(4) },
+  pct == null ? null : [el("i", { class: "bot-shade" }), el("i", { class: "bot-full" }), el("i", { class: "bot-face" }), el("b", { class: "bot-mark", text: "20%" })]);
+// The money a provider had left at a moment, as its line says: the last figure up to then; null before the first.
+const leftAt = (line, at) => { let v = null; for (const x of line) { if (x.t <= at) v = x.v; else break; } return v; };
+// Along the line with the pointer (or the arrow keys): a thread stands at the moment, its day and the money left on top,
+// and the water in every bottle of the shelf goes to where it stood then. Away from it everything is as it is now.
+function waterThread(chart, line, dom, q) {
+  const thread = el("span", { class: "thread", hidden: "" }, el("span", { class: "thread-n" })), DAY = 86400000;
+  let at = null;
+  const show = tm => {
+    at = tm; thread.hidden = tm === null; chart.classList.toggle("reading", tm !== null);
+    const shelf = chart.closest("#quota-now").querySelector(".qshelf");
+    for (const b of shelf.querySelectorAll(".qbot")) {
+      const p = q.providers.find(x => x.id === b.dataset.q), bot = b.querySelector(".bot"), n = b.querySelector(".qpct .n"), usd = b.querySelector(".usd");
+      if (!p || p.state === "none") continue;
+      const v = tm === null ? p.estUsd : leftAt(p.line, tm), share = v === null ? null : Math.max(0, Math.min(1, v / p.baseUsd));
+      bot.style.setProperty("--l", (share || 0).toFixed(4)); bot.classList.toggle("dry", !share); b.classList.toggle("not-yet", v === null);
+      n.textContent = share === null ? "—" : String(Math.round(share * 100)); usd.textContent = v === null ? "\u00a0" : money(v);
+    }
+    shelf.classList.toggle("then", tm !== null);
+    if (tm === null) return;
+    const x = (tm - dom.from) / (dom.to - dom.from), v = leftAt(line, tm);
+    thread.style.left = (x * 100).toFixed(2) + "%"; thread.classList.toggle("late", x > .6);
+    const words = dayText(tm) + (v === null ? "" : " · " + t("qThen", { m: money(v) }));
+    thread.firstChild.textContent = words; chart.setAttribute("aria-valuetext", words); chart.setAttribute("aria-valuenow", String(Math.round(x * 100)));
+  };
+  for (const [k, v] of Object.entries({ tabindex: "0", role: "slider", "aria-label": t("qThread"), "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "100", "aria-valuetext": dayText(dom.to) })) chart.setAttribute(k, v);
+  chart.removeAttribute("data-tip"); chart.append(thread);
+  const from = e => { const b = chart.getBoundingClientRect(); show(dom.from + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (dom.to - dom.from)); };
+  chart.addEventListener("pointermove", from); chart.addEventListener("pointerdown", from);
+  chart.addEventListener("pointerleave", e => { if (e.pointerType !== "touch") show(null); }); chart.addEventListener("blur", () => show(null));
+  chart.addEventListener("keydown", e => {
+    const by = { ArrowLeft: -DAY, ArrowRight: DAY }[e.key];
+    if (e.key === "Escape" && at !== null) { e.stopPropagation(); show(null); }
+    if (!by || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault(); show(Math.max(dom.from, Math.min(dom.to, (at === null ? dom.to : at) + by)));
+  });
+}
 // What a bottle's foot says of trouble, in a word or two; the sentences are in the detail under the shelf.
 function quotaFlags(p) {
   const out = [];
@@ -125,11 +162,12 @@ function quotaDetail(p, q, dom) {
   if (!total && p.lastReading && p.lastReading.granted != null && p.lastReading.toppedUp != null) nat.push(t("qGranted", { g: nativeMoney(p.lastReading.granted, p.lastReading.currency), p: nativeMoney(p.lastReading.toppedUp, p.lastReading.currency) }));
   const line = total ? waterLine(q.total.line, [], [], q.total.baseUsd, dom, t("qChartTip", { n: QDAYS })) : waterLine(p.line, p.dots, p.rises, p.baseUsd, dom, t("qChartTip", { n: QDAYS }));
   const mid = dom.from + (dom.to - dom.from) / 2;
+  if (line) waterThread(line, total ? q.total.line : p.line, dom, q);
   return el("div", { class: "qdetail", id: "quota-detail", role: "group", "aria-label": total ? t("qTotal") : pname(p.id) },
     el("div", { class: "qd-text" }, el("h3", { text: total ? t("qTotal") : pname(p.id) }), el("p", { class: "small muted", text: src }),
       total ? missing.length ? el("p", { class: "qn", text: t("qTotalMissing", { p: listText(missing) }) }) : null : quotaNotes(p),
       nat.map(x => el("p", { class: "small muted qd-nat", text: x }))),
-    line ? el("div", { class: "qd-line" }, waterKey(), line, el("div", { class: "qticks", "aria-hidden": "true" }, el("span", { text: dayText(dom.from) }), el("span", { text: dayText(mid) }), el("span", { text: t("qNow") }))) : null);
+    line ? el("div", { class: "qd-line" }, line, el("div", { class: "qticks", "aria-hidden": "true" }, el("span", { text: dayText(dom.from) }), el("span", { text: dayText(mid) }), el("span", { text: t("qNow") })), waterKey()) : null);
 }
 function quotaShelf(q, dom) {
   const order = [...q.providers].sort((a, b) => (a.pct == null) - (b.pct == null) || (a.pct ?? 0) - (b.pct ?? 0) || a.id.localeCompare(b.id)).filter(p => p.state !== "none" || p.spentSinceUsd > 0 || q.hasData);
@@ -157,13 +195,13 @@ function quotaShelf(q, dom) {
       const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key], at = buttons.indexOf(document.activeElement);
       if (!step || at < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
       e.preventDefault(); const b = buttons[(at + step + buttons.length) % buttons.length]; b.focus(); pick(b.dataset.q);
-    } }, all, el("div", { class: "qglass" }, el("span", { class: "qlevel", "aria-hidden": "true", text: "20%" }), bottles));
+    } }, all, el("div", { class: "qglass" }, bottles));
   return [box, quotaDetail(order.find(p => p.id === st.qPick) || null, q, dom)];
 }
 function renderQuotaNow(q) {
   const box = $("quota-now");
-  box.append(plateHead("I", "quota-now-title", t("qNowTitle"), el("p", { class: "plate-note", "data-tip": when(q.asOf), text: t("qAsOf", { t: whenShort(q.asOf) }) }),
-    t("qNowFoot", { d: q.fx.date, r: (q.fx.cnyPerEur / q.fx.usdPerEur).toFixed(4) }), t("pk_qNow")));
+  box.append(plateHead("", "quota-now-title", t("qNowTitle"), el("p", { class: "plate-note", "data-tip": when(q.asOf), text: t("qAsOf", { t: whenShort(q.asOf) }) }),
+    t("qNowFoot", { d: q.fx.date, r: (q.fx.cnyPerEur / q.fx.usdPerEur).toFixed(4) })));
   if (!q.hasData) {
     box.append(el("div", { class: "qempty" }, el("p", { text: t("qEmpty") }), el("p", { class: "small muted", text: t("qEmptyFormat") }),
       el("pre", { class: "mono qcsv", text: "at,provider,kind,amount,currency,expires,note\n2026-12-04 16:30,zhipu,balance,100.00,CNY,,\n2026-12-04 16:32,gemini,balance,20.00,USD,,\n2026-12-05 09:10,gemini,topup,10.00,USD,2027-12-05,\n" }),
@@ -175,13 +213,25 @@ function renderQuotaNow(q) {
 function renderQuotaWhere(q) {
   const box = $("quota-where"), sp = q.spend;
   const noBase = q.providers.filter(p => p.state === "none" && sp.columns.includes(p.id)).map(p => pname(p.id));
-  box.append(plateHead("II", "quota-where-title", t("qWhereTitle"), null,
+  box.append(plateHead("I", "quota-where-title", t("qWhereTitle"), null,
     [t("qWhereNote"), t("qWhereFoot"), noBase.length ? t("qWhereFootNone", { p: listText(noBase) }) : null].filter(Boolean).join("\n"), t("pk_qWhere")));
   if (!sp.columns.length) { box.append(el("p", { class: "empty-note", text: t("qWhereNone") })); return; }
-  const figs = [["tutor", t("qRoleTutor"), t("qRoleTutorSub")], ["student", t("qRoleStudent"), t("qRoleByTable")], ["judge", t("qRoleJudge"), t("qRoleByTable")],
-    ["outside", t("qOutside"), t("qOutsideSub")]];
-  box.append(el("div", { class: "rates qroles" }, figs.map(([k, label, sub]) => el("div", { class: "rate-fig" },
-    el("span", { class: "rf-label", text: label }), el("span", { class: "rf-num", text: money(sp.byRole[k]) }), el("span", { class: "rf-sub", text: sub })))));
+  const figs = [["tutor", t("qRoleTutor")], ["student", t("qRoleStudent")], ["judge", t("qRoleJudge")], ["outside", t("qOutside")]];
+  // One strip, cut where one use of the money ends and the next begins; each part's name and figure under it.
+  const spent = figs.map(([k]) => Math.max(0, sp.byRole[k] || 0)), all = spent.reduce((a, x) => a + x, 0);
+  const light = i => e => { strip.querySelectorAll("[data-i]").forEach(n => n.classList.toggle("aimed", e.type === "pointerenter" && n.dataset.i === String(i))); strip.classList.toggle("aims", e.type === "pointerenter"); };
+  const strip = el("div", { class: "qstrip" }, all > 0 ? el("div", { class: "strip-bar", "aria-hidden": "true" }, spent.map((x, i) => (x > 0 ? el("i", { "data-i": String(i), style: "flex-grow:" + (x / all).toFixed(5) }) : null))) : null,
+    el("div", { class: "strip-figs" }, figs.map(([k, label], i) => el("div", { class: "strip-fig", "data-i": String(i), onpointerenter: light(i), onpointerleave: light(i) },
+      el("span", { class: "rf-label", text: label }), el("span", { class: "rf-num", text: money(sp.byRole[k]) }), all > 0 ? el("span", { class: "rf-sub", text: pctWord(spent[i] / all) }) : null))));
+  // Each name begins where its part of the strip begins; the ones that would run into the next, or past the end, move left.
+  const place = () => {
+    const names = [...strip.querySelectorAll(".strip-fig")], W = strip.clientWidth, GAP = 22;
+    if (!W || window.getComputedStyle(names[0]).position !== "absolute") { for (const n of names) n.style.left = ""; return; }
+    let end = W + GAP, sum = all;
+    for (let i = names.length - 1; i >= 0; i--) { sum -= spent[i]; const x = Math.max(0, Math.min(all > 0 ? sum / all * W : i * W / names.length, end - GAP - names[i].offsetWidth)); names[i].style.left = x.toFixed(1) + "px"; end = x; }
+  };
+  if (window.ResizeObserver) new window.ResizeObserver(place).observe(strip);
+  box.append(strip, el("p", { class: "strip-note", text: t("qStripNote") }));
   const cols = sp.columns;
   const max = Math.max(0.01, ...sp.batches.flatMap(b => cols.map(id => (b.cells[id] ? b.cells[id].usd : 0))));
   const roleWord = { tutor: t("qRoleTutor"), student: t("qRoleStudent"), judge: t("qRoleJudge"), other: "?" };
@@ -215,7 +265,7 @@ function renderQuotaWhere(q) {
 
 function renderQuotaCheck(q) {
   const box = $("quota-check");
-  box.append(plateHead("III", "quota-check-title", t("qCheckTitle"), null, t("qCheckNote", { g: Math.round(q.limits.gap * 100) }), t("pk_qCheck")));
+  box.append(plateHead("II", "quota-check-title", t("qCheckTitle"), null, t("qCheckNote", { g: Math.round(q.limits.gap * 100) }), t("pk_qCheck")));
   if (!q.checks.length) { box.append(el("p", { class: "empty-note", text: t("qCheckNone") })); return; }
   const LIMIT = 20, list = st.qAllChecks ? q.checks : q.checks.slice(0, LIMIT);
   const why = c => {
@@ -231,8 +281,13 @@ function renderQuotaCheck(q) {
     el("td", { class: "num gap", "data-col": t("qColGap") }, c.diffUsd == null ? "—" : moneySigned(c.diffUsd),
       c.gapShare == null ? null : el("span", { class: "share", text: (c.gapShare < 0 ? "−" : "+") + (Math.abs(c.gapShare) * 100).toFixed(1) + "%" })),
     el("td", { class: "why", "data-col": t("qColWhy") }, c.flagged ? el("span", { class: "qflag", "aria-hidden": "true" }) : null, why(c))));
-  box.append(el("div", { class: "scroll-x" }, sortable(el("table", { class: "qchecks" },
+  // What agreed, and where a count only began, is one sentence; the readings that did not fit stand as lines.
+  const plain = rows.filter((r, i) => !list[i].flagged && ["match", "start"].includes(list[i].verdict)).map(r => [r, ""]), n = k => q.checks.filter(c => !c.flagged && c.verdict === k).length;
+  const table = el("div", { class: "scroll-x qcheck-box" }, sortable(el("table", { class: "qchecks" },
     el("thead", null, el("tr", null, ["qColWhen", "qColProvider", "qColSource", "qColExpected", "qColReading", "qColGap", "qColWhy"].map((k, i) => el("th", { scope: "col", class: i >= 3 && i <= 5 ? "num" : null, text: t(k) })))),
-    el("tbody", null, rows)), "qchecks", { not: [6], whole: () => { if (list.length === q.checks.length) return false; st.qAllChecks = true; render(); return true; } })));
+    el("tbody", null, rows)), "qchecks", { not: [6], whole: () => { if (list.length === q.checks.length) return false; st.qAllChecks = true; render(); return true; } }));
+  const rest = foldRest("qchecks", table, plain, n("start") ? (n("match") ? "qRestBoth" : "qRestStart") : "qRestMatch", { m: n("match"), s: n("start") });
+  if (rest && plain.length === rows.length) box.append(rest, table); else box.append(table, rest || "");
+  table.classList.toggle("none-left", !!rest && plain.length === rows.length);
   if (q.checks.length > LIMIT && !st.qAllChecks) box.append(el("button", { type: "button", class: "more", onclick: () => { st.qAllChecks = true; render(); }, text: t("qCheckMore", { n: q.checks.length }) }));
 }

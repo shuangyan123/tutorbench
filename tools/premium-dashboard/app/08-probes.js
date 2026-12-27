@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global remark, $, M, afterReview, batchOption, calibLayers, ckLine, clear, code, el, eventWords, langName, langShort, openRun, pip,
+/* global twinFields, listJoin, colon, remark, $, M, afterReview, batchOption, calibLayers, ckLine, clear, code, el, eventWords, langName, langShort, openRun, pip,
   plateHead, render, select, shortHash, st, studentField, t, tOr */
 /* exported renderProbes */
 
@@ -61,10 +61,11 @@ function renderProbeMatrix(box, pv) {
           prefixChecks(x, true));
       }));
   });
+  for (const tr of rows) twinFields([...tr.querySelectorAll(".field")]);
   const others = pv.others.map(p => el("tr", { class: "prow off" }, el("th", { scope: "row" }, el("div", { class: "pwho" }, el("span", { class: "pname off" }, el("strong", { class: "mono", text: p.probeId }),
     p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null), p.purpose ? el("span", { class: "small faint ppurpose", text: remark(p.purpose) }) : null)),
   el("td", { class: "small faint", colspan: String(pv.langs.length), text: t("notInBatch") })));
-  const table = el("table", { class: "ptable glass", "data-plot": "probes", "data-widest": "58", "aria-labelledby": "probe-matrix-title" }, el("thead", null, head), el("tbody", null, rows, others));
+  const table = el("table", { class: "ptable glass", "data-plot": "probes", "data-widest": "58", "data-even": "", "aria-labelledby": "probe-matrix-title" }, el("thead", null, head), el("tbody", null, rows, others));
   box.append(el("div", { class: "scroll-x" }, table));
   function markSel() { table.querySelectorAll(".prow").forEach((tr, i) => { const p = pv.probes[i], on = !!p && p.probeId === st.probeSel; tr.classList.toggle("on", on); const b = tr.querySelector(".pname"); if (b && p) b.setAttribute("aria-pressed", on ? "true" : "false"); }); }
 }
@@ -107,11 +108,11 @@ function renderProbeDetail(pv) {
     st.probeShown = p.probeId + i;
   };
   const tries = el("div", { class: "tries", role: "group", "aria-label": t("probeTries") }, Array.from({ length: reps }, (_, i) => {
-    const xs = pv.langs.map(l => [l, p.langs[l].runs[i]]).filter(x => x[1]), odd = xs.some(([, x]) => oddParts(x));
-    return el("button", { type: "button", class: "try", onclick: () => show(i), "data-tip": odd ? t("tryOdd") : null },
+    const xs = pv.langs.map(l => [l, p.langs[l].runs[i]]).filter(x => x[1]);
+    return el("button", { type: "button", class: "try", onclick: () => show(i) },
       el("span", { class: "try-n", text: t("repeatN", { n: xs.length ? xs[0][1].record.repeat.index : i + 1 }) }),
-      el("span", { class: "try-odd", "aria-label": odd ? t("tryOdd") : null, text: odd ? "≠" : "" }),
-      el("span", { class: "try-ends" }, xs.map(([l, x]) => el("span", null, pip(x.check ? (x.check.pass ? "good" : "fail") : "calibration"), langShort(l)))));
+      el("span", { class: "try-ends" }, xs.map(([l, x]) => el("span", null, pip(x.check ? (x.check.pass ? "good" : "fail") : "calibration"), langShort(l)))),
+      xs.map(([l, x]) => [l, oddWords(x)]).filter(x => x[1].length).map(([l, w]) => el("span", { class: "try-odd", text: langShort(l) + colon() + listJoin(w) })));
   }));
   tries.addEventListener("keydown", e => {
     const to = { ArrowDown: 1, ArrowUp: -1 }[e.key], b = to && tries.children[st.probeRun + to];
@@ -129,7 +130,8 @@ function partsOf(pt) {
   try { said = JSON.parse(pt.raw).message; } catch { said = null; }
   return { own: own.trimEnd(), inj, joined: added != null, model: pt.v6 && !same(own, pt.modelMessage) ? pt.modelMessage ?? "" : null, raw: pt.v6 && !same(said, pt.modelMessage) ? pt.raw ?? "" : null, dropped: pt.droppedEvents || [] };
 }
-const oddParts = x => { const q = x.parts && x.parts.v6 ? partsOf(x.parts) : null; return !!(q && (q.model != null || q.raw != null || q.dropped.length)) || x.rejected.length > 0 || !!x.discarded; };
+// What was not plain in one try, in a few words each: sent back, a text that was changed, another format, a dropped mark.
+const oddWords = x => { const q = x.parts && x.parts.v6 ? partsOf(x.parts) : null; return [x.rejected.length ? t("oddSent", { n: x.rejected.length }) : null, x.discarded ? t("oddDiscarded", { n: x.discarded }) : null, q && q.model != null ? t("oddText") : null, q && q.raw != null ? t("oddFormat") : null, q && q.dropped.length ? t("oddDropped") : null].filter(Boolean); };
 function targetSheet(x, lang, asked) {
   if (!x) return el("div", { class: "tcard empty" });
   const r = x.record, pt = x.parts, ck = x.check, q = pt ? partsOf(pt) : null;
@@ -169,8 +171,11 @@ function partsView(pt) {
     part("final", el("div", { class: "text", text: pt.final ?? "" }),
       pt.state ? el("div", { class: "tags" }, el("span", { class: "small faint", text: t("stage", { s: pt.state.stage }) }), evTags(pt.state.events), pt.state.end ? el("span", { class: "tag", text: t("endMark") }) : null) : null));
 }
-// Review items of one run: machine label, then the decision and the result by the rules.
-const reviewBadges = items => el("div", { class: "rbadges" }, items.map(i => el("span", { class: "rbadge " + i.effective,
-  "data-tip": [remark(i.question), i.quote ? "“" + i.quote + "”" : null, i.note].filter(Boolean).join(" · ") || null },
-el("span", { class: "mono", text: i.itemId }), " ", tOr("m_" + i.machine, i.machine), " → ", i.decision ? t("dec_" + i.decision) : t("eff_" + i.effective),
-i.overridesMachine ? " ↺" : i.undecidedFail ? " ✕" : "")));
+// Review items of one run: the rule as the question it asks, then what the machine and the reviewer said, in words.
+const reviewSay = i => {
+  const m = { auto_pass: "pass", auto_fail: "fail" }[i.machine], d = i.decision;
+  if (m && d) return t(m === d ? "rvBoth_" + d : "rvTurned_" + d);
+  if (d) return t("rvHand_" + d);
+  return m ? t("rvOpen_" + m) : i.machine === "needs_review" ? t("rvOpen") : tOr("m_" + i.machine, i.machine) + " · " + t("dec_undecided");
+};
+const reviewBadges = items => el("ul", { class: "rules-read" }, items.map(i => el("li", { class: i.effective, "data-tip": [i.itemId, i.quote ? "“" + i.quote + "”" : null, i.note].filter(Boolean).join("\n") }, el("span", { class: "rule-q", text: remark(i.question) || i.itemId }), el("span", { class: "rule-a" }, pip(i.effective === "pass" ? "good" : i.effective === "fail" ? "fail" : "needs_review"), reviewSay(i) + (i.undecidedFail ? t("rvCounts") : "")))));

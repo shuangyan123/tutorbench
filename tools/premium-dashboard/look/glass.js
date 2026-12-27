@@ -120,7 +120,7 @@ const GLASS = (() => {
   function draw(g, d, o) {
     if (!ready) return null;
     const at = joints(d, o), k = o.k, dpr = o.dpr || 1, grow = o.grow == null ? 1 : o.grow, soft = o.alpha == null ? 1 : o.alpha, seed = o.seed == null ? .5 : o.seed;
-    const put = (name, x, y, a, s) => { g.save(); g.globalAlpha = soft; g.translate(x, y); if (a) g.rotate(a); part(g, name, k * s, dpr); g.restore(); };
+    const put = (name, x, y, a, s, part_) => { g.save(); g.globalAlpha = soft * (part_ == null ? 1 : part_); g.translate(x, y); if (a) g.rotate(a); part(g, name, k * s, dpr); g.restore(); };
     const cuts = (d.cuts || []).filter(c => at.length > c + 1).map(c => at[c]);
     stem(g, at, k, dpr, soft, cuts.length ? cuts.map(q => q.y).sort((a, b) => b - a) : null);
     if (cuts.length) breaks(g, cuts, d, k, soft);
@@ -132,8 +132,10 @@ const GLASS = (() => {
       const open = Math.max(0, Math.min(1, (q.p * 1.4 - .4))), x = (p.x + q.x) / 2, y = (p.y + q.y) / 2;
       q.b = !leak && !pale && pick([false, true], seed, i);
       if (open <= 0) continue;
-      const on = 1 + .14 * ((o.near && o.near[i]) || 0);
-      put(pale ? "leafx" + side : (leak ? "leak" : "leaf") + Math.max(0, level) + side + (q.b ? "b" : ""), x, y, q.a + (side === "r" ? .5 : -.5) * (1 - open) + ((o.wag && o.wag[i]) || 0), open * on * (pale && level != null ? 1.7 : 1));
+      const near = (o.near && o.near[i]) || 0, on = 1 + .14 * near, leaf = [pale ? "leafx" + side : (leak ? "leak" : "leaf") + Math.max(0, level) + side + (q.b ? "b" : ""), x, y, q.a + (side === "r" ? .5 : -.5) * (1 - open) + ((o.wag && o.wag[i]) || 0), open * on * (pale && level != null ? 1.7 : 1)];
+      put(...leaf);
+      // The leaf of the turn being read stands in the light.
+      if (near > .02) { g.save(); g.globalCompositeOperation = "screen"; put(...leaf, .42 * near); g.restore(); }
       q.leaf = pale ? "pale" : Math.max(0, level);
     }
     for (let i = 0; i < (d.seeds || 0) && grow >= 1; i++) { g.save(); g.globalAlpha = soft; g.fillStyle = "#3a2b3c"; g.beginPath(); g.ellipse(o.x - k * (.34 + .17 * i), o.y - k * .045, k * .055, k * .042, .4, 0, Math.PI * 2); g.fill(); g.restore(); }

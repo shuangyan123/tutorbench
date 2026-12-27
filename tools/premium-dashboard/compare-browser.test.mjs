@@ -108,7 +108,7 @@ async function withPage({ width = 1920, height = 1080, lang = "en", url = PAGE, 
           groups: all(".cmp-side dd.cmp-group").map(n => [n.getAttribute("data-group"), n.textContent]),
           replay: q(".cmp-replay") && q(".cmp-replay").textContent,
           parts: Object.fromEntries(all(".cmp-settings .drow[data-part]").map(r => [r.getAttribute("data-part"), [...r.children].slice(1).map(c => c.textContent).concat(r.className.replace("drow", "").trim())])),
-          options: all("#cmp-a option").map(o => o.textContent),
+          options: all("#cmp-a option").map(o => o.textContent), names: all(".page-name").map(n => n.textContent),
           read: q(".cmp-read") && [q(".cmp-read").className, q(".cmp-read").textContent],
           marks: all(".cmp-settings .drow:not(.head)").map(r => [r.className.replace("drow", "").trim(), r.lastChild.textContent]),
           delta: q(".cmp-delta") && [q(".cmp-delta").className, q(".cmp-delta").textContent, q(".cmp-delta").getAttribute("data-null")],
@@ -370,10 +370,12 @@ test("sides keep every run: the contract's grouping, a run it cannot place on it
       assert.ok(card.includes(runId), "the lone run's id is on its card");
       assert.match(card, lang === "en" ? /the contract cannot prove which setup it belongs to, so it stands alone/u : /现有记录无法证明它属于哪套配置，所以单独保留/u);
       const option = await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent");
-      assert.ok(option.startsWith("synthetic-smoke-04 · Dune (synthetic) · "), option);
-      assert.match(option, lang === "en" ? / · 1 run · .* · run run-[0-9a-f]{12} · Unassigned$/u : / · 1 段 · .* · 运行 run-[0-9a-f]{12} · 归属未确认$/u);
-      // The page never parses a side's key: an option names its batch, tutor, provider and model.
-      assert.ok(s.options.every(o => /^synthetic-[a-z0-9-]+ · .+ · .+ \/ .+ · /u.test(o)), s.options.join("\n"));
+      assert.match(option, lang === "en" ? /^synthetic-smoke-04 · \d.* · run run-[0-9a-f]{12} · Unassigned$/u : /^synthetic-smoke-04 · \d.* · 运行 run-[0-9a-f]{12} · 归属未确认$/u);
+      assert.equal(await h.eval("document.querySelector('#cmp-a').selectedOptions[0].parentNode.label"), "Dune (synthetic)", "the choice stands under its tutor");
+      // The page never parses a side's key: an option names its batch and dates under its tutor, and no two read alike.
+      assert.ok(s.options.every(o => /^synthetic-[a-z0-9-]+ · \d/u.test(o)), s.options.join("\n"));
+      const alike = await h.call(() => { const all = [...document.querySelectorAll("#cmp-a option")].map(o => o.parentNode.label + "\n" + o.textContent); return all.length - new Set(all).size; });
+      assert.equal(alike, 0, s.options.join("\n"));
       if (lang === "zh") return;
       // Read as a runs folder, the default pair is two setups, never a run the contract kept on its own.
       await h.call(() => { st.cmpA = st.cmpB = null; return true; });
@@ -451,7 +453,8 @@ test("the runner's own records: each status by batch, where the runs came from, 
           assert.match(s.delta[1], /^±0/u, "the same recorded track, the same result");
         }
         if (id === "c") assert.match(s.read[1], lang === "en" ? /Tutor strategy \(system prompt as sent\)/u : /导师策略（实际系统提示）/u);
-        assert.ok(s.options.some(o => o.startsWith(NATIVE_BATCH(id) + " · ") && o.includes(" · mock-host / tiles-v1")), s.options.join("\n"));
+        assert.ok(s.options.some(o => o.startsWith(NATIVE_BATCH(id) + " · ")), s.options.join("\n"));
+        assert.ok(s.names.every(n => n.includes("tiles-v1")), "each page names its model: " + s.names.join(" | "));
       }
       // Swapped: the replay note follows the side.
       await h.pick("a", await keyOf("e"));
@@ -505,7 +508,7 @@ test("the runner's own records: a run assigned to its one proven home, and one w
       await h.pick("a", apart);
       const t = await h.shown();
       assert.deepEqual(t.groups[0], ["ambiguous", lang === "en" ? "Multiple possible setups" : "多个可能配置"]);
-      assert.match(await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent"), lang === "en" ? / · 1 run · .* · run run-native-failu · Multiple possible setups$/u : / · 1 段 · .* · 运行 run-native-failu · 多个可能配置$/u);
+      assert.match(await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent"), lang === "en" ? / · run run-native-failu · Multiple possible setups$/u : / · 运行 run-native-failu · 多个可能配置$/u);
       assert.match(await h.eval("document.querySelector('.cmp-side.a').textContent"), lang === "en" ? /2 setups could be its home; the contract does not guess/u : /有 2 套配置都可能是它的归属；这里不猜/u);
       assert.deepEqual((await h.result()).a.total, 1);
     });

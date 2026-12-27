@@ -1237,6 +1237,7 @@ test("with the helper (R07): leaving the view during a run and coming back to th
       await h.until("st.view === 'new' && !!document.getElementById('wb-5')", "the new evaluation again");
       assert.ok(await polls() <= 5, "one polling chain after coming back");
       await h.until("st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run followed to its end", 300);
+      await h.until("!/^Child process started/u.test(document.querySelector('#wb-5 .wb-run-line').textContent)", "the line drawn again");
       assert.match(await h.text("#wb-5 .wb-run-line"), /^The child exited normally \(exit code 0\) and Core reports the batch complete\./u);
       // The workbench view, the same way.
       await h.eval("location.hash = '#overview'; true");

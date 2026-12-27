@@ -2,10 +2,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global viewsThere, viewWord, noteView, MOTION, SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId, readOnAt,
+/* global overviewBed, moveBed, viewsThere, viewWord, noteView, MOTION, SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId, readOnAt,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare, cmpSideList,
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
-  renderStart, renderValue, spotText, takeInstrumentFile, tutorKeys, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
+  renderStart, renderValue, spotText, takeInstrumentFile, letterTutors, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
   neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad */
 /* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
@@ -497,16 +497,16 @@ async function entriesToFiles(entries) {
 }
 
 // ---------- derived ----------
-function views() {
+function views(f = st.f) {
   const d = st.dataset;
   if (!d) return [];
   return d.runs
-    .filter(r => st.f.batch === "all" || r.batchId === st.f.batch)
-    .filter(r => st.f.lang === "all" || r.card.lang === st.f.lang)
-    .filter(r => st.f.tutor === "all" || r.tutor.label === st.f.tutor)
-    .filter(r => st.f.card === "all" || r.card.id === st.f.card)
-    .map(r => M.runView(r, st.f.version, d.latestCard, d.supersededBy))
-    .filter(v => st.f.cards === "all" || !v.olderCard);
+    .filter(r => f.batch === "all" || r.batchId === f.batch)
+    .filter(r => f.lang === "all" || r.card.lang === f.lang)
+    .filter(r => f.tutor === "all" || r.tutor.label === f.tutor)
+    .filter(r => f.card === "all" || r.card.id === f.card)
+    .map(r => M.runView(r, f.version, d.latestCard, d.supersededBy))
+    .filter(v => f.cards === "all" || !v.olderCard);
 }
 const cardsOf = vs => [...new Set(vs.map(v => v.record.card.id))].sort();
 // The overview compares tutors, so it reads evaluation runs only: calibration and superseded runs live in the lists.
@@ -517,9 +517,10 @@ const softCount = v => { const c = M.studentChecks(v.record); return c.softFlags
 // The view on screen, then the frame around it (app/14-shell.js): the rail, the page bar, and where the view was
 // scrolled to, which is read before anything on the page changes.
 function render() {
-  const y = window.scrollY;
+  const y = window.scrollY, bed = overviewBed();
   renderPage();
   renderShell(y);
+  if (bed) moveBed($("board"), bed);
 }
 function renderPage() {
   document.documentElement.setAttribute("data-view", st.view);
@@ -569,7 +570,7 @@ function renderPage() {
   const cmpCalib = calibCmp && (!tutorCmp || st.cmpTab === "calib");
   const show = { board: st.view === "overview", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
     compare: st.view === "compare" && !cmpCalib, "calib-compare": st.view === "compare" && cmpCalib, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
-    "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
+    "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-agree": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
     "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
     workbench: st.view === "workbench", new: st.view === "new", start: !d && st.view !== "workbench" && st.view !== "new" && st.sampleLoading !== true && !st.reading,
     catalogue: st.view === "catalogue", desk: st.view === "desk", dossier: false, "dossier-foot": false };
@@ -591,11 +592,11 @@ function renderPage() {
   if (show.board || show.cards || show.value || show.trends || show.attention) {
     // Plates I and II compare each tutor's newest version in view; Plate III shows how the versions moved. In a dossier
     // the versions are the batch's own, so a newer version run in another batch never hides this batch's runs.
-    const ev = vs.filter(isEval), keys = tutorKeys();
+    const ev = vs.filter(isEval);
     const versions = M.tutorVersions((st.view === "dossier" ? vs.map(v => v.record) : d.runs).filter(r => !M.isCalibrationKind(r.batchKind)));
     const latest = M.latestVersions(ev, versions);
     const now = ev.filter(v => { const l = latest.get(v.record.tutor.label); return !l || M.versionKey(v.record) === l.key; });
-    const rows = tutorRows(now);
+    const rows = tutorRows(now), keys = letterTutors(rows);
     if (show.board) renderBoard(now, rows, !ev.length && vs.some(v => v.state === "calibration") ? t("onlyCalibration") : t("noData"), keys, latest, now.length < ev.length);
     if (show.cards) renderSpread(now, rows, keys, latest);
     if (show.value) renderValue(now, rows, keys, latest);
@@ -606,7 +607,7 @@ function renderPage() {
   if (show["calib-compare"]) renderCalibCompare();
   if (show.runs) renderRuns(vs);
   if (show.ops) renderOps(vs);
-  if (show.calib || ["calib-groups", "calib-rewrites", "calib-dev", "calib-review", "calib-int", "calib-usage"].some(k => show[k])) renderCalibration();
+  if (show.calib || ["calib-groups", "calib-rewrites", "calib-dev", "calib-review", "calib-agree", "calib-int", "calib-usage"].some(k => show[k])) renderCalibration();
   if (show.probe || show["probe-detail"]) renderProbes();
   if (show["quota-now"]) renderQuota();
   if (show.instruments) renderInstruments();
@@ -652,9 +653,11 @@ function renderWarnings() {
     el("ul", null, [...counts.entries()].map(([c, details]) => el("li", null, el("span", { text: code(c) }), " · ", el("span", { class: "muted small mono" }, details.slice(0, 4).join(", ") + (details.length > 4 ? " … +" + (details.length - 4) : ""))))));
 }
 
+// options: [value, words] each, or [value, words, group] where the list is read in groups.
 function select(id, label, value, options, onchange) {
+  const one = ([v, text]) => { const o = el("option", { value: v, text }); if (v === value) o.selected = true; return o; };
   return el("label", { for: id }, label, el("select", { id, onchange: e => onchange(e.target.value) },
-    options.map(([v, text]) => { const o = el("option", { value: v, text }); if (v === value) o.selected = true; return o; })));
+    options.some(o => o[2]) ? [...M.groupBy(options, o => o[2]).entries()].map(([name, list]) => el("optgroup", { label: name }, list.map(one))) : options.map(one)));
 }
 const langName = l => (l === "zh-CN" ? "中文" : l === "en" ? "English" : l);
 // What the view reads, a word each: pressed, a word opens its choices. A word with nothing to choose from is left out.

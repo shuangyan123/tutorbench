@@ -540,7 +540,6 @@ html[data-rail="drawer"] .ver-cmd .wb-copy { margin-left: -10px; }
 .range { position: absolute; bottom: 15px; height: 1px; background: var(--mark-3); }
 .mk { position: absolute; bottom: calc(15px + var(--k, 0) * 24px); transform: translate(-50%, 50%); width: 23px; height: 23px; padding: 0; border: 1px solid var(--ink-2); border-radius: 50%; background: var(--sheet); display: grid; place-items: center; font-family: var(--display); font-size: 14px; line-height: 1; color: var(--ink); }
 .mk:hover { background: var(--ink); border-color: var(--ink); color: var(--sheet); }
-.mk.pending::after { content: ""; position: absolute; top: -4px; right: -4px; width: 7px; height: 7px; border-radius: 50%; border: 1px dashed var(--mark-3); background: var(--sheet); }
 .delta { text-align: right; font-family: var(--display); font-size: 17px; color: var(--ink-2); font-variant-numeric: lining-nums tabular-nums; }
 .axis-row .delta { font-family: var(--font); font-size: 13px; color: var(--ink-3); }
 
@@ -608,19 +607,11 @@ h4.cmp-sub { margin: 0; font-size: 15px; font-weight: 600; }
 .cmp-settings .drow.is-change .dval { color: var(--ink); }
 .cmp-settings .drow.is-unknown .dstate { color: var(--ink-2); }
 .cmp-settings .drow.is-conflict .dstate { color: var(--crit-ink); font-weight: 600; }
-.cmp-dims { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; font-size: 15px; }
-.cmp-dims dt { color: var(--ink-2); }
-.cmp-dims dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
-.cmp-dims .dim { padding: 1px 9px; border: 1px solid var(--rule-strong); border-radius: 3px; font-size: 14.5px; color: var(--ink); overflow-wrap: anywhere; }
-.cmp-dims .dim.change { border-color: var(--ink); font-weight: 600; }
-.cmp-dims .dim.unknown { border-style: dashed; color: var(--ink-2); }
-.cmp-dims .dim.conflict { border-color: var(--crit-ink); color: var(--crit-ink); }
 .cmp-caveat, .cmp-replay { margin: 0; max-width: 92ch; padding-left: 12px; border-left: 1px dashed var(--rule-strong); font-size: 15px; color: var(--ink-2); text-wrap: pretty; }
 .cmp-elig { margin: 0; max-width: 110ch; text-wrap: pretty; }
 .cmp-read { margin: 0; max-width: 92ch; padding: 10px 16px; font-size: 15.5px; text-wrap: pretty; }
-.cmp-read.desc { border-left: 3px solid var(--serious); background: var(--surface-2); }
+
 .cmp-read.desc strong { color: var(--ink); }
-.cmp-read.single { border-left: 3px solid var(--accent); }
 .cmp-heads { display: grid; grid-template-columns: minmax(0, 1fr) minmax(12em, auto) minmax(0, 1fr); grid-template-areas: "a d b"; gap: 14px 32px; align-items: end; padding: 4px 0 18px; border-bottom: 1px solid var(--rule); }
 .cmp-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; align-items: center; min-width: 0; }
 .cmp-head.a { grid-area: a; }
@@ -1226,14 +1217,14 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
 }
 @media (max-width: 860px) {
   .tutor { grid-template-columns: 4em minmax(0, 1fr); gap: 10px 20px; }
-  .tutor .who { grid-column: 1 / -1; min-height: 0; }
+  .tutor .who-cell { grid-column: 1 / -1; min-height: 0; }
 }
 @media (max-width: 560px) {
   :root { --spw: 17px; --sph: 51px; --pad-x: 22px; }
   h2 { font-size: 22px; }
   .sec { padding: 34px 22px 40px; gap: 26px; }
   .tutor { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who rate" "field field"; gap: 12px 16px; align-items: center; }
-  .tutor .who { grid-area: who; grid-column: auto; }
+  .tutor .who-cell { grid-area: who; grid-column: auto; }
   .tutor .rate { grid-area: rate; min-height: 0; }
   .tutor .field { grid-area: field; }
   .tutor .rate .num, .ask .n { font-size: 34px; }
@@ -1311,7 +1302,6 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
   .core-title { font-size: 21px; }
   .cmp-settings .drow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
   .cmp-settings .drow > .dpart { grid-column: 1 / -1; }
-  .cmp-dims { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .rates.agree { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .rates.agree .rf-num { font-size: 30px; }
 }
@@ -1332,7 +1322,7 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
 .qline .est, .qkey-mark .est { fill: none; stroke: var(--ink-2); stroke-width: 1.3; stroke-dasharray: 3 2.4; vector-effect: non-scaling-stroke; }
 .qline .jump, .qkey-mark .jump { stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .qline .dot, .qkey-mark .dot { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; fill: none; vector-effect: non-scaling-stroke; }
-.qline .lvl, .qkey-mark .lvl { stroke: var(--warn-edge); stroke-width: 1; stroke-dasharray: 1 3; vector-effect: non-scaling-stroke; }
+.qline .lvl { vector-effect: non-scaling-stroke; }
 .qline .zero { stroke: var(--rule-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .qpct { justify-self: end; display: flex; align-items: baseline; font-family: var(--display); font-size: 42px; line-height: .9; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 .qpct small { font-size: 16px; margin-left: 2px; color: var(--ink-2); }
@@ -1347,8 +1337,6 @@ td.ja.weak .ja-v { color: var(--crit-ink); }
 .qn.red::before { background: var(--crit); }
 .qempty { display: grid; gap: 10px; max-width: 64ch; }
 .qcsv { margin: 0; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--rule); overflow-x: auto; font-size: 13.5px; line-height: 1.6; }
-.rates.qroles { grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--ink); padding-top: 18px; }
-.rates.qroles .rf-num { font-size: 34px; }
 table.qspend th, table.qspend td { padding: 9px 10px; font-size: 15px; vertical-align: top; }
 table.qspend thead th { font-size: 14px; }
 table.qspend td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1372,10 +1360,8 @@ table.qchecks tr.flagged.under td.gap { color: var(--crit-ink); }
 tr.under .qflag { background: var(--crit); }
 tr.refill .qflag { background: var(--accent); }
 @media (max-width: 860px) {
-  .rates.qroles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
-  .rates.qroles .rf-num { font-size: 26px; }
 }
 @media (max-width: 860px) {
   table.qspend, table.qspend tbody, table.qspend tfoot { display: block; }
@@ -2606,6 +2592,7 @@ TutorBench 精品集</span></span>
         <section class="sec" id="calib-rewrites" aria-labelledby="calib-rw-title" hidden></section>
         <section class="sec" id="calib-dev" aria-labelledby="calib-dev-title" hidden></section>
         <section class="sec" id="calib-review" aria-labelledby="calib-review-title" hidden></section>
+        <section class="sec" id="calib-agree" aria-labelledby="calib-agree-title" hidden></section>
         <section class="sec" id="calib-int" aria-labelledby="calib-int-title" hidden></section>
         <section class="sec" id="calib-usage" aria-labelledby="calib-usage-title" hidden></section>
         <section class="sec" id="probe" aria-labelledby="probe-title" hidden></section>

@@ -888,9 +888,30 @@ test("a printed dossier leaves no sheet empty, on A4 and on Letter", async () =>
           assert.ok(sheets.length > 0 && sheets.every(n => n > 0), `${lang} ${chapter} ${paper}: text on each sheet ${sheets.join(", ")}`);
           const [counted, printed] = await h.page.call(() => [globalThis.counted, globalThis.printed]);
           assert.deepEqual(printed, counted, `${lang} ${chapter} ${paper}: the rows printed are the rows the sheets were counted for`);
-          if (chapter === "conclusion") assert.ok(counted.length > 0, "the conclusion has its rows of plants");
+          if (chapter === "conclusion") {
+            assert.ok(counted.length > 0, "the conclusion has its rows of plants");
+            assert.equal(sheets.length, 2, `${lang} ${paper}: what the conclusion says on one sheet, tutor by tutor on the next, not ${sheets.join(", ")}`);
+          }
         }
       }
+    });
+  }
+});
+
+// Two plates share a sheet, a list has two lines a row, and the study record is not cut in two.
+test("paper is used well: the overview on three sheets, a dozen and more conversations to a sheet, the study record in one piece", async () => {
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      await h.sample();
+      const sheets = async (paperWidth = 8.27, paperHeight = 11.69) => sheetText(Buffer.from((await h.page.send("Page.printToPDF", { paperWidth, paperHeight, preferCSSPageSize: true })).data, "base64"));
+      await h.eval("setView('overview'); true"); await h.page.drawn(); await sleep(400);
+      const plates = await sheets();
+      assert.equal(plates.length, 3, `${lang}: ${plates.join(", ")}`); assert.ok(plates.every(n => n > 20), `${lang}: every sheet of the overview says something, ${plates.join(", ")}`);
+      await h.eval("setView('runs'); true"); await h.page.drawn(); await sleep(400);
+      const rows = await h.eval("document.querySelectorAll('#runs tr[data-run]').length"), list = await sheets();
+      assert.ok(rows / list.length >= 12, `${lang}: ${rows} conversations on ${list.length} sheets`);
+      await h.eval("setView('calibration'); true"); await h.page.drawn(); await sleep(400);
+      assert.ok((await sheets()).length <= 6, "a calibration's seven plates run on");
     });
   }
 });

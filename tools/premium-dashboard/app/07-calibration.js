@@ -2,10 +2,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global remark, techDetails, $, DROPS, GLASS, M, T, cellButton, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell, foldRest, sideStrip,
+/* global listJoin, liftPlant, svg, remark, techDetails, $, DROPS, GLASS, M, T, cellButton, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell, foldRest, sideStrip,
   folderWord, foreignFolders, fpText, h3, langName, langShort, newTip, openRun, pairRow, pip, plantKey, plateHead,
   relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, steady, t, usd, whoOf, wireField */
-/* exported renderCalibCompare, renderCalibration */
+/* exported twinFields, renderCalibCompare, renderCalibration */
 
 // ---------- Calibration ----------
 // One calibration batch at a time. Three layers stay apart: the machine check (copied from the report), formal tutor
@@ -26,8 +26,8 @@ function renderCalibration() {
       v => { st.calib = v; st.calibSel = null; render(); })) : el("span", { class: "mono muted", text: st.calib })));
   const side = M.calibrationSide(d, c.batchId);
   // The stones stand on this page only; a dossier and the probes say the kind of the batch in words.
-  box.append(calibIdentity(side, comparePairFor(c.batchId)), ...(st.view === "dossier" ? [] : [classStrip(c.cls, list, v => { st.calib = v; st.calibSel = null; if (st.view === "calibration") render(); else setView("calibration"); })]), calibLayers(c), el("div", { class: "calib-facts" }, calibCriteria(c), calibRates(c)));
-  renderCalibGroups(c); renderCalibRewrites(c); renderCalibDeviations(c); renderCalibReview(c); renderCalibIntegrity(c); renderCalibUsage(c, side);
+  box.append(calibIdentity(side, comparePairFor(c.batchId)), ...(st.view === "dossier" ? [] : [classStrip(c.cls, list, v => { st.calib = v; st.calibSel = null; if (st.view === "calibration") render(); else setView("calibration"); })]), calibLayers(c), el("div", { class: "calib-facts" }, calibRates(c) || calibCriteria(c)));
+  renderCalibGroups(c); renderCalibRewrites(c); renderCalibDeviations(c); renderCalibReview(c); renderCalibAgree(c); renderCalibIntegrity(c); renderCalibUsage(c, side);
 }
 // A batch in a picker: its id, what it is for and, when it has no report, that.
 const batchOption = b => { const p = batchProfile(b); return [b.batchId, t("cls_" + clsOf(b)), b.kind === "calibration-probe" && b.gate !== "diagnostic" ? (b.phase || (b.gate ? tOr("gate_" + b.gate, b.gate) : null)) : null,
@@ -98,6 +98,7 @@ function calibLayers(c) {
   }
   return el("div", { class: "layers", role: "list" }, machine, review, final);
 }
+// Without a report there are no figures to set the criteria under: they stand as a list.
 function calibCriteria(c) {
   const cr = c.criteria, e = c.expectations, items = [];
   if (e) {
@@ -110,24 +111,28 @@ function calibCriteria(c) {
   return el("div", { class: "criteria" }, el("h3", { text: t("criteriaTitle") }), items.length ? el("ul", null, items.map(x => el("li", { text: x }))) : null,
     el("p", { class: "small faint", text: e ? t("criteriaFrom", { f: expPath(e), v: cr.rulesVersion || "—" }) : t("criteriaMissing") }));
 }
+// What the checker counted, each figure with the line it had to keep under it, and a tick when it did. A figure no line
+// depends on says so. The first tries and the formats it saw are a sentence each.
 function calibRates(c) {
-  const m = c.machine;
+  const m = c.machine, cr = c.criteria, e = c.expectations;
   if (!m) return null;
-  const fig = (label, value, sub, flag, cls) => el("div", { class: "rate-fig" + (cls ? " " + cls : "") }, el("span", { class: "rf-label", text: label }),
-    el("span", { class: "rf-num", text: value }), flag ? el("span", { class: "rf-flag", text: flag }) : null, el("span", { class: "rf-sub", text: sub }));
-  const w = m.rewrite, dc = m.discard, ft = m.firstTryByMessage, fm = m.observedFormats;
-  // Checker v3 also counts, per student message, how often the first reply was accepted, and the formats it saw.
-  const extra = ft || fm ? el("div", { class: "rates-more" },
-    ft ? el("div", null, el("span", { class: "rf-label", text: t("firstTry") }), el("span", { class: "rf-sub", text: t("firstTrySub") }),
-      el("div", { class: "ft" }, Object.entries(ft).sort((a, b) => Number(a[0]) - Number(b[0])).map(([n, x]) => el("span", { class: "ft-cell" },
-        el("span", { class: "small faint", text: t("msgCol", { n }) }), el("span", { class: "ft-num", text: x.accepted + "/" + x.positions }))))) : null,
-    fm ? el("div", null, el("span", { class: "rf-label", text: t("formats") }),
-      el("div", { class: "tags" }, Object.entries(fm).sort((a, b) => b[1] - a[1]).map(([k, n]) => el("span", { class: "tag" + (k === "json" ? "" : " soft"), text: tOr("fmt_" + k, k) + " " + n })))) : null) : null;
-  return el("div", { class: "rates-wrap" }, el("div", { class: "rates" },
-    w ? fig(t("rateRewrite"), pctText(w.rate), t("rateRewriteSub", { x: w.extraRewrites, p: w.positions, m: pctText(w.max) }),
-      w.pass === false ? "✕ " + t("overLimit") : w.pass === true ? "✓ " + t("withinLimit") : null, w.pass === false ? "over" : null) : null,
+  const fig = (label, value, sub, ok) => el("div", { class: "rate-fig" + (ok === false ? " over" : "") }, el("span", { class: "rf-label", text: label }),
+    el("span", { class: "rf-num" }, value, ok == null ? null : el("i", { class: "rf-tick", "aria-hidden": "true", text: ok ? "✓" : "✕" }), ok == null ? null : el("span", { class: "sr-only", text: " " + t(ok ? "critKept" : "critBroken") })),
+    [].concat(sub).filter(Boolean).map(x => el("span", { class: "rf-sub", text: x })));
+  const w = m.rewrite, dc = m.discard, ft = m.firstTryByMessage, fm = m.observedFormats, stop = st.lang === "zh" ? "。" : ". ";
+  const group = !e ? null : m.dryRun ? t("critDryGroup") : t(cr.probes ? "critProbe" : "critGroup", { r: cr.groupRuns, m: cr.minPassingRuns }) + stop + t(cr.probes ? "critProbeAll" : "critAll");
+  const first = ft && Object.entries(ft).sort((a, b) => Number(a[0]) - Number(b[0])).map(([n, x]) => t("firstAt", { n, a: x.accepted, p: x.positions }));
+  const seen = fm && Object.values(fm).reduce((a, x) => a + x, 0), right = (fm && fm.json) || 0;
+  const odd = fm && Object.entries(fm).filter(([k, n]) => k !== "json" && n).sort((a, b) => b[1] - a[1]).map(([k, n]) => t("fmtN", { n, f: tOr("fmt_" + k, k) }));
+  return el("div", { class: "rates-wrap" }, el("div", { class: "rates crit-rates" },
+    fig(t("critRuns"), m.runsPassing + "/" + m.runs, e ? t("critRun", { h: cr.maxHard, s: cr.maxSoft }) : null, null),
+    fig(t("critGroups"), m.groupsPassing + "/" + m.groups, group, e ? m.groupsPassing === m.groups : null),
+    w ? fig(t("rateRewrite"), pctText(w.rate), [t("critRewrite", { x: pctText(w.max) }), t("rateRewriteSub", { x: w.extraRewrites, p: w.positions })], w.pass) : null,
     dc ? fig(t("rateDiscard"), pctText(dc.rate), t("rateDiscardSub", { d: dc.discarded, a: dc.attempts }), null) : null,
-    fig(t("rateSpend"), usd(m.spentUsd), t("rateSpendSub") + (m.batchStatus ? " · " + code(m.batchStatus) : ""), null)), extra);
+    fig(t("rateSpend"), usd(m.spentUsd), t("rateSpendSub") + (m.batchStatus && m.batchStatus !== "complete" ? " · " + code(m.batchStatus) : ""), null)),
+  el("div", { class: "facts-say" }, first && first.length ? el("p", { text: t("firstSay", { x: first.join(st.lang === "zh" ? "，" : ", ") }) }) : null,
+    seen ? el("p", { text: odd.length ? t("fmtSay", { n: seen, k: right, x: seen - right, l: listJoin(odd) }) : t("fmtAll", { n: seen }) }) : null,
+    el("p", { class: "faint", text: e ? t("criteriaFrom", { f: expPath(e), v: cr.rulesVersion || "—" }) : t("criteriaMissing") })));
 }
 
 // A student's plant: the stem grows one joint per student message; each message the model wrote puts out a leaf that is
@@ -169,6 +174,16 @@ function studentField(runs, cls, label) {
   wireField(f);
   return f;
 }
+// The beds of one row are the same runs in another language: pointing at the third flower of one lifts the third of the others.
+function twinFields(fields) {
+  if (fields.length < 2) return;
+  const lift = (f, i) => { for (const x of fields) if (x !== f) { const b = i < 0 ? null : x.querySelectorAll(".sp")[i] || null; if ((x.held || null) !== b) liftPlant(x, b); } };
+  for (const f of fields) {
+    const at = e => { const b = e.target.closest(".sp"); lift(f, b ? [...f.querySelectorAll(".sp")].indexOf(b) : -1); };
+    f.addEventListener("pointermove", at); f.addEventListener("focusin", at);
+    f.addEventListener("pointerleave", () => lift(f, -1)); f.addEventListener("focusout", () => lift(f, -1));
+  }
+}
 function studentKey() {
   return plantKey({ n: 6, student: true, levels: [2, 0, 3, 0, 0, 1], leaks: new Set([3]), soft: new Set([5]), seeds: 2, left: false, kind: "good" }, .42, [
     [t("keyHead"), t("sKeyHeadIs"), "head"], [t("sKeyDash"), t("sKeyDashIs"), 5], [t("sKeyRed"), t("sKeyRedIs"), 3, "crit"], [t("keyStem"), t("sKeyStemIs"), 1.5], [t("keyLeaf"), t("sKeyLeafIs"), 1], [t("sKeySeed"), t("sKeySeedIs"), "seed"]],
@@ -180,7 +195,7 @@ function renderCalibGroups(c) {
   const box = $("calib-groups"), sup = st.dataset.supersededBy || {};
   box.append(plateHead("I", "calib-groups-title", t("plateGroups"), studentKey(), null, t("pk_groups")));
   if (!c.groups.length) { box.append(el("p", { class: "empty-note", text: t(c.records.length ? "noData" : "noBatchRecords") })); return; }
-  const grid = el("div", { class: "cgrid glass", "data-plot": "students", "data-widest": "66", style: "--langs:" + c.langs.length, role: "table", "aria-labelledby": "calib-groups-title" });
+  const grid = el("div", { class: "cgrid glass", "data-plot": "students", "data-widest": "108", style: "--langs:" + c.langs.length, role: "table", "aria-labelledby": "calib-groups-title" });
   grid.append(el("div", { class: "crow head", role: "row" }, el("span", { role: "columnheader" }), c.langs.map(l => el("span", { role: "columnheader", text: langName(l) }))));
   for (const g of c.groups) {
     grid.append(el("div", { class: "crow" + (g.optional ? " optional" : ""), role: "row" },
@@ -198,6 +213,7 @@ function renderCalibGroups(c) {
             after ? el("span", { class: "gmark after" + (after.pass ? "" : " fail"), "data-tip": t("afterReviewTip") }, t("afterReview", { p: after.passing, n: after.runs })) : null),
           el("div", { class: "cbody" }, field, replaced ? el("span", { class: "small faint", text: t("groupSuperseded", { n: replaced }) }) : null));
       })));
+    twinFields([...grid.lastChild.querySelectorAll(".field")]);
   }
   box.append(el("div", { class: "cgrid-box" }, grid));
 }
@@ -281,7 +297,8 @@ function renderCalibDeviations(c) {
   const max = inkMost(c);
   const sel = st.calibSel && st.calibSel.plate === "dev" && st.calibSel.batchId === c.batchId ? st.calibSel : null;
   const rerender = () => steady(() => { clear(box); renderCalibDeviations(c); });
-  const body = el("tbody", null, groups.map(g => el("tr", null, el("th", { scope: "row", class: "rule", text: g.label.replace(/ · (?=[^·]{1,3}$)/u, "\u00a0·\u00a0") }), cols.map(n => {
+  const clean = groups.filter(g => !c.deviations.some(x => x.tutor === g.tutor && x.lang === g.lang));
+  const body = el("tbody", null, groups.filter(g => !clean.includes(g)).map(g => el("tr", null, el("th", { scope: "row", class: "rule", text: g.label.replace(/ · (?=[^·]{1,3}$)/u, "\u00a0·\u00a0") }), cols.map(n => {
     const h = runsOf(at(g, n, "hard")), s = runsOf(at(g, n, "soft")), on = sel && sel.tutor === g.tutor && sel.lang === g.lang && sel.n === n;
     if (!h && !s) return el("td", { class: "hc" });
     return el("td", { class: "hc", "data-col": n == null ? t("wholeRun") : t("msgCol", { n }) }, el("button", { type: "button", class: "heat" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false",
@@ -291,6 +308,7 @@ function renderCalibDeviations(c) {
   }))));
   box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap dev" },
     el("thead", null, el("tr", null, el("th", { text: t("groupCol") }), cols.map(n => el("th", { class: "num", text: n == null ? t("wholeRun") : t("msgCol", { n }) })))), body)));
+  if (clean.length) box.append(el("p", { class: "rest-line", text: clean.length === 1 ? t("devCleanOne", { g: clean[0].label }) : t("devClean", { n: clean.length, g: listJoin(clean.map(g => g.label)) }) }));
   if (sel) {
     const g = groups.find(x => x.tutor === sel.tutor && x.lang === sel.lang);
     const picked = g ? at(g, sel.n) : [];
@@ -320,7 +338,8 @@ function renderCalibReview(c) {
   const max = inkMost(c);
   const sel = st.calibSel && st.calibSel.plate === "rv" && st.calibSel.batchId === c.batchId ? st.calibSel : null;
   const rerender = () => steady(() => { clear(box); renderCalibReview(c); });
-  const body = el("tbody", null, rows.map(m => el("tr", null, el("th", { scope: "row", class: "rule", text: tOr("m_" + m, m) }), cols.map(k => {
+  const none = rows.filter(m => !rv.items.some(x => x.machine === m));
+  const body = el("tbody", null, rows.filter(m => !none.includes(m)).map(m => el("tr", null, el("th", { scope: "row", class: "rule", text: tOr("m_" + m, m) }), cols.map(k => {
     const xs = at(m, k), n = xs.length, on = sel && sel.m === m && sel.k === k;
     if (!n) return el("td", { class: "hc" });
     // Within a cell, items that override the machine or count as fail by the rules are marked.
@@ -331,7 +350,7 @@ function renderCalibReview(c) {
   }), el("td", { class: "num total", "data-col": t("totalCol"), text: String(rv.items.filter(x => x.machine === m).length) }))));
   box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap review" },
     el("thead", null, el("tr", null, el("th", { text: t("machineLabelCol") }), cols.map(k => el("th", { class: "num", text: t("dec_" + k) })), el("th", { class: "num total", text: t("totalCol") }))), body)));
-  box.append(reviewAgreementBlock(M.reviewAgreement(rv)));
+  if (none.length) box.append(el("p", { class: "rest-line", text: t("rvNone", { l: listJoin(none.map(m => tOr("m_" + m, m))) }) }));
   if (sel) {
     const picked = at(sel.m, sel.k);
     box.append(selectionList(t("selTitle", { what: tOr("m_" + sel.m, sel.m) + " · " + t("dec_" + sel.k), n: new Set(picked.map(x => x.runId)).size }),
@@ -351,19 +370,27 @@ function renderCalibReview(c) {
     el("span", { class: "mono", text: rv.unknown.slice(0, 6).map(x => shortRun(x.recordId) + "/" + x.itemId).join(", ") })));
 }
 
-// How often the reviewer came to the checker's own pass or fail, as a share and as Cohen's kappa, with what was left out.
-function reviewAgreementBlock(ag) {
-  const fig = (label, value, sub, cls) => el("div", { class: "rate-fig" + (cls ? " " + cls : "") }, el("span", { class: "rf-label", text: label }),
-    el("span", { class: "rf-num", text: value }), el("span", { class: "rf-sub", text: sub }));
-  const block = el("div", { class: "block agree-block" }, h3(t("agreeTitle"), t("agreeNote")));
-  const left = ag.aside.needsReview + ag.aside.undecided + ag.aside.other;
-  const aside = fig(t("agreeAside"), String(left), t("agreeAsideSub", { r: ag.aside.needsReview, u: ag.aside.undecided + ag.aside.other }));
-  if (!ag.n) { block.append(el("p", { class: "small muted", text: t("agreeNone") }), el("div", { class: "rates agree" }, aside)); return block; }
-  block.append(el("div", { class: "rates agree" },
-    fig(t("agreeRate"), pct0(ag.observed), t("agreeRateSub", { a: ag.agree, n: ag.n })),
-    ag.kappa == null ? fig(t("agreeKappa"), t("agreeKappaNull"), t("agreeKappaNullSub"), "na") : fig(t("agreeKappa"), kappaText(ag.kappa), t("agreeKappaSub"), ag.kappa < 0.4 ? "weak" : null),
-    aside));
-  return block;
+// Plate V: how often the reviewer came to the checker's own pass or fail. Two drops of ink of one size, one each: as much
+// of them lies on the other as the share they agree on. Cohen's kappa and what was left out stand beside them.
+function renderCalibAgree(c) {
+  const box = $("calib-agree"), rv = c.review;
+  if (!c.checked || !rv.items.length) { box.hidden = true; return; }
+  const ag = M.reviewAgreement(rv), left = ag.aside.needsReview + ag.aside.undecided + ag.aside.other;
+  box.append(plateHead("V", "calib-agree-title", t("agreeTitle"), null, t("agreeNote"), t("pk_agree")));
+  const fact = (k, v, sub) => el("div", { class: "agree-fact" }, el("dt", { text: k }), el("dd", null, v == null ? null : el("span", { class: "rf-num", text: v }), el("span", { class: "rf-sub", text: sub })));
+  const aside = left ? fact(t("agreeAside"), String(left), t("agreeAsideSub", { r: ag.aside.needsReview, u: ag.aside.undecided + ag.aside.other })) : null;
+  if (!ag.n) { box.append(el("p", { class: "empty-note", text: t("agreeNone") }), aside ? el("dl", { class: "agree-facts" }, aside) : null); return; }
+  box.append(el("div", { class: "agree-pair" },
+    el("div", { class: "two-inks", role: "img", "aria-label": t("agreeRateSub", { a: ag.agree, n: ag.n }), style: "--apart:" + inkApart(ag.observed).toFixed(4) },
+      el("i", { class: "blot by-machine", style: "--i:1" }), el("i", { class: "blot by-hand", style: "--i:4" }), el("span", { class: "ink-of a", text: t("agreeMachine") }), el("span", { class: "ink-of b", text: t("agreeHand") })),
+    el("dl", { class: "agree-facts" }, fact(t("agreeRate"), pct0(ag.observed), t("agreeRateSub", { a: ag.agree, n: ag.n })),
+      ag.kappa == null ? fact(t("agreeKappa"), null, t("agreeKappaNull") + colon() + t("agreeKappaNullSub")) : fact(t("agreeKappa"), kappaText(ag.kappa), t("agreeKappaSub")), aside)));
+}
+// How far apart two equal discs stand, in diameters, when that share of each lies on the other.
+function inkApart(share) {
+  let a = 0, b = 1;
+  for (let i = 0; i < 24; i++) { const d = (a + b) / 2, on = 2 / Math.PI * (Math.acos(d) - d * Math.sqrt(1 - d * d)); if (on > share) a = d; else b = d; }
+  return (a + b) / 2;
 }
 const pct0 = x => (x == null ? "—" : Math.round(x * 100) + "%");
 const kappaText = k => (k == null ? "—" : (k < 0 ? "−" : "") + Math.abs(k).toFixed(2));
@@ -373,46 +400,55 @@ const kappaText = k => (k == null ? "—" : (k < 0 ? "−" : "") + Math.abs(k).t
 const stopReason = r => { const a = Array.isArray(r.attempts) && r.attempts.length ? r.attempts[r.attempts.length - 1] : null; return (a && a.status !== "kept" && a.reason) || (r.end && r.end.reason); };
 function renderCalibIntegrity(c) {
   const box = $("calib-int"), d = st.dataset, sup = d.supersededBy || {}, m = c.machine;
-  box.append(plateHead("V", "calib-int-title", t("plateIntegrity"), null, null, t("pk_integrity")));
-  const dl = el("dl", { class: "kv integrity" });
-  const row = (k, ...v) => dl.append(el("dt", { text: k }), el("dd", null, ...v));
-  const none = () => el("span", { class: "muted", text: t("intNone") });
+  box.append(plateHead("VI", "calib-int-title", t("plateIntegrity"), null, null, t("pk_integrity")));
+  // What is in order is one sentence, what is not stands in lines of its own; the fingerprints, versions and files are kept
+  // under one line for the day they are asked for.
+  const dl = el("dl", { class: "kv integrity" }), tech = el("dl", { class: "kv integrity" }), fine = [];
+  const into = to => (k, ...v) => to.append(el("dt", { text: k }), el("dd", null, ...v)), row = into(dl), kept = into(tech);
   if (c.checked) {
-    row(t("intCohort"), m.cohortErrors.length ? el("ul", null, m.cohortErrors.map(x => el("li", { class: "small stopped mono", text: x }))) : el("span", { class: "muted", text: t("intCohortOk") }));
     const inReport = new Set(c.report.runs.map(x => x.runId)), missing = c.adopted.filter(r => !inReport.has(r.runId));
+    if (m.cohortErrors.length) row(t("intCohort"), el("ul", null, m.cohortErrors.map(x => el("li", { class: "small stopped mono", text: x })))); else fine.push(t("intCohortOk"));
     if (missing.length) row(t("intMissing"), el("div", { class: "tags" }, missing.map(r => runButton(r.runId))));
   }
   const replaced = c.records.filter(r => sup[r.runId]);
-  row(t("intSuperseded"), replaced.length ? el("div", { class: "sup-list" }, replaced.map(r => el("div", { class: "small" }, runButton(r.runId),
-    " " + t("intSupLine", { s: code(r.status) + " · " + code(stopReason(r)), usd: usd(r.usage ? r.usage.totalUsd : null) }) + " → ", runButton(sup[r.runId])))) : none());
+  if (!replaced.length) fine.push(t("intSupOk"));
+  else row(t("intSuperseded"), el("div", { class: "sup-list" }, replaced.map(r => el("div", { class: "small" }, runButton(r.runId),
+    " " + t("intSupLine", { s: code(r.status) + " · " + code(stopReason(r)), usd: usd(r.usage ? r.usage.totalUsd : null) }) + " → ", runButton(sup[r.runId])))));
   const tr = M.transportOf(c.records, sup).filter(x => x.error);
-  row(t("intTransport"), tr.length ? [el("span", { text: t("intTransportLine", { n: tr.length }) + " " }),
-    el("button", { type: "button", class: "btn-quiet", onclick: () => { st.callsOpen = c.batchId; setView("checks"); const n = $("calls-" + c.batchId); if (n) n.scrollIntoView({ block: "start" }); } }, t("openChecks"))] : none());
+  if (!tr.length) fine.push(t("intTransportOk"));
+  else row(t("intTransport"), el("span", { text: t("intTransportLine", { n: tr.length }) + " " }),
+    el("button", { type: "button", class: "btn-quiet", onclick: () => { st.callsOpen = c.batchId; setView("checks"); const n = $("calls-" + c.batchId); if (n) n.scrollIntoView({ block: "start" }); } }, t("openChecks")));
   const id = M.identityOf(c.batch, c.records, sup);
   const fps = m && m.fingerprints ? m.fingerprints.map(f => ({ value: f.system_fingerprint, conversations: f.conversations, adopted: f.adopted, superseded: f.superseded }))
     : ((id.roles.find(g => g.role === "student") || {}).fingerprints || []);
   const si = (m && m.servingIdentity) || id.servingIdentity;
-  row(t("intIdentity"), el("div", { class: "small" }, t("servingIdentity", { r: t("role_student") }) + " ", el("strong", { text: si ? code(si) : t("notRecorded") })),
+  const many = m ? m.multipleFingerprints : id.multipleFingerprints;
+  (many ? row : kept)(t("intIdentity"), el("div", { class: "small" }, t("servingIdentity", { r: t("role_student") }) + " ", el("strong", { text: si ? code(si) : t("notRecorded") })),
     fps.map(f => el("div", { class: "small mono", text: t("fpLine", { v: fpText(f.value), c: f.conversations, a: f.adopted, s: f.superseded }) })),
-    (m ? m.multipleFingerprints : id.multipleFingerprints) ? el("div", { class: "small stopped", text: t("multipleFingerprints") }) : null);
+    many ? el("div", { class: "small stopped", text: t("multipleFingerprints") }) : null);
   const cache = M.cacheOf(c.batch, c.records), learner = cache.models.filter(x => x.role === "student");
-  row(t("intCache"), !c.records.length ? el("span", { class: "muted", text: t("noBatchRecords") }) : !cache.recorded ? el("span", { class: "muted", text: t("cacheNotRecorded") }) : learner.map(x => el("div", { class: "small", text: t("intCacheLine", { m: x.model, o: x.observed, c: x.calls }) })));
+  kept(t("intCache"), !c.records.length ? el("span", { class: "muted", text: t("noBatchRecords") }) : !cache.recorded ? el("span", { class: "muted", text: t("cacheNotRecorded") }) : learner.map(x => el("div", { class: "small", text: t("intCacheLine", { m: x.model, o: x.observed, c: x.calls }) })));
   const h = M.batchHistory(c.batch || {});
-  row(t("intBatch"), el("span", { text: [t("nowStatus", { s: code(h.status) }), h.earlierStop ? t("earlierStop", { s: code(h.earlierStop), n: c.records.filter(r => r.restartOf).length }) : null,
+  if (h.status === "complete" && !h.earlierStop && !h.topUps.length) fine.push(t("intDone"));
+  else row(t("intBatch"), el("span", { text: [t("nowStatus", { s: code(h.status) }), h.earlierStop ? t("earlierStop", { s: code(h.earlierStop), n: c.records.filter(r => r.restartOf).length }) : null,
     ...h.topUps.map(x => t("topUp", { from: usd(x.from), to: usd(x.to) }))].filter(Boolean).join(" · ") }));
   const b = c.batch || {};
-  if (b.gate || b.phase) row(t("intGate"), el("span", { text: [b.phase, b.gate ? tOr("gate_" + b.gate, b.gate) : null, b.probeSetVersion ? t("probeSet") + " " + b.probeSetVersion : null].filter(Boolean).join(" · ") }));
-  if (b.calibrationSeries) row(t("intSeries"), el("span", { class: "mono small", text: b.calibrationSeries + (b.seriesSpentUsd != null ? " · " + usd(b.seriesSpentUsd) : "") }));
-  if (b.priorBatchIds && b.priorBatchIds.length) row(t("intPrior"), el("span", { class: "mono small", text: b.priorBatchIds.join(", ") }));
-  if (b.responseFormat) row(t("intResponse"), el("span", { class: "mono small", text: JSON.stringify(b.responseFormat) }));
-  if (m && m.pins) row(t("intPins"), Object.entries(m.pins).map(([k, v]) => el("div", { class: "small mono", "data-tip": typeof v === "string" ? newTip(shortHash(v), v) : null,
+  if (b.gate || b.phase) kept(t("intGate"), el("span", { text: [b.phase, b.gate ? tOr("gate_" + b.gate, b.gate) : null, b.probeSetVersion ? t("probeSet") + " " + b.probeSetVersion : null].filter(Boolean).join(" · ") }));
+  if (b.calibrationSeries) kept(t("intSeries"), el("span", { class: "mono small", text: b.calibrationSeries + (b.seriesSpentUsd != null ? " · " + usd(b.seriesSpentUsd) : "") }));
+  if (b.priorBatchIds && b.priorBatchIds.length) kept(t("intPrior"), el("span", { class: "mono small", text: b.priorBatchIds.join(", ") }));
+  if (b.responseFormat) kept(t("intResponse"), el("span", { class: "mono small", text: JSON.stringify(b.responseFormat) }));
+  if (m && m.pins) kept(t("intPins"), Object.entries(m.pins).map(([k, v]) => el("div", { class: "small mono", "data-tip": typeof v === "string" ? newTip(shortHash(v), v) : null,
     text: k + ": " + (v && typeof v === "object" ? [v.id, v.version, v.contentHash ? shortHash(v.contentHash) : null].filter(Boolean).join(" ") : shortHash(String(v))) })));
   const f = st.files;
-  if (f && f.roots.length > 1) row(t("intFolders"), el("ul", null, f.roots.map(x => el("li", { class: "small mono", text: x || "./" }))));
-  row(t("intFiles"), el("span", { class: "small", text: f ? t("filesLine", { r: f.records.size, b: f.batches.size, p: f.reports.size, e: f.expectations.length, i: f.ignored.length }) + " · " + t("filesLine2", { v: f.reviews.size, g: f.gates.length, s: f.probeSets.length }) : t("filesSample") }),
+  if (f && f.roots.length > 1) kept(t("intFolders"), el("ul", null, f.roots.map(x => el("li", { class: "small mono", text: x || "./" }))));
+  kept(t("intFiles"), el("span", { class: "small", text: f ? t("filesLine", { r: f.records.size, b: f.batches.size, p: f.reports.size, e: f.expectations.length, i: f.ignored.length }) + " · " + t("filesLine2", { v: f.reviews.size, g: f.gates.length, s: f.probeSets.length }) : t("filesSample") }),
     f && f.ignored.length ? el("details", { class: "ignored" }, el("summary", { class: "small faint", text: t("filesIgnored", { n: f.ignored.length }) }),
       el("ul", null, f.ignored.slice(0, 200).map(x => el("li", { class: "small mono", text: x.path })))) : null);
-  box.append(dl, el("div", { class: "bcalls-foot" }, el("button", { type: "button", "data-tip": t("exportNote") + (f ? "" : "\n" + t("exportSynthetic")), onclick: () => exportPack(c.batchId) }, t("exportPack") + " ↓")));
+  const more = techDetails("calib-int", tech);
+  more.querySelector("summary").textContent = t("intMore");
+  if (fine.length) box.append(el("p", { class: "int-fine" }, el("span", { class: "int-tick", "aria-hidden": "true", text: "✓" }), el("span", { text: (dl.children.length ? t("intFineToo") : "") + fine.join(st.lang === "zh" ? "，" : "; ") + (st.lang === "zh" ? "。" : ".") })));
+  if (dl.children.length) box.append(dl);
+  box.append(more, el("div", { class: "bcalls-foot" }, el("button", { type: "button", "data-tip": t("exportNote") + (f ? "" : "\n" + t("exportSynthetic")), onclick: () => exportPack(c.batchId) }, t("exportPack") + " ↓")));
 }
 
 // ---------- inference settings and usage ----------
@@ -481,7 +517,7 @@ function comparePairFor(batchId) {
 // included; the runner's own totals, when the batch or its report has them, sit beside them with whether they agree.
 function renderCalibUsage(c, side) {
   const box = $("calib-usage"), u = side.usage;
-  box.append(plateHead("VI", "calib-usage-title", t("plateUsage"), null, t("usageNote"), t("pk_usage")));
+  box.append(plateHead("VII", "calib-usage-title", t("plateUsage"), null, t("usageNote"), t("pk_usage")));
   if (!u.calls) { box.append(el("p", { class: "empty-note", text: t("u_noCalls") })); return; }
   const fig = (label, value, sub, cov) => el("div", { class: "rate-fig" }, el("span", { class: "rf-label", text: label }), el("span", { class: "rf-num", text: value }),
     el("span", { class: "rf-sub", text: sub }), el("span", { class: "rf-sub", text: cov }));
@@ -490,6 +526,7 @@ function renderCalibUsage(c, side) {
     fig(t("u_output"), sumText(u.output), t("u_outputSub", { r: sumText(u.reasoning), v: sumText(u.visible) }), covText(u.output, u.calls)),
     fig(t("u_usd"), usdFine(u.usd.total), perPos != null ? t("u_usdSub", { p: usdFine(perPos) }) : t("u_usdSubNoPos"), covText(u.usd, u.calls)),
     fig(t("u_latency"), latText(u.latency.median), t("u_latencySub", { p: latText(u.latency.p90), m: latText(u.latency.max) }), covText(u.latency, u.calls))));
+  if (u.latency.known > 1) box.append(callDots(c.records.flatMap(r => (r.calls || []).filter(x => x && x.role === "student" && typeof x.latencyMs === "number" && x.latencyMs >= 0).map(x => ({ ms: x.latencyMs, n: x.n ?? null, r }))), u.latency));
   const dl = el("dl", { class: "kv integrity" });
   const row = (k, ...v) => dl.append(el("dt", { text: k }), el("dd", null, ...v));
   // Each count on one line with its coverage beside it.
@@ -511,6 +548,42 @@ function renderCalibUsage(c, side) {
   box.append(dl);
 }
 
+// Every call as one dot on a line of seconds, dots of one time on top of each other: how fast, how even and which one
+// lagged is there at a look. Pointing at a dot names its call, a press opens the conversation at that message.
+function callDots(calls, lat) {
+  const lo = Math.min(...calls.map(x => x.ms)), hi = Math.max(...calls.map(x => x.ms)), H = 72;
+  const s = svg("svg", { class: "dots", "aria-hidden": "true" }), read = el("span", { class: "dots-read", "aria-hidden": "true" }), at = ms => (hi > lo ? (ms - lo) / (hi - lo) : .5);
+  const box = el("div", { class: "dots-plot", role: "img", "aria-label": t("dotsSay", { n: calls.length, a: latText(lo), m: latText(lat.median), b: latText(hi) }) }, s, el("span", { class: "at-mid", "aria-hidden": "true", text: t("dotsMid", { v: latText(lat.median) }) }), read);
+  let spots = [], width = 0;
+  const draw = () => {
+    const w = box.clientWidth;
+    if (!w || w === width) return;
+    width = w; clear(s); s.setAttribute("viewBox", `0 0 ${w} ${H}`); s.setAttribute("height", String(H));
+    // Dots of one time stand in a small heap, up to seven high; where heaps would run into each other the dots are smaller.
+    let D = 10, heaps;
+    const rows = () => Math.floor(H / D);
+    do {
+      D -= 1; heaps = [...M.groupBy([...calls].sort((a, b) => a.ms - b.ms), x => Math.round(at(x.ms) * (w - D) / D))].map(([i, xs]) => ({ x: D / 2 + i * D, xs, wide: Math.ceil(xs.length / rows()) * D }));
+    } while (D > 3 && heaps.some((q, i) => i && q.x - heaps[i - 1].x < (q.wide + heaps[i - 1].wide) / 2));
+    s.style.setProperty("--dot", (D * .72).toFixed(1) + "px");
+    spots = heaps.flatMap(q => { const left = Math.max(D / 2, Math.min(w - q.wide + D / 2, q.x - (q.wide - D) / 2)); return q.xs.map((x, k) => ({ ...x, x: left + Math.floor(k / rows()) * D, y: H - D / 2 - k % rows() * D })); });
+    const mid = D / 2 + at(lat.median) * (w - D);
+    s.append(svg("line", { class: "mid", x1: mid, x2: mid, y1: 0, y2: H }), svg("path", { class: "all", d: spots.map(p => `M${p.x.toFixed(1)} ${p.y.toFixed(1)}h0`).join("") }), svg("path", { class: "one", d: "" }));
+    box.style.setProperty("--mid", (mid / w * 100).toFixed(2) + "%");
+  };
+  const near = e => { const b = box.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; let best = null, far = 26; for (const p of spots) { const d = Math.hypot(p.x - x, p.y - y); if (d < far) { far = d; best = p; } } return best; };
+  const show = p => {
+    s.querySelector(".one")?.setAttribute("d", p ? `M${p.x.toFixed(1)} ${p.y.toFixed(1)}h0` : ""); box.classList.toggle("on", !!p);
+    read.textContent = p ? [latText(p.ms), runLabel(p.r), p.n == null ? null : t("msgN", { n: p.n })].filter(Boolean).join(" · ") : "";
+    if (p) { read.style.left = Math.max(0, Math.min(width - read.offsetWidth, p.x - read.offsetWidth / 2)) + "px"; }
+  };
+  box.addEventListener("pointermove", e => show(near(e))); box.addEventListener("pointerleave", () => show(null));
+  box.addEventListener("click", e => { const p = near(e); if (p) openRun(p.r.runId, false, p.n == null ? null : { n: p.n }); });
+  if (window.ResizeObserver) new window.ResizeObserver(draw).observe(box);
+  return el("figure", { class: "call-dots" }, el("figcaption", { text: t("dotsTitle", { n: calls.length }) }), box,
+    el("div", { class: "dots-axis", "aria-hidden": "true" }, el("span", { text: t("dotsFast", { v: latText(lo) }) }), el("span", { text: t("dotsSlow", { v: latText(hi) }) })));
+}
+
 // ---------- Compare: two calibration or probe batches ----------
 // What differs first, part by part; then the probes (or scripted tutors) both ran in each language from the same fixed
 // prefix, each side's machine counts as its report gives them; then what the simulated student's calls used. Counts
@@ -522,8 +595,10 @@ function renderCalibCompare() {
   const ids = list.map(b => b.batchId);
   if (!ids.includes(st.ccA) || !ids.includes(st.ccB)) [st.ccA, st.ccB] = M.defaultCalibrationPair(d) || [ids[1], ids[0]];
   const rerender = find => steady(() => { clear(box); renderCalibCompare(); relayout(); }, find);
-  const opts = list.map(b => [b.batchId, batchOption(b)]);
-  const book = el("div", { class: "book cmp-book" }, cmpPickers("ccmp", opts, st.ccA, st.ccB, (a, b) => { st.ccA = a; st.ccB = b; rerender(); }));
+  // The choice says the batch and its day; what the batch is for and how its student was asked to think stand on the page.
+  const day = b => { const x = b.finishedAt || b.createdAt; return x ? " · " + new Date(x).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric" }) : ""; };
+  const opts = list.map(b => [b.batchId, b.batchId + day(b)]), page = id => ({ name: batchOption(list.find(b => b.batchId === id)).split(" · ").slice(1).join(t("listComma")) });
+  const book = el("div", { class: "book cmp-book" }, cmpPickers("ccmp", opts, st.ccA, st.ccB, (a, b) => { st.ccA = a; st.ccB = b; rerender(); }, [page(st.ccA), page(st.ccB)]));
   box.append(book, sideStrip(book, { name: st.ccA }, { name: st.ccB }));
   const cmp = M.calibrationCompare(d, st.ccA, st.ccB), A = cmp.a, B = cmp.b;
   if (cmp.diagnostic) box.append(el("p", { class: "ccmp-diag", role: "note" }, el("strong", { text: t("ccmpDiag") }), " " + t(A.cls === B.cls ? "ccmpClassesSame" : "ccmpClasses", { a: tOr("clsWord_" + A.cls, t("cls_" + A.cls)), b: tOr("clsWord_" + B.cls, t("cls_" + B.cls)) })));
@@ -553,21 +628,30 @@ function renderCalibCompare() {
       el("div", { class: "track axis", role: "columnheader" }, [0, 25, 50, 75, 100].map(x => el("span", { style: "left:" + x + "%", text: x + (x === 100 ? "%" : "") }))),
       el("span", { class: "delta", role: "columnheader", text: "A → B" })));
     const frac = s => (s.pass == null ? "—" : s.pass) + "/" + s.runs;
+    const srowOf = (label, a, b, strong, sub, cell) => track => {
+      const open = cell && st.ccCell === cell;
+      return el("div", { class: "srow counts" + (strong ? " overall" : "") + (open ? " open" : ""), role: "row" },
+        el("span", { class: "card", role: "rowheader" }, cell ? cellPick(label, cell, open, () => { st.ccCell = open ? null : cell; rerender(() => cellButton(box, cell)); focusCell(box, cell); }) : el("span", { text: label }),
+          sub ? el("span", { class: "ccmp-sub", text: sub }) : null),
+        track, el("span", { class: "delta num", role: "cell", text: frac(a) + " → " + frac(b) }));
+    };
     const row = (label, a, b, strong, sub, cell) => {
-      const ra = a.pass == null || !a.runs ? null : a.pass / a.runs, rb = b.pass == null || !b.runs ? null : b.pass / b.runs;
+      const srow = srowOf(label, a, b, strong, sub, cell), ra = a.pass == null || !a.runs ? null : a.pass / a.runs, rb = b.pass == null || !b.runs ? null : b.pass / b.runs;
       const same = ra != null && rb != null && Math.round(ra * 50) === Math.round(rb * 50);
-      const track = el("div", { class: "track", role: "cell", style: "--stack:" + (same ? 2 : 1) });
+      const track = el("div", { class: "track", role: "cell", style: "--stack:" + (same && ra !== rb ? 2 : 1) });
+      // Alike on both sides: the two marks stand side by side over the one place, with the word between them.
+      if (ra != null && ra === rb) {
+        const mk = (k, s) => { const tip = t("ccmpCellTip", { s: k, k: label, p: s.pass, n: s.runs, w: s.rewrites }); return el("span", { class: "mk " + k.toLowerCase(), "data-tip": tip, "aria-label": tip, tabindex: "0" }, k); };
+        track.append(el("span", { class: "mk-same", style: `left:${ra * 100}%` }, mk("A", a), el("span", { class: "same-word", text: t("sameWord") }), mk("B", b)));
+        return srow(track);
+      }
       if (ra != null && rb != null) track.append(el("i", { class: "range", style: `left:${Math.min(ra, rb) * 100}%;width:${Math.abs(rb - ra) * 100}%` }));
       [["A", a, ra, 0], ["B", b, rb, same ? 1 : 0]].forEach(([k, s, r, stack]) => {
         if (r == null) return;
         const tip = t("ccmpCellTip", { s: k, k: label, p: s.pass, n: s.runs, w: s.rewrites });
         track.append(el("span", { class: "mk " + k.toLowerCase(), style: `left:${r * 100}%;--k:${stack}`, "data-v": r, "data-tip": tip, "aria-label": tip, tabindex: "0" }, k));
       });
-      const open = cell && st.ccCell === cell;
-      return el("div", { class: "srow counts" + (strong ? " overall" : "") + (open ? " open" : ""), role: "row" },
-        el("span", { class: "card", role: "rowheader" }, cell ? cellPick(label, cell, open, () => { st.ccCell = open ? null : cell; rerender(() => cellButton(box, cell)); focusCell(box, cell); }) : el("span", { text: label }),
-          sub ? el("span", { class: "ccmp-sub", text: sub }) : null),
-        track, el("span", { class: "delta num", role: "cell", text: frac(a) + " → " + frac(b) }));
+      return srow(track);
     };
     const rw = (a, b) => (a || b ? t("ccmpRewrites", { a, b }) : null);
     // Every cell, or only those where B passed a smaller share than A, worst first; a cell opens both sides' runs.
