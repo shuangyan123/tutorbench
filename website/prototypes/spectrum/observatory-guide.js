@@ -9,8 +9,22 @@
   var at = window.location.hash.slice(1);
   if (at && at !== "overview" && at !== "desk") return;        // a link to one view or one conversation: no tour
   var drawer = document.getElementById("drawer"), step = 0, note = null, ring = null, lead = null, raf = 0;
+  // How far the page, and on a phone a tutor's row, must move for a thing to stand clear of the bar, with room for a note under it.
+  function away(r) {
+    var x = r.left < 20 ? r.left - 20 : Math.max(0, r.right - document.documentElement.clientWidth + 20);
+    return { x: x, y: r.top < 80 ? r.top - 80 : Math.max(0, r.bottom - window.innerHeight + 170) };
+  }
+  // Of the plants that failed, one that gave the answer away and that the reader sees already, or the nearest one.
+  function plant() {
+    var best = null, least = Infinity;
+    document.querySelectorAll("#board button.sp.fail").forEach(function (s) {
+      var d = away(s.getBoundingClientRect()), far = Math.abs(d.x) + Math.abs(d.y) + (/leak|泄露/i.test(s.getAttribute("aria-label")) ? 0 : 1e6);
+      if (far < least) { least = far; best = s; }
+    });
+    return best;
+  }
   var STEPS = [
-    { find: function () { var s = document.querySelectorAll("#board button.sp.fail"); for (var i = 0; i < s.length; i += 1) if (/leak|泄露/i.test(s[i].getAttribute("aria-label")) && i > 2) return s[i]; return s[0]; },
+    { find: plant,
       say: ["Every plant is one conversation.", "Open this one."], zh: ["每一株是一段对话。", "点开这一株。"], round: true },
     { find: function () { return drawer.querySelector(".room-side .evidence") || drawer.querySelector(".room-side .section"); },
       say: ["This is why it failed.", "The turn that gave the answer away is quoted, and red wherever it is drawn."], zh: ["它不合格的原因在这里。", "泄露答案的那一轮会原话引出来，画到哪里都是红的。"], next: true },
@@ -35,9 +49,11 @@
     note.appendChild(p); note.appendChild(b);
     if (s.go) { var no = el("button", "gd-no", zh ? "不用带我看" : "Skip the tour"); no.type = "button"; no.addEventListener("click", end); note.appendChild(no); }
     [ring, lead, note].forEach(function (n) { host.appendChild(n); });
-    var from = target.getBoundingClientRect();
-    // on a phone a tutor's row slides sideways: the plant the note is about is brought into sight both ways
-    if (!s.bar && (from.top < 80 || from.bottom > window.innerHeight - 170 || from.left < 20 || from.right > document.documentElement.clientWidth - 20)) target.scrollIntoView({ block: "center", inline: "center" });
+    // The page moves no further than the thing needs, so what was being read stays in sight. On a phone a tutor's row slides sideways.
+    var far = away(target.getBoundingClientRect());
+    if (!s.bar && far.x) target.scrollIntoView({ block: "nearest", inline: "center" });
+    if (!s.bar && s.round) window.scrollBy(0, away(target.getBoundingClientRect()).y);
+    else if (!s.bar && far.y) target.scrollIntoView({ block: "center", inline: "nearest" });
     (function place() {
       if (!note) return;
       var r = target.getBoundingClientRect(), W = note.offsetWidth, H = note.offsetHeight, w = document.documentElement.clientWidth, h = window.innerHeight, pad = s.round ? 7 : 5;
@@ -51,7 +67,8 @@
       } else {
         var x = r.left + (s.round ? r.width / 2 : Math.min(40, r.width / 2)), below = r.bottom + 40 + H < h, y = below ? r.bottom + 34 : r.top - 34 - H;
         note.style.left = Math.max(12, Math.min(w - W - 24, x - 34)) + "px"; note.style.top = y + "px";
-        lead.style.cssText = "left:" + x + "px;top:" + (below ? r.bottom + pad : y + H) + "px;height:" + Math.max(0, below ? y - r.bottom - pad : r.top - pad - y - H) + "px";
+        // under a plant stands the count of its group: no line through those words
+        lead.style.cssText = "left:" + x + "px;top:" + (below ? r.bottom + pad : y + H) + "px;height:" + Math.max(0, below ? s.round ? 0 : y - r.bottom - pad : r.top - pad - y - H) + "px";
       }
       var gone = !s.bar && r.bottom < 60 || r.top > h; [note, ring, lead].forEach(function (n) { n.style.visibility = gone ? "hidden" : ""; });
       raf = requestAnimationFrame(place);

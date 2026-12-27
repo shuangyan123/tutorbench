@@ -545,7 +545,10 @@ function renderRuns(vs) {
   // The search box narrows everything below it, the numbers in the line of questions included.
   const answer = askRuns(vs, rf), { query, hits } = answer;
   let list = answer.list;
-  box.append(el("header", { class: "mast" }, el("div", { class: "title" }, st.view === "runs" ? plateNo("I", t("pk_runs")) : null, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length), st.view === "runs" && $("tutor").hidden ? answerLine(answerRuns(list)) : null), notesBar()));
+  // On one tutor's own list the name stands once, over it, not in every row; so it does where the data holds one tutor alone.
+  const alone = st.view === "runs" && vs.length > 1 && $("tutor").hidden && vs.every(v => v.record.tutor.label === vs[0].record.tutor.label) ? vs[0].record.tutor.label : null, say = st.view === "runs" && $("tutor").hidden ? answerRuns(list, alone) : null;
+  const oneWho = !!(rf.focus && rf.focus.tutor) || !!(alone && say);
+  box.append(el("header", { class: "mast" }, el("div", { class: "title" }, st.view === "runs" ? plateNo("I", t("pk_runs")) : null, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length), say ? answerLine(say) : null), notesBar()));
   const ways = el("div", { class: "seg runs-as", role: "group", "aria-label": t("runsAs") }, ["list", "wall"].map(k => el("button", { type: "button", class: "tab", "data-as": k, "aria-pressed": (st.wall ? "wall" : "list") === k ? "true" : "false",
     onclick: () => { if (!!st.wall === (k === "wall")) return; st.wall = k === "wall"; renderRunsOnly(); syncHash(); const b = box.querySelector(`.runs-as [data-as="${k}"]`); if (b) b.focus({ preventScroll: true }); } }, t("runsAs_" + k))));
   box.append(el("div", { class: "search-row" }, searchBar(rf), st.wall && list.length ? wallSize() : null, ways), pickLine(box, vs, rf, answer), ...(st.wall || list.length < 2 ? [] : [orderLine(box)]));
@@ -568,6 +571,7 @@ function renderRuns(vs) {
   if (!list.length) { box.append(emptyRuns(rf)); return; }
   if (st.wall) { bedsDrawn = []; box.append(flowerWall(list, parts, partOf)); return; }
   const head = [t("ruleVerdict"), t("colCourse"), t("colTutor"), t("colCard"), t("colLang"), t("colEnd"), t("colTime")], beds = [];
+  const span = String(head.length - (oneWho ? 1 : 0));
   let body = null, part = -1, group = "", day = "", same = "";
   const bodies = [];
   if (how) bodies.push(body = el("tbody"));
@@ -577,8 +581,8 @@ function renderRuns(vs) {
       group = groupOf(v); day = "";
       const newPart = partOf(v) !== part, g = batches.get(group);
       part = partOf(v); bodies.push(body = el("tbody"));
-      if (batches.size > 1) bodies.splice(-1, 0, el("tbody", { class: "batch-head" }, el("tr", null, el("th", { colspan: String(head.length), scope: "rowgroup" }, el("span", { class: "batch-line" }, el("span", { class: "batch-name", text: r.batchId }), el("span", { class: "n", text: t("qCount", { n: g.n }) }), el("span", { class: "batch-when", text: runDay(g.from) === runDay(g.to) ? runDay(g.to) : runDay(g.from) + " – " + runDay(g.to) }))))));
-      if (parts.size > 1 && newPart) bodies.splice(batches.size > 1 ? -2 : -1, 0, el("tbody", { class: "part-head" }, el("tr", null, el("th", { colspan: String(head.length), scope: "rowgroup" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "n", text: fmtInt(parts.get(part)) })))));
+      if (batches.size > 1) bodies.splice(-1, 0, el("tbody", { class: "batch-head" }, el("tr", null, el("th", { colspan: span, scope: "rowgroup" }, el("span", { class: "batch-line" }, el("span", { class: "batch-name", text: r.batchId }), el("span", { class: "n", text: t("qCount", { n: g.n }) }), el("span", { class: "batch-when", text: runDay(g.from) === runDay(g.to) ? runDay(g.to) : runDay(g.from) + " – " + runDay(g.to) }))))));
+      if (parts.size > 1 && newPart) bodies.splice(batches.size > 1 ? -2 : -1, 0, el("tbody", { class: "part-head" }, el("tr", null, el("th", { colspan: span, scope: "rowgroup" }, t(part ? M.NOT_EVALUATION[part - 1] : "cls_evaluation"), el("span", { class: "n", text: fmtInt(parts.get(part)) })))));
     }
     // A search hit opens the drawer at the message it was found in.
     const hit = (hits.get(r.runId) || [])[0] || null;
@@ -604,11 +608,11 @@ function renderRuns(vs) {
       el("td", { class: "muted end", text: code(r.end.reason) }),
       el("td", { class: "muted when", "data-tip": sameDay ? catWhen(r.createdAt) : null }, sameDay ? null : el("span", { class: "when-day", text: today + " " }), runClock(r.createdAt))));
     // Where the words were found, across the whole row; clicking it opens the conversation there too.
-    if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: String(head.length) },
+    if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: span },
       el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));
   }
   const pane = el("aside", { class: "peek", id: "runs-peek", "aria-label": t("peekLabel") });
-  box.append(el("div", { class: "runs-body", onpointerleave: () => { if (window.getComputedStyle(pane).position === "fixed") peekAt(null); } }, el("div", { class: "scroll-x" }, el("table", { class: "runs" + (how ? " sorted" : "") + (reasonsLead(rf) ? " reasons" : "") }, el("thead", null, el("tr", null, head.map((h, i) => {
+  box.append(el("div", { class: "runs-body", onpointerleave: () => { if (window.getComputedStyle(pane).position === "fixed") peekAt(null); } }, el("div", { class: "scroll-x" }, el("table", { class: "runs" + (how ? " sorted" : "") + (oneWho ? " one-who" : "") + (reasonsLead(rf) ? " reasons" : "") }, el("thead", null, el("tr", null, head.map((h, i) => {
     const th = el("th", { class: i === 1 ? "course" : null, text: h });
     sortHead(th, how && how.col === i ? how.dir : 0, () => {
       const was = topsOf([...box.querySelectorAll("tr[data-run]")]);

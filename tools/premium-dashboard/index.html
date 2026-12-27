@@ -85,7 +85,7 @@ button:hover { border-color: var(--mark-3); }
 /* A title the page moves to by itself is underlined, not boxed: it is where to read on, nothing to press. */
 :is(h1, h2, h3)[tabindex="-1"]:focus-visible { outline: 0; box-shadow: 0 2px 0 var(--accent); }
 select { border: 1px solid var(--rule-strong); background: var(--sheet); border-radius: 5px; padding: 4px 8px; max-width: 100%; font-size: 15px; }
-.kicker { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.kicker { font-size: 14.5px; color: var(--ink-3); }
 
 /* ---------- The frame (OBS-002 B-1) ----------
    A contents rail on the misty ground, and one sheet of paper beside it that carries the page bar and the plates. The
@@ -230,6 +230,7 @@ button.st-chip:hover { color: var(--ink); text-decoration: underline; text-decor
 html[data-rail="drawer"] .bar { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "menu title actions" "status status status"; column-gap: 10px; }
 html[data-rail="drawer"] .bar-menu { display: inline-flex; }
 html[data-rail="drawer"] .bar h1 { font-size: 21px; }
+@media (max-width: 389px) { html[data-rail="drawer"] .bar { column-gap: 5px; } }
 @media (max-width: 360px) { html[data-rail="drawer"] .bar h1 { font-size: 19px; } }
 /* A small phone: the menu is its mark alone (its name stays for screen readers), so the view's name has the room. */
 @media (max-width: 479px) {
@@ -822,9 +823,6 @@ button.bc-toggle { display: inline-flex; gap: 8px; align-items: baseline; paddin
 .block table.mini td, .block table.mini th, table.mini td, table.mini th { padding: 6px 10px; font-size: 14.5px; }
 .block table.mini :is(td, th):first-child, table.mini :is(td, th):first-child { padding-left: 0; }
 .run-link { padding: 1px 6px; font-size: 13.5px; }
-/* A borderless button that starts a column or a cell: its words sit on the column's edge; the hover box reaches past it. */
-.ident-row > .btn-quiet, .bcalls-foot > .btn-quiet:first-child { margin-left: -15px; }
-td > .run-link:first-child { margin-left: -7px; }
 .calls-table td { white-space: nowrap; }
 
 /* Calibration: three layers, kept apart */
@@ -2296,7 +2294,7 @@ table.ev-hits th, table.ev-hits td { overflow-wrap: anywhere; }
 .ev-file > summary { cursor: pointer; padding: 3px 0; font-size: 14.5px; }
 .ev-file > summary .mono { color: var(--ink); }
 .ev-pre { margin: 4px 0 10px; max-height: 360px; overflow: auto; font: 13px/1.55 var(--mono); color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--rule); border-radius: 5px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ev-acts { align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ev-acts { align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .ev-acts button[disabled] { opacity: .45; cursor: default; }
 .ev-acts button[disabled]:hover { border-color: transparent; color: var(--ink-2); }
 .ev-confirm { display: flex; gap: 6px; align-items: baseline; max-width: 80ch; margin: -2px 0 12px; font-size: 15px; }

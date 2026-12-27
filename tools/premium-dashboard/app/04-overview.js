@@ -240,7 +240,7 @@ function keyLines(key) {
   clear(s);
   for (const row of key.querySelectorAll("dl > div")) {
     const part = row.getAttribute("data-part"), n = Number(part), crit = row.classList.contains("crit"), dt = row.firstChild.getBoundingClientRect();
-    const [x, y] = part === "head" ? (hang ? [top.x + k * .76, top.y - k * .16] : [top.x + k * .62, top.y - k * .62]) : part === "seed" ? [j[0].x + 5, j[0].y - 2] : n % 1 ? [(j[Math.floor(n)].x + j[Math.ceil(n)].x) / 2 + 5, (j[Math.floor(n)].y + j[Math.ceil(n)].y) / 2] : leaf(n);
+    const [x, y] = part === "head" ? (hang ? [top.x + k * .76, top.y - k * .16] : [top.x + Math.sin(top.a) * k * .72 + k * .5, top.y - k * .66]) : part === "seed" ? [j[0].x + k * .62, j[0].y - k * .045] : n % 1 ? [(j[Math.floor(n)].x + j[Math.ceil(n)].x) / 2 + 5, (j[Math.floor(n)].y + j[Math.ceil(n)].y) / 2] : leaf(n);
     const x0 = f.left - o.left + x, y0 = f.top - o.top + y, x1 = dt.left - o.left - 10, y1 = dt.top - o.top + dt.height / 2;
     s.append(svg("path", { class: crit ? "crit" : null, d: `M${x0.toFixed(1)} ${y0.toFixed(1)} L${Math.max(x0 + 4, x1 - 24).toFixed(1)} ${y1.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)}` }), svg("circle", { class: crit ? "crit" : null, cx: x0.toFixed(1), cy: y0.toFixed(1), r: 1.8 }));
   }
@@ -623,7 +623,7 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
   // Many rows stand closer, with smaller plants, so that eight or nine of them are in sight at once.
   const dense = shown.length > 7;
   const list = el("div", { class: "tutors glass" + (byCardRows ? " by-card" : "") + (dense ? " dense" : ""), "data-fold": "", "data-full": "", "data-least": "22", "data-widest": dense ? "25" : null, "data-most": String(most) },
-    el("div", { class: "tutor-cols" }, el("span", { "aria-hidden": "true", text: t(byCardRows ? "colCard" : "colTutor") }), el("span", { "aria-hidden": "true", text: t("colRate") }), el("span", { class: "cols-plants" }, el("span", { "aria-hidden": "true", text: t("colPlants") }), el("span", { class: "board-ways" }, sorts, order))));
+    el("div", { class: "tutor-cols" }, el("span", { "aria-hidden": "true", text: t(byCardRows ? "colCard" : "colTutor") }), el("span", { "aria-hidden": "true", text: t("colRate") }), el("span", { class: "cols-plants" }, el("span", { "aria-hidden": "true", text: t("colPlants") }), el("span", { class: "board-ways" }, shown.length > 1 ? sorts : null, order))));
   // A row should hold one setup. If the student, the rules or the tutor's settings changed between batches, its own name says
   // so, and leads to where the setups stand apart.
   const mixed = group => ["tutorPrompt", "tutorParams", "studentModel", "studentParams", "rules"].filter(p => new Set(group.filter(v => v.state === "scored").map(v => String(M.setupOf(v)[p]))).size > 1);
@@ -812,7 +812,7 @@ function renderSpread(vs, rows, keys, latest) {
       list.sort((a, b) => (keys.get(a.tutor) || "?").localeCompare(keys.get(b.tutor) || "?")).forEach((cell, k) => {
       const { tutor, runs, s } = cell;
       const langs = ["zh-CN", "en"].map(l => { const ls = M.summarize(runs.filter(v => v.record.card.lang === l)); return ls.scored ? langShort(l) + " " + (ls.good + ls.flawed) + "/" + ls.scored : null; }).filter(Boolean);
-      const tip = tutor + " · " + c.card + " · " + t("cellTip", { p: s.good + s.flawed, n: s.scored }) + " · " + ciText(s) + (langs.length > 1 ? "（" + langs.join("，") + "）" : "") + (s.needsReview ? " · " + t("cellReview", { r: s.needsReview }) : "");
+      const tip = tutor + " · " + c.card + " · " + t("cellTip", { p: s.good + s.flawed, n: s.scored }) + " · " + ciText(s) + (langs.length > 1 ? st.lang === "zh" ? "（" + langs.join("，") + "）" : " (" + langs.join(", ") + ")" : "") + (s.needsReview ? " · " + t("cellReview", { r: s.needsReview }) : "");
       const go = () => showRuns({ focus: { tutor, card: c.card, version: latest.has(tutor) ? latest.get(tutor).key : null } });
       // Under a finger the first press opens a shared mark, the next one chooses.
       const press = e => { if (group && (e.pointerType ? e.pointerType === "touch" : window.matchMedia("(hover: none)").matches) && !group.classList.contains("open")) { group.classList.add("open"); return; } go(); };
@@ -1142,7 +1142,8 @@ function pairRow(sides, close) {
 function renderAttention(vs) {
   const box = $("attention");
   const pending = vs.filter(v => v.state === "needs_review").sort(byCard), spot = vs.filter(isSpot).sort((a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict] || byCard(a, b));
-  box.append(plateHead("VI", "attention-title", t("attentionTitle"), null, null, t("pk_attention")));
+  // Where no version can be set against another, the plate before this one stays away: it keeps no number.
+  box.append(plateHead($("trends").hidden ? "V" : "VI", "attention-title", t("attentionTitle"), null, null, t("pk_attention")));
   box.classList.toggle("clear", !pending.length && !spot.length);   // nothing waits: one line, after the plates that have something to say
   if (!pending.length && !spot.length) { box.hidden = st.view === "overview"; box.append(el("p", { class: "empty-note", text: t("nothingPending") })); return; }
   const list = el("div", { class: "asks glass", "data-plot": "attention", "data-fold": "", "data-full": "", "data-widest": "66", "data-most": "8" });
@@ -1192,5 +1193,5 @@ function briefText(v) {
 function spotText(v) {
   const c = M.studentChecks(v.record);
   return [...c.softFlags.map(code), c.rewrites ? t("rewrites", { n: c.rewrites }) : null, c.discardedAttempts ? t("discarded", { n: c.discardedAttempts }) : null,
-    ...v.reviewFlags.map(code), v.fixedTestSkipped ? t("fixedTestSkipped") : null].filter(Boolean).join("、");
+    ...v.reviewFlags.map(code), v.fixedTestSkipped ? t("fixedTestSkipped") : null].filter(Boolean).join(st.lang === "zh" ? "、" : ", ");
 }

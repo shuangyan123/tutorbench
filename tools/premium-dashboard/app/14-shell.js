@@ -585,7 +585,9 @@ function secLabel(n) {
 }
 function secRebuild() {
   const nav = $("secnav"), list = $("secnav-list");
-  const nodes = secPlates();
+  const nodes = secPlates(), at = n => { const no = n.querySelector(".plate-no"); return Number(no ? no.dataset.no.split(".")[1] : 0) || 0; };
+  // A chapter's plates in the order of their numbers, which is the order they are read in.
+  if (st.view === "dossier") nodes.sort((a, b) => at(a) - at(b));
   const labels = nodes.map(secLabel), rows = nodes.map(n => Math.round(n.getBoundingClientRect().top + window.scrollY)), bar = $("bar").offsetHeight;
   const tall = document.documentElement.scrollHeight > window.innerHeight * 1.5;
   const key = JSON.stringify([labels, st.lang]);
@@ -965,6 +967,8 @@ function closeKeys() {
   keysReturn = null;
 }
 $("keys").addEventListener("pointerdown", e => { if (!$("keys-card").contains(e.target)) closeKeys(); });
+// With Alt, Ctrl or ⌘ an arrow is the browser's own (Alt+← is Back): no plate takes it for a step along its row.
+window.addEventListener("keydown", e => { if ((e.altKey || e.ctrlKey || e.metaKey) && /^(?:Arrow|Page|Home$|End$)/u.test(e.key)) e.stopImmediatePropagation(); }, true);
 // The key that is pressed goes down on the card, too, and what it does follows a moment later.
 const KEY_NAMES = { "⌘": "meta", Ctrl: "control", Esc: "escape", "↵": "enter", "←": "arrowleft", "→": "arrowright", "↑": "arrowup", "↓": "arrowdown" }, KEY_DOWN_MS = 150;
 const cardKeys = key => [...$("keys-card").querySelectorAll("kbd")].filter(k => k.dataset.key === key.toLowerCase());

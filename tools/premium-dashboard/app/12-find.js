@@ -5,7 +5,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 "use strict";
 /* global $, calm, GLASS, catFigures, dossierCover, drawPeek, fmtInt, openFromCover, remark, tutorKeys, viewsThere, setView, viewWord, flowerMark, kindOf, railMark, spineMark, DOS, LOC, M, catEntry, clear, closeDrawer, closeNav, code, el, exportPack, goPlate, intakeWhy, langShort, leaveDossier, shortRun, marked, openDossier, openRun, render, st, t,
-  wbState, whenShort, cardName, tutorName */
+  wbState, whenShort, cardName, tutorName, listText */
 /* exported noteOpened, noteView, closeFind, openFind, renderFindBox */
 
 const FIND_LIMIT = 6, FIND_MORE = 60;
@@ -106,7 +106,7 @@ function findScopeText() {
 const findSep = " · ";
 function findSub(x) {
   if (x.kind === "batch") {
-    const copies = x.copies.length ? t("findCopies", { n: x.copies.length }) + "（" + [...new Set(x.copies.map(c => (c.same ? t("findCopySame") : t("findCopyDiffers"))))].join("、") + "）" : null;
+    const copies = x.copies.length ? t("findCopies", { n: x.copies.length }) + (st.lang === "zh" ? "（" : " (") + listText([...new Set(x.copies.map(c => (c.same ? t("findCopySame") : t("findCopyDiffers"))))]) + (st.lang === "zh" ? "）" : ")") : null;
     return [x.cls ? t("cls_" + x.cls) : x.batchKind, t("findRecords", { n: x.records }), x.cards.length ? t("findCards", { n: x.cards.length }) : null,
       x.noBatchFile ? t("findNoBatchFile") : x.status ? code(x.status) + (x.planned != null ? " " + x.done + "/" + x.planned : "") : null,
       x.createdAt ? whenShort(x.createdAt) : null, x.root ? t("findInFolder", { r: x.root.replace(/\/$/u, "") }) : null, copies].filter(Boolean).join(findSep);
@@ -114,7 +114,7 @@ function findSub(x) {
   if (x.kind === "run") return [x.who, x.cardId, langShort(x.lang) + (x.repeat != null ? " #" + x.repeat : ""), code(x.status), x.superseded ? t("superseded") : null, x.batchId].filter(Boolean).join(findSep);
   if (x.kind === "tutor") return [t("findVersion", { v: x.version }), x.versions > 1 ? t("findVersions", { n: x.versions }) : null, t("findRecords", { n: x.runs }), t("findBatchesN", { n: x.batches.length }),
     x.id && x.id !== x.label ? x.id : null].filter(Boolean).join(findSep);
-  if (x.kind === "card") return ["v" + x.version, x.latest ? t("findCardLatest") : t("findCardOlder"), x.langs.map(langShort).join("、"), t("findRecords", { n: x.runs }), t("findBatchesN", { n: x.batches.length })].join(findSep);
+  if (x.kind === "card") return ["v" + x.version, x.latest ? t("findCardLatest") : t("findCardOlder"), listText(x.langs.map(langShort)), t("findRecords", { n: x.runs }), t("findBatchesN", { n: x.batches.length })].join(findSep);
   if (x.kind === "instrument") return [t("kind_" + x.instKind), x.who, x.dataset, x.corpus, t("findPlate", { n: x.plate }), x.path].filter(Boolean).join(findSep);
   if (x.kind === "plan") return x.path;
   return [x.path, x.files > 1 ? t("findStreamFiles", { n: x.files }) : null, x.hasPlan ? null : t("findStreamNoPlan")].filter(Boolean).join(findSep);

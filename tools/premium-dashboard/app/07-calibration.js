@@ -190,7 +190,7 @@ function twinFields(fields) {
   }
 }
 function studentKey(anyLeft) {
-  return plantKey({ n: 6, student: true, levels: [2, 0, 3, 0, 0, 1], leaks: new Set([3]), soft: new Set([5]), seeds: 2, left: false, kind: "good" }, .42, [
+  return plantKey({ n: 6, student: true, levels: [2, 0, 3, 0, 0, 1], leaks: new Set([3]), soft: new Set([5]), seeds: 2, seedsRight: true, left: false, kind: "good" }, .42, [
     [t("keyHead"), t("sKeyHeadIs"), "head"], [t("sKeyDash"), t("sKeyDashIs"), 5], [t("sKeyRed"), t("sKeyRedIs"), 3, "crit"], [t("keyStem"), t("sKeyStemIs"), 1.5], [t("keyLeaf"), t("sKeyLeafIs"), 1], [t("sKeySeed"), t("sKeySeedIs"), "seed"]],
   [["good", t("sHeadPass")], ["fail", t("sHeadFail")], ["bud", t("sHeadNone")], ...(anyLeft ? [["left", t("sHeadLeft")]] : [])]);
 }
@@ -284,7 +284,7 @@ function renderCalibRewrites(c) {
       [...byRun].map(([runId, xs]) => {
         const r = st.dataset.runs.find(y => y.runId === runId);
         return el("li", null, el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(runId, false, { attempt: xs[0].attempt, n: sel.n }) }, r ? runLabel(r) : shortRun(runId)),
-          el("span", { class: "small muted", text: " " + xs.map(x => t("attemptTab", { n: x.attempt }) + (x.attemptStatus !== "kept" ? "（" + tOr("attempt_" + x.attemptStatus, code(x.attemptStatus)) + "）" : "")).join(" · ") }));
+          el("span", { class: "small muted", text: " " + xs.map(x => t("attemptTab", { n: x.attempt }) + (x.attemptStatus !== "kept" ? (st.lang === "zh" ? "（" : " (") + tOr("attempt_" + x.attemptStatus, code(x.attemptStatus)) + (st.lang === "zh" ? "）" : ")") : "")).join(" · ") }));
       }), () => { st.calibSel = null; rerender(); }));
   }
   if (foot) box.append(foot);
@@ -315,7 +315,9 @@ function renderCalibDeviations(c) {
   }))));
   box.append(el("div", { class: "scroll-x" }, el("table", { class: "heatmap dev" },
     el("thead", null, el("tr", null, el("th", { text: t("groupCol") }), cols.map(n => el("th", { class: "num", text: n == null ? t("wholeRun") : t("msgCol", { n }) })))), body)));
-  if (clean.length) box.append(el("p", { class: "rest-line", text: clean.length === 1 ? t("devCleanOne", { g: clean[0].label }) : t("devClean", { n: clean.length, g: listJoin(clean.map(g => g.label)) }) }));
+  // A group's name is never broken over two lines.
+  const whole = g => g.label.replace(/ /gu, "\u00a0");
+  if (clean.length) box.append(el("p", { class: "rest-line", text: clean.length === 1 ? t("devCleanOne", { g: whole(clean[0]) }) : t("devClean", { n: clean.length, g: listJoin(clean.map(whole)) }) }));
   if (sel) {
     const g = groups.find(x => x.tutor === sel.tutor && x.lang === sel.lang);
     const picked = g ? at(g, sel.n) : [];
@@ -477,7 +479,7 @@ function inferenceText(p, full) {
   const head = name == null ? t("infUnrecorded") : name === "on" ? t("infOnUnknown") : t("infName", { n: name });
   if (!full || p.source === "none") return head;
   return [head, p.maxOutputTokens != null ? t("infMax", { n: p.maxOutputTokens }) : null,
-    p.temperature !== undefined ? t("infTemp", { v: p.temperature }) : t(p.source === "inference" ? "infTempNotSent" : "infTempUnrecorded")].filter(Boolean).join(" · ");
+    p.temperature !== undefined ? t("infTemp", { v: p.temperature }) : t(p.source === "inference" ? "infTempNotSent" : "infTempUnrecorded")].filter(Boolean).join("\u00a0· ");
 }
 // A batch's simulated student, from its first record (the comparison lists any batch whose records disagree).
 const batchProfile = b => { const r = st.dataset.runs.find(x => x.batchId === b.batchId); return r ? M.studentProfile(r, b) : null; };

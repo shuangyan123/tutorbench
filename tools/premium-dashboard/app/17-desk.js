@@ -332,7 +332,7 @@ function runningSection(D) {
 function recentSection(D) {
   const total = catalogueNow().entries.length;
   const sec = el("section", { class: "desk-recent" + (D.recent.length ? "" : " is-empty"), id: "desk-recent", "aria-labelledby": "desk-recent-title" });
-  sec.append(el("header", null, el("h2", { id: "desk-recent-title", text: t("deskRecent") }), el("button", { type: "button", class: "link-btn", onclick: () => setView("catalogue") }, t("deskAll", { n: fmtInt(total) }))));
+  sec.append(el("header", null, el("h2", { id: "desk-recent-title", text: t("deskRecent") }), el("button", { type: "button", class: "link-btn", onclick: () => setView("catalogue") }, total === 1 ? t("viewCatalogue") : t("deskAll", { n: fmtInt(total) }))));
   if (!D.recent.length) { sec.append(el("p", { class: "empty-note", text: t("deskRecentNone") })); return sec; }
   // Their backs on a narrow shelf, and beside it a line for each, in the same order: pointed at, either answers with the other.
   const list = D.recent, cut = commonCut(catalogueNow().entries.map(e => e.title)), books = list.map(e => shelfBook(e, cut));

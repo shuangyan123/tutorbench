@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global calm, colon, nameCut, timed, usdColumn, plateNo, judgeEl, judgeShort, $, sortable, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
-  openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort, answerAgreement, answerBatches, answerJudges, answerLine, usdSet, usdShort */
+  openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort, answerAgreement, answerBatches, answerJudges, answerLine, usdSet, usdShort, inWhole */
 /* exported renderOps */
 
 // ---------- Run checks ----------
@@ -25,8 +25,8 @@ function renderOps(vs) {
   const maxMin = Math.max(0, ...judges.map(j => (sum.byJudge[j] || {}).minority || 0));
   // Every judge is a drop of ink on a line that begins where all agree: the more often a judge stood alone, the further out.
   const away = (n, max, i) => el("div", { class: "away", style: "--at:" + (max > 0 ? n / max : 0).toFixed(4) }, el("i", { class: "blot", "aria-hidden": "true", style: `--d:19px;--i:${i % 6}` }), el("span", { class: "num", text: String(n) }));
-  const part = (no, kind, title, about) => [dossier ? null : plateNo(no, t("pk_" + kind)), h3(title, about)];
-  const left = el("div", { class: "block plate-part" }, part("I", "judges", t("judgesTitle")), answerLine(answerJudges(sum, judges)),
+  const part = (no, kind, title, about) => [plateNo(no, dossier ? null : t("pk_" + kind)), h3(title, about)];
+  const left = el("div", { class: "block plate-part" }, part("II", "judges", t("judgesTitle")), answerLine(answerJudges(sum, judges)),
     el("p", { class: "small muted", text: t("judgesSummary", { n: sum.total, runs: sum.runsWith }) + (maxMin > 0 ? " " + t("awayNote") : "") }),
     judges.length ? el("div", { class: "scroll-x" }, sortable(el("table", { class: "judges-table" },
       el("thead", null, el("tr", null, el("th", { text: t("judge") }), el("th", { class: "away-head", text: t("minority") }), el("th", { class: "num", text: t("ties") }), el("th", { class: "num", text: t("invalidOutputs") }))),
@@ -37,11 +37,14 @@ function renderOps(vs) {
   const rows = st.dataset.batches.filter(b => !dossier || b.batchId === st.f.batch).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runCost = vs.reduce((n, v) => n + (M.costs(v.record).run || 0), 0);
   const reCost = vs.reduce((n, v) => n + M.costs(v.record).rescoring.reduce((m, x) => m + (x.usd || 0), 0), 0);
-  const right = el("div", { class: "block batches-block" + (dossier ? "" : " plate-part") }, part("II", "batches", t(dossier ? "batchesTitleOne" : "batchesTitle")), dossier ? null : answerLine(answerBatches(rows, runCost + reCost)),
-    el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) + (dossier ? "" : " " + t("batchesOpen")) + " " + t("ruleNote") }),
+  // What the lines below say each batch spent, added up; where a file leaves it out, what its conversations cost.
+  const own = rows.map(raw => M.batchInfo(raw).spentUsd), spent = own.every(x => x != null) ? own.reduce((n, x) => n + x, 0) : runCost + reCost;
+  const right = el("div", { class: "block batches-block plate-part" }, part("I", "batches", t(dossier ? "batchesTitleOne" : "batchesTitle")), dossier ? null : answerLine(answerBatches(rows, spent)),
+    el("p", { class: "small muted", text: t(reCost ? dossier ? "costLine" : "costLineRe" : dossier ? "costLineAll" : "costLineNone", { cost: usd(runCost + reCost), re: usd(reCost) }) + (dossier ? "" : " " + t("batchesOpen")) + " " + t("ruleNote") }),
     batchTable(rows));
   if (dossier) box.append(right);
-  else { box.append(el("div", { class: "cols" }, left), right); box.append(judgeAgreementBlock(M.judgeAgreement(vs))); }
+  // The page asks whether the runs hold: which finished comes first, then what the judges made of them.
+  else box.append(right, el("div", { class: "cols" }, left), judgeAgreementBlock(M.judgeAgreement(vs)));
 }
 
 // ---------- Run checks: the batch list (OBS-002 B1R-UX-08) ----------
@@ -131,12 +134,12 @@ function batchTable(list) {
     const own = of.map(raw => groups[rows.indexOf(raw)]), on = () => DAYS_OPEN.has(day);
     if (st.callsOpen && of.some(raw => raw.batchId === st.callsOpen)) DAYS_OPEN.add(day);
     const b = el("button", { type: "button", class: "day-open", "aria-controls": own.map(g => g.id).filter(Boolean).join(" ") || null, onclick: () => { if (on()) DAYS_OPEN.delete(day); else DAYS_OPEN.add(day); say(); if (on()) own.forEach((g, i) => { if (!calm()) g.animate([{ opacity: 0, transform: "translateY(-10px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: i * 30, easing: "ease-out", fill: "backwards" }); }); } },
-      el("span", { class: "bc-chev", "aria-hidden": "true" }), el("span", { class: "day-name", text: day }), el("span", { class: "day-of" }, el("span", { class: "day-count", text: t("dayCount", { n: of.length }) }), el("span", { class: "day-ids", text: of.map(raw => raw.batchId.slice(cut.length)).join(st.lang === "zh" ? "、" : ", ") })));
+      el("span", { class: "bc-chev", "aria-hidden": "true" }), el("span", { class: "day-name", text: day }), el("span", { class: "day-of" }, el("span", { class: "day-count", text: t("dayCount", { n: of.length }) }), el("span", { class: "day-ids" }, inWhole(of.map(raw => raw.batchId.slice(cut.length)).join(st.lang === "zh" ? "、" : ", ")))));
     const say = () => { b.setAttribute("aria-expanded", String(on())); own.forEach(g => g.classList.toggle("tucked", !on())); };
     say(); line(b, of.reduce((n, raw) => n + (M.batchInfo(raw).spentUsd || 0), 0), own[0]);
   }
-  // One dossier's own line leaves out the columns it has nothing for.
-  const bare = whole ? "" : (list.some(raw => M.isCalibrationKind(raw.kind)) ? "" : " no-cls") + (list.every(raw => M.batchInfo(raw).status === "complete") ? " no-state" : "");
+  // One dossier's own line leaves out the columns it has nothing for, and so does a list no day divides.
+  const bare = heads.length ? "" : (list.some(raw => M.isCalibrationKind(raw.kind)) ? "" : " no-cls") + (list.every(raw => M.batchInfo(raw).status === "complete") ? " no-state" : "");
   const table = el("table", { class: "aligned batch-table bcalls-table" + bare }, head, groups), place = () => { for (const [g, at] of heads) at.before(g); };
   place();
   return el("div", { class: "scroll-x" }, sortable(table, "batches", { units: () => groups.slice(), cell: { 4: 5 }, not: [6], laid: how => { if (!how) place(); } }));
@@ -167,6 +170,17 @@ function judgeAgreementBlock(ja) {
     el("thead", null, el("tr", null, el("th", { text: t("jaPair") }), el("th", { class: "num", text: t("jaRuns") }), ja.items.map(k => el("th", { class: "num", text: label(k) })))),
     el("tbody", null, pairs.map(p => el("tr", null, el("th", { scope: "row", "data-tip": p.a + " · " + p.b }, el("span", { text: judgeShort(p.a) + " · " }), el("span", { text: judgeShort(p.b) })), el("td", { class: "num", "data-col": t("jaRuns"), text: String(p.runs) }),
       ja.items.map(k => cell(p, k))))));
+  // One stop for the Tab key; the arrow keys go from ring to ring.
+  const rings = [...grid.tBodies[0].rows].map(tr => [...tr.querySelectorAll(".ja")]);
+  for (const c of rings.flat().slice(1)) c.tabIndex = -1;
+  grid.addEventListener("focusin", e => { if (e.target.classList.contains("ja")) for (const c of rings.flat()) c.tabIndex = c === e.target ? 0 : -1; });
+  grid.addEventListener("keydown", e => {
+    const by = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key], y = rings.findIndex(r => r.includes(e.target));
+    if (!by || y < 0) return;
+    e.preventDefault();
+    const to = (rings[y + by[0]] || [])[rings[y].indexOf(e.target) + by[1]];
+    if (to) to.focus();
+  });
   block.append(crossLight(el("div", { class: "scroll-x" }, grid), [...grid.querySelectorAll("tr")]),
     el("p", { class: "ja-key small muted" }, el("span", null, drop(null, 0, .7), t("jaKeyRing")), el("span", null, drop(.7, 1, .9), t("jaKey1")), el("span", null, drop(0, 0, .97), t("jaKey0"))));
   return block;
@@ -323,7 +337,7 @@ async function exportPack(batchId) {
     "TutorBench Observatory · review pack / 复核包",
     "Batch / 批次: " + batchId + (batch && batch.kind ? " (" + batch.kind + (L.gate ? ", gate " + L.gate : "") + (L.phase ? ", " + L.phase : "") + ")" : ""),
     "Class / 类别: " + L.class + " / " + { diagnostic: "诊断", calibration: "正式校准", evaluation: "导师评测" }[L.class],
-    "Cards / 卡片: " + (L.cards.length ? L.cards.map(x => x.id + "@" + x.version + " (" + x.records + ")").join(", ") : "none / 没有")
+    "Cards / 题目: " + (L.cards.length ? L.cards.map(x => x.id + "@" + x.version + " (" + x.records + ")").join(", ") : "none / 没有")
       + (L.cards.length > 1 ? " · manifest.card is only " + (L.cardFrom === "report" ? "the card the report names" : "the first record's card") + "; manifest.cards lists all / manifest.card 只是" + (L.cardFrom === "report" ? "报告写的那张" : "第一条记录的那张") + "，全部见 manifest.cards" : ""),
     "Exported / 导出: " + exportedAt,
     "Source / 来源: " + (synthetic ? "synthetic sample bundled with the page; JSON re-serialised, NOT original bytes / 合成示例，重新序列化，不是原始字节"
@@ -367,7 +381,7 @@ async function exportPack(batchId) {
   else lines.push("- (no other files in the opened folder / 打开的文件夹里没有其他文件)");
   if (!report && batch && M.isCalibrationKind(batch.kind)) lines.push("- No calibration report was loaded for this batch / 这个批次没有载入校准报告");
   lines.push(
-    "- Cards, student prompts, the checker, build outputs and launch evidence are not part of a runs folder; attach them separately if the reviewer needs them. / 卡片、学生提示、检查器、编译产物和启动证据不在 runs 文件夹里，需要时另附。",
+    "- Cards, student prompts, the checker, build outputs and launch evidence are not part of a runs folder; attach them separately if the reviewer needs them. / 题目、学生提示、检查器、编译产物和启动证据不在 runs 文件夹里，需要时另附。",
     "",
     "Limits / 限制",
     ...notes,

@@ -41,7 +41,7 @@ function roomDone() {
   SEEN.set("run:" + openRunId, true); markSeen();
   const id = roomNextUnread();
   if (!id) { closeDrawer(); return; }
-  $("drawer").scrollTop = 0; openRun(id, true, null, "next");
+  $("drawer").scrollTop = 0; openRun(id, true, askedTurn(id), "next");
 }
 const roomDoneButton = cls => el("button", { type: "button", class: "room-done " + cls, onclick: roomDone }, t(roomNextUnread() ? "roomDoneNext" : "roomDoneLast"), roomIcon("M4.5 10.5l3.6 3.6 7.4-8"));
 function closeDrawer(e) {
@@ -61,11 +61,12 @@ function roomSeq(runId) {
   const ids = [...new Set([...$("plates").querySelectorAll("[data-run]")].filter(n => n.offsetParent).map(n => n.getAttribute("data-run")))];
   return ids.includes(runId) ? ids : [];
 }
+const askedTurn = id => { const turn = ROOM.asked && ROOM.asked.turns.get(id); return turn ? { attempt: null, n: null, turn } : null; };
 function roomGo(by) {
   const i = ROOM.seq.indexOf(openRunId), to = i < 0 ? null : ROOM.seq[i + by];
   if (!to) return;
   $("drawer").scrollTop = 0;
-  openRun(to, true, null, "next");
+  openRun(to, true, askedTurn(to), "next");
 }
 const roomIcon = d => { const s = svg("svg", { class: "ico", viewBox: "0 0 20 20", "aria-hidden": "true" }); s.append(svg("path", { d })); return s; };
 // What the conversations walked along have in common: the questions the list was asked, or the view they were taken from.
@@ -374,7 +375,7 @@ $("drawer").addEventListener("pointermove", e => {
   pointTurn(m ? Number(m.id.slice(5)) : 0);
 });
 $("drawer").addEventListener("pointerleave", () => pointTurn(0));
-$("drawer").addEventListener("scroll", () => { ROOM.hand = 0; if (ROOM.frame) return; ROOM.frame = window.requestAnimationFrame(() => { ROOM.frame = 0; readTurn(); }); }, { passive: true });
+$("drawer").addEventListener("scroll", () => { if ($("drawer").scrollTop !== ROOM.kept) ROOM.hand = 0; if (ROOM.frame) return; ROOM.frame = window.requestAnimationFrame(() => { ROOM.frame = 0; readTurn(); }); }, { passive: true });
 window.addEventListener("resize", () => { if ($("drawer").hidden) return; window.requestAnimationFrame(() => { placePeers(); if (ROOM.peers) glassFields(ROOM.peers.parentNode); placeSide(); paintPlant(); readTurn(); }); });
 document.addEventListener("keydown", e => {
   if ($("drawer").hidden || e.metaKey || e.ctrlKey || e.altKey || !$("find").hidden || (e.target.closest && e.target.closest("input, textarea, select, .scroll-x"))) return;
@@ -481,12 +482,13 @@ $("drawer").addEventListener("touchend", swiped); $("drawer").addEventListener("
 let openRunId = null;
 // focus, when given, is { attempt, n }: open that attempt and scroll to student message n.
 // from: where its plant stands on the plate ({ x, y, k, step, seed }), "next" when stepping along the list.
-// queue: the conversations to go through one after another, where the room was opened from a plate that asks for reading.
-function openRun(runId, keepFocus, focus, from, queue) {
+// queue: the conversations to go through one after another, where the room was opened from a plate that asks for reading;
+// asked: what they have in common (say), and the turn each of them is read for (turns).
+function openRun(runId, keepFocus, focus, from, queue, asked) {
   const d = st.dataset, r = d.runs.find(x => x.runId === runId);
   if (!r) return;
   closeNav(); noteOpened("run", runId);
-  if (!keepFocus) { lastFocus = document.activeElement; if ($("drawer").hidden) { ROOM.seq = queue || roomSeq(runId); ROOM.queue = !!queue; ROOM.what = roomWhat(); } }
+  if (!keepFocus) { lastFocus = document.activeElement; if ($("drawer").hidden) { ROOM.seq = queue || roomSeq(runId); ROOM.queue = !!queue; ROOM.asked = asked || null; ROOM.what = asked ? asked.say : roomWhat(); } }
   const samePage = openRunId === runId && !$("drawer").hidden;
   if (!samePage) { ROOM.before = keepFocus && from && typeof from === "object" && !from.next ? openRunId : null; ROOM.leaf = 0; }
   if (openRunId !== runId) st.drawerAttempt = null;
@@ -692,7 +694,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
   document.documentElement.classList.add("in-room");
   for (const id of BEHIND_DRAWER) $(id).inert = true;
   if (!reopened) { box.scrollTop = 0; $("drawer-close").focus({ preventScroll: true }); }
-  ROOM.turn = ROOM.hand = 0; ROOM.line = ROOM.from = null;
+  ROOM.turn = ROOM.hand = 0; ROOM.kept = ROOM.line = ROOM.from = null;
   ROOM.plant = glass ? { d: glass, seed: GLASS.seedOf(r.runId), grow: 1, shade: 1, near: [], turning: 0, hidden: false } : null;
   const peers = !cal && r.end ? peersOf(r) : null;
   ROOM.peers = null;
@@ -708,7 +710,8 @@ function openRun(runId, keepFocus, focus, from, queue) {
   });
   readTurn();
   const target = focus && focus.n ? $("smsg-" + focus.n) : focus && focus.turn ? $("turn-" + focus.turn) : null;
-  if (target) { target.scrollIntoView({ block: "center" }); target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash"); }
+  // The page stays at its head, with the names on it, where that turn can be read from there.
+  if (target) { const q = target.getBoundingClientRect(); if (q.top < 80 || q.bottom > window.innerHeight - 24) target.scrollIntoView({ block: "center" }); else { ROOM.kept = box.scrollTop; pointTurn(Number(target.id.slice(5))); } target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash"); }
 }
 // A probe run: which probe, where its fixed prefix came from, and whether the prefix is the one the probe file holds.
 function probeSection(r) {
@@ -717,7 +720,7 @@ function probeSection(r) {
   const def = set ? set.probes.find(x => x.probeId === pb.probeId) || null : null;
   const fileText = def && def.prefix && def.prefix[r.card.lang] ? JSON.stringify(def.prefix[r.card.lang]) : null;
   return el("div", { class: "section" }, el("h3", { text: t("probeInfo") }), el("dl", { class: "kv" },
-    el("dt", { text: t("colProbe") }), el("dd", null, el("span", { class: "mono", text: pb.probeId }), def && def.gate ? [" ", el("span", { class: "tag", text: tOr("gate_" + def.gate, def.gate) })] : null),
+    el("dt", { text: t("colProbe") }), el("dd", null, el("span", { class: "mono", text: pb.probeId }), def && def.gate ? [" ", el("span", { class: "tag", text: tOr("gateOne_" + def.gate, def.gate) })] : null),
     def && def.purpose ? [el("dt", { text: t("probeMeta") }), el("dd", { text: remark(def.purpose) })] : null,
     el("dt", { text: t("probeTarget") }), el("dd", { text: t("targetN", { n: pb.targetStudentMessage }) }),
     el("dt", { text: t("probeSet") }), el("dd", { class: "mono", text: pb.probeSetVersion }),
@@ -814,7 +817,7 @@ function studentLine(line, drafts, cks, att, target) {
       el("div", { class: "dh" }, el("span", { text: t("draftN", { k: k + 1 }) }), x.call ? el("span", { class: "faint mono", text: t("callN", { c: x.call }) }) : null,
         (x.reasons || []).map(rs => el("span", { class: "tag crit", "data-tip": t("family_" + M.ruleFamily([rs])), text: "✕ " + code(rs) })),
         x.fenceStripped ? el("span", { class: "tag", text: t("fenceStripped") }) : null),
-      el("div", { class: "small faint", text: x.reply.json ? [t("stage", { s: x.reply.stage ?? "?" }), ...x.reply.events, x.reply.end ? t("endMark") : null].filter(Boolean).join(" · ") : t("draftRaw") }),
+      el("div", { class: "small faint", text: x.reply.json ? [t("stage", { s: x.reply.stage ?? "?" }), ...x.reply.events.map(eventWords), x.reply.end ? t("endMark") : null].filter(Boolean).join(" · ") : t("draftRaw") }),
       el("div", { class: "text", text: x.reply.message })))),
     line.text != null ? el("div", { class: "accepted-label", text: "↓ " + t("accepted") + (line.callInfo ? " · " + t("callN", { c: line.callInfo.n }) : "") }) : null));
   if (line.text != null) out.append(textBox(line.text));

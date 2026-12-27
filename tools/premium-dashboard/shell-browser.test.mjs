@@ -1355,6 +1355,113 @@ test("no view prints the word null, undefined or NaN where nothing was meant to 
   });
 });
 
+test("read for one fault: the words of a conversation have their room, its title stays in sight with the turn, and the way on says what they share", async () => {
+  for (const width of [1536, 1920]) await withPage({ width, height: 970, lang: "en" }, async h => {
+    await h.sample(); await go(h, "overview");
+    const asked = await h.eval(`(() => { const b = document.querySelector("#turns .turn-go"); b.click(); return b.getAttribute("aria-label"); })()`);
+    await h.until("!document.getElementById('drawer').hidden && !!document.querySelector('#drawer .msg.reading')", "the conversation, at its turn"); await sleep(400); await h.page.drawn();
+    const seen = await h.eval(`(() => {
+      const d = document.getElementById("drawer"), box = s => { const r = d.querySelector(s).getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; };
+      return { what: d.querySelector(".room-what").textContent, title: box(".room-card"), turn: box(".msg.reading"), read: d.querySelector(".room-read").offsetWidth, text: d.querySelector(".msg .text").offsetWidth };
+    })()`);
+    const turn = /turn (\d+)/iu.exec(asked)[1];
+    assert.ok(seen.what.endsWith("wrong at turn " + turn), asked + " / " + seen.what);
+    assert.ok(seen.title.top >= 0, width + " px: the title is still there " + JSON.stringify(seen));
+    assert.ok(seen.turn.top > seen.title.bottom && seen.turn.bottom <= 970, width + " px: with the turn itself " + JSON.stringify(seen));
+    assert.ok(seen.text >= 420, width + " px: a line of the conversation is long enough to read " + JSON.stringify(seen));
+  });
+  await withPage({ width: 1920, height: 970, lang: "zh" }, async h => {
+    await h.sample(); await go(h, "overview");
+    await h.eval(`document.querySelector("#turns .turn-go").click(); true`);
+    await h.until("!document.getElementById('drawer').hidden && !!document.querySelector('#drawer .room-place')", "the conversation");
+    assert.match(await h.eval("document.querySelector('.room-place').textContent"), /^\S.*，第 \d+ 轮错的第 \d+ 段，共 \d+$/u);
+  });
+});
+
+test("the judges' agreement is one stop for the Tab key, and the arrow keys go from ring to ring", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample(); await go(h, "checks");
+    assert.equal(await h.eval("document.querySelectorAll('.ja-table .ja').length > 6 && document.querySelectorAll('.ja-table .ja[tabindex=\"0\"]').length"), 1);
+    const at = () => h.eval("(() => { const c = document.activeElement.closest('.ja'); return c && [c.parentElement.rowIndex, c.cellIndex, c.tabIndex]; })()");
+    await h.eval("document.querySelector('.ja-table .ja[tabindex=\"0\"]').focus(); true");
+    const from = await at();
+    await h.page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 }); await h.page.drawn();
+    assert.deepEqual(await at(), [from[0], from[1] + 1, 0], "to the next ring");
+    assert.equal(await h.eval("document.querySelectorAll('.ja-table .ja[tabindex=\"0\"]').length"), 1, "still one stop");
+    await h.key("ArrowLeft"); await h.key("ArrowLeft");
+    assert.deepEqual(await at(), from, "back, and no farther than the first");
+    // With Alt the arrow is the browser's own Back: no row of anything takes it.
+    const free = where => h.eval(`(() => { const n = document.querySelector(${JSON.stringify(where)}); n.focus(); const e = new window.KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }); n.dispatchEvent(e); return !e.defaultPrevented && document.activeElement === n; })()`);
+    assert.ok(await free(".ja-table .ja[tabindex=\"0\"]"), "a ring");
+    await go(h, "overview"); assert.ok(await free("#board .sp[tabindex=\"0\"]"), "a plant");
+    await go(h, "catalogue"); assert.ok(await free(".cat-spines button"), "a spine");
+  });
+});
+
+test("run checks first say whether the batches finished; the probes open on the one that did not hold, with the reviewer's fail in the head", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample(); await go(h, "checks");
+    const plates = await h.eval("[...document.querySelectorAll('main .plate-no')].filter(n => n.offsetWidth).map(n => [n.textContent.split(' · ').slice(0, 2).join(' '), n.getBoundingClientRect().top])");
+    assert.deepEqual(plates.map(x => x[0]), ["Plate I Batches", "Plate II Judges", "Plate III Agreement"]);
+    assert.deepEqual(plates.map(x => x[1]), plates.map(x => x[1]).sort((a, b) => a - b), "and they stand in that order");
+    await go(h, "probes");
+    const open = await h.eval("(() => { const q = s => [...document.querySelectorAll(s)].filter(n => n.offsetWidth); return { name: q('.pname[aria-pressed=\"true\"], .pname[aria-current], .pname[aria-selected=\"true\"]')[0].textContent, tried: q('.try[aria-pressed=\"true\"], .try[aria-current], .try[aria-selected=\"true\"]')[0].textContent, heads: q('#probe-detail .state').map(n => n.textContent) }; })()");
+    assert.match(open.name, /^P-mistake/u, "the probe that did not hold");
+    assert.match(open.tried, /the reviewer says fail/u, "the try the reviewer turned down");
+    assert.ok(open.heads.includes("Fail"), "which the leaf's head says too: " + open.heads);
+  });
+});
+
+test("a list of one tutor's conversations does not repeat the name in every line, and still keeps its columns apart", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample(); await go(h, "runs");
+    const names = () => h.eval("[...document.querySelectorAll('#runs table.runs td.who, #runs table.runs thead th:nth-child(3)')].filter(n => n.offsetWidth).length");
+    assert.ok(await names() > 3, "every tutor: a name in every line");
+    const one = await h.eval("(() => { const tutor = views()[0].record.tutor.label; showRuns({ focus: { tutor } }); return tutorName(tutor); })()"); await h.page.drawn();
+    const list = await h.eval("({ rows: document.querySelectorAll('#runs tr[data-run]').length, over: document.getElementById('runs').innerText.split('\\n').slice(0, 12).join(' ') })");
+    assert.ok(list.rows > 3 && list.over.includes(one), "the name stands once, over the list: " + JSON.stringify(list));
+    assert.equal(await names(), 0, "and not in its lines");
+    for (const width of [1024, 1280, 1536, 1920, 2560]) {
+      await h.page.viewport(width, 900); await h.page.drawn();
+      assert.equal(await h.eval("[...document.querySelectorAll('#runs table.runs tr[data-run]')].filter(tr => [...tr.children].some(c => c.offsetWidth && !c.matches('.course') && c.scrollWidth > c.clientWidth + 1)).length"), 0, "every word inside its column at " + width + " px");
+    }
+  });
+});
+
+test("on a phone no word is cut at the paper's edge, in any view or chapter, and a number stays with its word", async () => {
+  for (const lang of ["zh", "en"]) await withPage({ width: 390, height: 844, lang }, async h => {
+    await h.sample();
+    const views = ["desk", "new", "catalogue", "workbench", "checks", "overview", "compare", "runs", "calibration", "probes", "instruments"];
+    const look = `(() => {
+      const w = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT), cut = [];
+      for (let n; (n = w.nextNode());) {
+        if (!n.data.trim() || !n.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || n.parentElement.closest(".sr-only, svg")) continue;
+        // What scrolls sideways on its own may reach past the edge, and so may a path shown by its two ends or a head kept for screen readers.
+        let box = n.parentElement, rolls = false; for (; box && box !== document.body; box = box.parentElement) if (box.clientWidth === 1 || (/auto|scroll/u.test(window.getComputedStyle(box).overflowX) || window.getComputedStyle(box).textOverflow === "ellipsis") && box.scrollWidth > box.clientWidth + 1) { rolls = true; break; }
+        if (rolls) continue;
+        const r = document.createRange(); r.selectNodeContents(n);
+        for (const b of r.getClientRects()) if (b.width > 1 && b.height > 4 && (b.left < 4 || b.right > 386)) { cut.push(n.parentElement.className + ": " + n.data.trim().slice(0, 40) + " " + Math.round(b.left) + "–" + Math.round(b.right)); break; }
+      }
+      return cut;
+    })()`;
+    for (const view of views) { await h.eval(`setView(${JSON.stringify(view)}); true`); await h.page.drawn(); assert.deepEqual(await h.eval(look), [], lang + ", " + view); }
+    for (const chapter of ["conclusion", "protocol", "diagnostics", "evidence", "reliability", "execution", "export"]) { await h.eval(`openDossier("premium/synthetic-pilot-02", ${JSON.stringify(chapter)}); true`); await h.page.drawn(); assert.deepEqual(await h.eval(look), [], lang + ", " + chapter); }
+    assert.deepEqual(await h.eval(`(() => { setView("overview"); return [...document.querySelectorAll(".answer")].map(n => n.textContent).filter(s => /\\d (?:段|轮|次|题)/u.test(s)); })()`), [], "a figure and its word are never parted");
+  });
+});
+
+test("in English no Chinese mark stands between two words", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    // What a student or a tutor said in Chinese keeps its own marks.
+    const odd = `(() => { const w = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT), out = []; for (let n; (n = w.nextNode());) if (/[、，。；：]/u.test(n.data) && !/\\p{Script=Han}/u.test(n.data) && !n.parentElement.closest("script, style, [lang=zh]")) out.push(n.data.trim().slice(0, 60)); return out; })()`;
+    for (const view of ["desk", "new", "catalogue", "workbench", "checks", "overview", "compare", "runs", "calibration", "probes", "instruments"]) {
+      await h.eval(`setView(${JSON.stringify(view)}); true`); await h.page.drawn();
+      assert.deepEqual(await h.eval(odd), [], view);
+    }
+  });
+});
+
 test("a word nobody says that is a tutor's name: the empty list offers the names, one press opens them", async () => {
   await withPage({ width: 1440, height: 900, lang: "zh" }, async h => {
     await h.sample();
@@ -1473,5 +1580,73 @@ test("an address whose view has nothing to show here changes to the view that op
     await h.eval("const s = st.dataset; st.quota = null; location.hash = '#quota'; true");
     await h.until("location.hash !== '#quota' || st.view === 'quota'", "the address to settle");
     assert.equal(await h.eval("location.hash.slice(1).split('?')[0] || 'overview'"), await h.eval("st.view"));
+  });
+});
+
+// ---------- a team's own first folder ----------
+// The sample's own records of pilot-02, as a folder of one's own: the tutors named, and what else is said of its files.
+const ownFolder = (h, tutors, more = "") => h.eval(`loadSampleScripts().then(() => {
+  const s = globalThis.PREMIUM_SAMPLE, bare = x => x.replaceAll(" (synthetic)", "").replaceAll("synthetic-", "");
+  const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+  const mine = s.records.filter(r => r.batchId === "synthetic-pilot-02" && ${JSON.stringify(tutors)}.some(t => r.tutor.label.startsWith(t + " "))), ids = new Set(mine.map(r => r.runId));
+  const files = [...mine.map(r => file("runs/records/" + r.runId + ".json", bare(JSON.stringify(r)))), ...s.batches.filter(b => b.batchId === "synthetic-pilot-02").map(b => file("runs/batches/pilot-02.json", bare(JSON.stringify(b)))),
+    file("runs/index.jsonl", s.index.trim().split("\\n").filter(l => ids.has(JSON.parse(l).runId)).map(bare).join("\\n") + "\\n")];
+  ${more}
+  loadFiles(files, "runs"); return true; })`);
+
+test("one's own folder with one tutor: the overview counts its plates without a gap, Compare shows the page that is written and what the other waits for", async () => {
+  for (const lang of ["zh", "en"]) await withPage({ width: 1440, height: 900, lang }, async h => {
+    await ownFolder(h, ["Birch"]);
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+    await go(h, "overview");
+    const over = await h.eval(`({ nos: [...document.querySelectorAll("#plates .plate-no")].filter(n => n.offsetWidth).map(n => n.dataset.no), sort: !!document.querySelector(".board-sort"), value: (document.querySelector("#value .answer-line") || { textContent: "" }).textContent, on: document.querySelector("#way-on .link-btn").textContent })`);
+    assert.deepEqual(over.nos, ["I", "II", "III", "IV", "V"], "no number is left out");
+    assert.equal(over.sort, false, "one row has no order");
+    assert.match(over.value, /Birch.*\$0\.\d+/u, "what a conversation costs: " + over.value);
+    assert.equal(over.on, lang === "zh" ? "去全部对话" : "On to All conversations", "nobody is sent on to a comparison with one side");
+    assert.ok((await h.eval(`document.querySelector("#way-on .rest-note").textContent`)).startsWith("Birch"), "what is not there is said of the one tutor");
+    // One evaluation has nothing to be searched or told from; a folder without quota files sends nobody to its quota.
+    await go(h, "catalogue");
+    assert.deepEqual(await h.eval(`[!!document.getElementById("cat-q"), document.querySelectorAll("#catalogue .cw").length]`), [false, 0]);
+    await go(h, "checks");
+    assert.equal(await h.eval(`document.querySelector("#way-on .link-btn").textContent`), lang === "zh" ? "去概览" : "On to Overview");
+    await go(h, "compare");
+    const lone = await h.eval(`({ a: document.querySelector(".cmp-lone .picker.a").textContent, rate: document.querySelector(".cmp-lone .cmp-rate").textContent, plants: document.querySelectorAll(".cmp-lone .sp").length, b: document.querySelector(".lone-say").textContent })`);
+    assert.ok(lone.a.includes("Birch") && /^\d+%$/u.test(lone.rate) && lone.plants > 10 && lone.b.includes("Birch"), JSON.stringify(lone));
+    // The one name stands over the list, not in its lines; and the one batch gets its answer.
+    await go(h, "runs");
+    assert.ok(await h.eval(`document.querySelector("#runs .answer-line").textContent.startsWith("Birch") && [...document.querySelectorAll("#runs td.who")].every(n => !n.offsetWidth)`), "the name once");
+    await go(h, "checks");
+    const said = await h.eval(`({ say: document.querySelector(".batches-block .answer-line").textContent, spent: usd(M.batchInfo(st.dataset.batches[0]).spentUsd) })`);
+    assert.ok(said.say.includes(said.spent), "it finished, and at what its own line says: " + JSON.stringify(said));
+  });
+});
+
+test("one's own folder with two tutors: Compare opens on the two of them, over the cases both scored", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await ownFolder(h, ["Atlas", "Birch"]);
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+    await go(h, "compare");
+    const two = await h.eval(`({ names: [...document.querySelectorAll(".cmp-book .page-name strong")].map(n => n.textContent), rates: [...document.querySelectorAll(".cmp-head .cmp-rate")].map(n => [n.textContent, Math.round(n.getBoundingClientRect().bottom)]) })`);
+    assert.deepEqual(two.names.sort(), ["Atlas", "Birch"]);
+    assert.ok(two.rates.every(r => /%$/u.test(r[0])), JSON.stringify(two));
+    assert.equal(two.rates[0][1], two.rates[1][1], "the two rates stand on one line");
+  });
+});
+
+test("a folder with nothing to read brings back the ways in, and says what was in it; a broken record is one problem of its own batch", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    const rail = `[...document.querySelectorAll("#rail-list .rail-item")].filter(n => n.offsetWidth).map(n => n.textContent)`, first = await h.eval(rail);
+    await h.sample();
+    await h.eval(`(() => { const f = new File(["hello"], "notes.txt"); Object.defineProperty(f, "fullPath", { value: "desk/notes.txt" }); loadFiles([f], "desk"); return true; })()`);
+    await h.until("!st.dataset && !st.reading && !document.getElementById('start').hidden", "the ways in");
+    assert.match(await h.eval("document.getElementById('intake').textContent"), /nothing|no file/iu, "what became of the folder");
+    assert.deepEqual(await h.eval(rail), first, "the rail is as it was before anything was opened");
+    await h.sample();
+    await ownFolder(h, ["Birch"], `for (const f of files.filter(f => f.fullPath.startsWith("runs/records/")).slice(0, 3)) files[files.indexOf(f)] = file(f.fullPath, "{ \\"schemaVersion\\": 3, ");`);
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+    const told = await h.eval(`({ codes: st.dataset.warnings.map(w => w.code), batches: st.dataset.warnings.map(w => ((w.about || {}).batchIds || []).join()) })`);
+    assert.deepEqual(told.codes, ["unreadable_file", "unreadable_file", "unreadable_file"], "each file once");
+    assert.deepEqual([...new Set(told.batches)], ["pilot-02"], "and of the batch its index names");
   });
 });

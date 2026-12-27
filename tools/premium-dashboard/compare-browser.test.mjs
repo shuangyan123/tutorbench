@@ -704,3 +704,19 @@ test("the open book: whether the two may be compared lies over the results, case
     assert.deepEqual(now, [at, "true"], "opened where it stood");
   });
 });
+
+test("a case says what went wrong on either side before it is opened, and the cover has a way straight to the cases", async () => {
+  await withPage({ width: 1920, height: 970 }, async h => {
+    await h.sample(); await h.compare();
+    const told = await h.call(() => [...document.querySelectorAll(".spread.cmp .srow[data-cell-status] .bunch")].filter(n => n.querySelector(".of strong")).map(n => {
+      const [good, all] = [n.querySelector(".of strong").textContent, n.querySelector(".of").textContent.split("/")[1]].map(Number);
+      return { good, all, went: (n.querySelector(".went") || { textContent: "" }).textContent };
+    }));
+    assert.ok(told.length > 4 && told.some(x => x.good < x.all), JSON.stringify(told));
+    for (const x of told) if (x.good < x.all) assert.ok(x.went.length > 2, "a reason beside " + x.good + " / " + x.all);
+    await h.call(() => { [...document.querySelectorAll(".cmp-heads-note .btn-quiet")].at(-1).click(); return true; });
+    for (let i = 0; i < 50 && !(await h.call(() => { const n = [...document.querySelectorAll(".cmp-step")].at(-1).getBoundingClientRect(); return n.top >= 0 && n.top < 200; })); i++) await sleep(100);
+    const top = await h.call(() => [...document.querySelectorAll(".cmp-step")].at(-1).getBoundingClientRect().top);
+    assert.ok(top >= 0 && top < 200, "the cases, right under the bar: " + top);
+  });
+});

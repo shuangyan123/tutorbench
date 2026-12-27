@@ -7,7 +7,7 @@
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrumentFile, letterTutors, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
-  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName, markSeen */
+  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName, markSeen, listText, cardName */
 /* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, usdSet, verdictMark,
   oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut, usdSet */
 
@@ -165,7 +165,8 @@ const svg = (tag, attrs) => { const n = document.createElementNS("http://www.w3.
 const verdictMark = v => el("span", { class: "state" }, pip(v), t(v));
 
 // ---------- loading ----------
-function load(input, source) {
+// nothing: a folder in which no file could be read. The ways in stand there again, under what was found in it.
+function load(input, source, nothing) {
   st.dataset = M.buildDataset(input);
   st.source = source;
   // Scroll positions kept for the views belong to the data that was open: a new load starts every view at its top.
@@ -190,13 +191,14 @@ function load(input, source) {
   // A folder that holds only calibration batches opens on the calibration view.
   if (!st.dataset.runs.some(r => !M.isCalibrationKind(r.batchKind)) && cal.length && st.view === "overview") st.view = "calibration";
   let open = null;
-  if (st.pendingHash) {
+  if (st.pendingHash && !nothing) {
     const res = applyHash(st.pendingHash);
     open = res.open;
     // A link into a runs folder keeps waiting while only the sample is open, so opening that folder still lands on it.
     if (res.complete || source.kind !== "sample") st.pendingHash = null;
   }
   closeDrawer();
+  if (nothing) { st.dataset = null; if (!st.pendingHash) try { history.replaceState(null, "", location.pathname + location.search); } catch { /* the address is a convenience only */ } }
   render();
   // The other language's page of the website, come to from the middle of this view (app/24): the same place.
   try { const at = JSON.parse(sessionStorage.getItem("observatory-at")); sessionStorage.removeItem("observatory-at"); if (at) readOnAt(at); } catch { /* it opens at its top */ }
@@ -476,7 +478,7 @@ async function importFolder(files, name) {
         else skip();
       } else await other();
     } catch (e) {
-      extra.push({ code: "unreadable_file", detail: path + ": " + (e && e.message ? e.message : "?") });
+      extra.push({ code: "unreadable_file", detail: path + ": " + (e && e.message ? e.message : "?"), ...(rel ? { file: { root, rel } } : {}) });
       note("invalid", { reason: e instanceof SyntaxError ? "not-json" : "unreadable", detail: e && e.message ? e.message : null });
     }
   }
@@ -489,10 +491,17 @@ async function importFolder(files, name) {
   // A folder in which nothing could be read says so, file by file, instead of opening as an empty sheet.
   const readAny = input.records.length || input.batches.length || input.reports.length || input.reviews.length || input.gates.length || instFound.length
     || instErrors.length || wbFound.plans.length || wbFound.streams.length || wbFound.configs.length || wbFound.errors.length || qLedgers.length || qSnaps.length;
-  if (!readAny) extra.push(...src.ignored.map(x => ({ code: "nothing_read", detail: x.path })));
   extra.push(...st.inst.warnings, ...workbenchFromFiles(wbFound));
   st.reading = null;
-  load(input, { kind: "folder", name, folders: roots.length });
+  load(input, { kind: "folder", name, folders: roots.length }, !readAny);
+  if (!readAny) return;
+  // A record the index names and nobody could read is one problem, not two, and it is the batch's that the index names.
+  const own = st.dataset.warnings, named = new Map(own.filter(w => w.code === "index_row_without_record").map(w => [w.detail, w]));
+  for (const x of extra.filter(x => x.file)) {
+    const ix = input.indexes.find(i => i.root === x.file.root), row = ix && ix.rows.find(r => r && r.recordPath === x.file.rel), w = row && named.get(row.runId);
+    if (w) { x.about = w.about; own.splice(own.indexOf(w), 1); named.delete(row.runId); }
+    delete x.file;
+  }
   st.dataset.warnings.unshift(...extra);
   render();
 }
@@ -590,12 +599,12 @@ function renderPage() {
   // has nothing to compare steps aside when the other has something.
   const tutorCmp = !!d && M.setups(vs.filter(isEval)).filter(g => g.views.some(v => v.state === "scored")).length >= 2;
   const calibCmp = !!d && M.calibrationBatches(d).length >= 2;
-  st.cmpBoth = tutorCmp && calibCmp;
+  st.cmpBoth = tutorCmp && calibCmp; st.cmpAny = tutorCmp || calibCmp;
   const cmpCalib = calibCmp && (!tutorCmp || st.cmpTab === "calib");
   const show = { board: st.view === "overview", turns: st.view === "overview", tutor: st.view === "runs", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
     compare: st.view === "compare" && !cmpCalib, "calib-compare": st.view === "compare" && cmpCalib, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
     "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-agree": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
-    "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
+    "quota-now": st.view === "quota", "quota-where": st.view === "quota" && !!(st.q && st.q.hasData), "quota-check": st.view === "quota" && !!(st.q && st.q.hasData), instruments: st.view === "instruments",
     workbench: st.view === "workbench", new: st.view === "new", start: !d && st.view !== "workbench" && st.view !== "new" && st.sampleLoading !== true && !st.reading,
     catalogue: st.view === "catalogue", desk: st.view === "desk", dossier: false, "dossier-foot": false };
   // A dossier's chapter shows its own plates and some of the views' plates, read for its batch alone.
@@ -659,13 +668,16 @@ const WAY_ON = { new: "workbench", workbench: "checks", catalogue: "overview", o
 function renderWayOn() {
   const foot = clear($("way-on")), there = viewsThere();
   let to = WAY_ON[st.view];
-  for (let i = 0; to && !there.includes(to) && i < 12; i++) to = WAY_ON[to];
+  // Nobody is sent on to a comparison that has only one side, nor to the quota of a folder that holds none.
+  const bare = v => (v === "compare" && !st.cmpAny) || (v === "quota" && !(st.q && st.q.hasData));
+  for (let i = 0; to && (!there.includes(to) || bare(to)) && i < 12; i++) to = WAY_ON[to];
   foot.hidden = !to || to === st.view;
   if (foot.hidden) return;
   // On the overview two plates may have nothing to say: they stay away, and one line here says so.
   const none = st.view !== "overview" || !$("board").querySelector(".tutor") ? "" : ($("trends").hidden ? "One" : "") + ($("attention").hidden ? "None" : "");
-  if (none) foot.append(el("span", { class: "rest-note", text: t({ One: "restOne", None: "restNone", OneNone: "restBoth" }[none]) }));
-  foot.append(st.view === "new" ? t("wayOn_new") : t("wayOnFrom", { v: viewWord(st.view) }), el("button", { type: "button", class: "link-btn", onclick: () => MOTION.turn(() => setView(to)) }, t("wayOnTo", { v: viewWord(to) })));
+  const who = st.dataset ? [...new Set(st.dataset.runs.filter(r => !M.isCalibrationKind(r.batchKind)).map(r => r.tutor.label))] : [], lone = who.length === 1 ? tutorName(who[0]) : null;
+  if (none) foot.append(el("span", { class: "rest-note", text: t({ One: "restOne", None: "restNone", OneNone: "restBoth" }[none] + (lone && none !== "None" ? "Lone" : ""), { a: lone }) }));
+  foot.append(st.view === "new" ? t("wayOn_new") : st.view === "compare" && !st.cmpAny ? "" : t("wayOnFrom", { v: viewWord(st.view) }), el("button", { type: "button", class: "link-btn", onclick: () => MOTION.turn(() => setView(to)) }, t("wayOnTo", { v: viewWord(to) })));
 }
 
 // What an opened folder holds, each evaluation system counted in its own unit and never added to another; a system
@@ -754,11 +766,11 @@ const whoOf = r => (r.probe ? r.probe.probeId : tutorName(r.tutor.label || r.tut
 // What a batch is for: diagnostic, formal calibration or tutor evaluation, from the batch and its report.
 const clsOf = b => M.batchClass(b, st.dataset ? st.dataset.reports.get(b.batchId) : null);
 function whyText(v) {
-  if (v.state === "scored") return v.reasons.map(code).join("、");
-  if (v.state === "needs_review") return [...v.pending.map(code), v.withheldVerdict ? t("withheld", { v: t(v.withheldVerdict) }) : null].filter(Boolean).join("；");
-  if (v.state === "other_version") return v.judgeVersion || "";
+  if (v.state === "scored") return listText(v.reasons.map(code));
+  if (v.state === "needs_review") return [...v.pending.map(code), v.withheldVerdict ? t("withheld", { v: t(v.withheldVerdict) }) : null].filter(Boolean).join(st.lang === "zh" ? "；" : "; ");
+  if (v.state === "other_version") return v.judgeVersion ? cardName(v.judgeVersion) : "";
   if (v.state === "superseded") { const c = M.restartCause(v.record); return t("supersededShort" + (c ? "_" + c.kind : "")); }
-  if (v.state === "calibration") return [v.record.status !== "unscored" ? attemptReason(v.record) : null, spotText(v)].filter(Boolean).join("、");
+  if (v.state === "calibration") return listText([v.record.status !== "unscored" ? attemptReason(v.record) : null, spotText(v)].filter(Boolean));
   return attemptReason(v.record);
 }
 function setView(view) {

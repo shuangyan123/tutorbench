@@ -56,6 +56,8 @@ function answerLine(text) {
   // The button stays on the line of the last words.
   const cut = st.lang === "zh" ? text.length - 3 : text.lastIndexOf(" ") + 1;
   b.answer = text;
+  // A number and the word that counts with it ("6 段", "第 2 轮") are never parted by the end of a line.
+  if (st.lang === "zh") text = text.replace(/(\d%?) (?=\p{Script=Han})/gu, "$1\u00a0").replace(/第 (?=\d)/gu, "第\u00a0");
   return el("p", { class: "answer-line" }, el("span", { class: "answer-words" }, text.slice(0, cut), el("span", { class: "answer-end" }, text.slice(cut), b)));
 }
 
@@ -88,9 +90,15 @@ function answerCards(cards) {
 // Plate on cost: among the tutors nobody can tell apart from the best, the one that asks least.
 function answerValue(points, mode) {
   const s = M.standings(points), worth = p => (mode === "cost" ? usd(p.x) : secs(p.x));
-  if (!s || points.length < 2) return null;
+  if (points.length === 1) return sayIt(mode === "cost" ? "ansValueOne" : "ansWaitOne", { t: tutorName(points[0].tutor), c: worth(points[0]) });
+  if (!s) return null;
   const least = [...s.lead].sort((a, b) => a.x - b.x)[0], name = tutorName(least.tutor), cost = mode === "cost";
-  if (least === s.best) return points.every(p => p.x >= least.x) ? sayIt(cost ? "ansValueBoth" : "ansWaitBoth", { t: name, c: worth(least) }) : null;
+  if (least === s.best) {
+    if (points.every(p => p.x >= least.x)) return sayIt(cost ? "ansValueBoth" : "ansWaitBoth", { t: name, c: worth(least) });
+    // Somebody costs less, and is clearly behind.
+    const less = [...points].sort((a, b) => a.x - b.x)[0];
+    return sayIt(cost ? "ansValueLess" : "ansWaitLess", { u: name, d: worth(least), t: tutorName(less.tutor), c: worth(less) });
+  }
   return sayIt(cost ? "ansValue" : "ansWait", { t: name, c: worth(least), u: tutorName(s.best.tutor), d: worth(s.best) });
 }
 // Plate on versions: what is more than luck comes first.
@@ -121,8 +129,9 @@ function answerJudges(sum, judges) {
   return !n ? t("ansJudgeNone") : first.length > 1 ? sayIt("ansJudgeTie", { j: nameList(names, 4), n }) : sayIt("ansJudge", { j: names[0], n, m: alone(by[1]) });
 }
 function answerBatches(rows, spent) {
-  const ill = rows.filter(raw => batchIll(M.batchInfo(raw))).length;
-  return rows.length < 2 ? null : sayIt(ill ? "ansBatches" : "ansBatchesOk", { n: rows.length, k: ill, c: usd(spent) });
+  const info = rows.map(raw => M.batchInfo(raw)), ill = info.filter(batchIll).length;
+  if (rows.length === 1) return ill ? sayIt("ansBatchIll", { c: usd(spent) }) : info[0].status === "complete" ? sayIt("ansBatchOk", { c: usd(spent) }) : null;
+  return rows.length ? sayIt(ill ? "ansBatches" : "ansBatchesOk", { n: rows.length, k: ill, c: usd(spent) }) : null;
 }
 function answerAgreement(ja) {
   const share = ja.items.map(k => { const xs = ja.pairs.map(p => p.items[k]).filter(x => x && x.n), n = xs.reduce((s, x) => s + x.n, 0); return { k, n, v: n ? xs.reduce((s, x) => s + x.agree, 0) / n : 1 }; }).filter(x => x.n);
@@ -161,11 +170,13 @@ function answerCatalogue(entries) {
   return [dated.length ? sayIt("ansCat", { d: day, b: cardName(dated[0].batchId || dated[0].title || dated[0].id) }) : null, k ? t(k === 1 ? "ansCatStoppedOne" : "ansCatStopped", { k }) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ") || null;
 }
 // The conversations listed: how many pass, and what goes wrong most in the rest.
-function answerRuns(vs) {
+// who: the one tutor all of them are of, where the list does not repeat the name in its lines.
+function answerRuns(vs, who) {
   const scored = vs.filter(v => v.state === "scored" && isEval(v)), bad = scored.filter(v => v.verdict !== "good"), pass = scored.filter(v => v.verdict !== "fail").length;
   if (scored.length < 2) return null;
   const why = [...M.groupBy(bad.filter(v => v.reasons.length), v => v.reasons[0])].sort((a, b) => b[1].length - a[1].length)[0];
-  return !bad.length ? sayIt("ansRunsFine", { n: scored.length }) : why ? sayIt("ansRuns", { n: scored.length, p: pass, w: code(why[0]), k: why[1].length }) : null;
+  const say = !bad.length ? sayIt("ansRunsFine", { n: scored.length }) : why ? sayIt("ansRuns", { n: scored.length, p: pass, w: code(why[0]), k: why[1].length }) : null;
+  return say && who ? tutorName(who) + colon() + say : say;
 }
 
 // ---------- which turn it goes wrong ----------
@@ -202,7 +213,7 @@ function layTurns(root) {
 const wrongTell = xs => [...M.groupBy(xs, wrongMark)].map(([k, g]) => t("turnsTell", { n: g.length, w: t("wrong_" + k) })).join(t("listComma"));
 // One to quote: said in the reader's own language, where there is one.
 const inTongue = xs => xs.find(x => String(x.v.record.card.lang).startsWith(st.lang)) || xs[0];
-const readWrong = xs => openRun(xs[0].v.record.runId, false, xs[0].w.turn ? { attempt: null, n: null, turn: xs[0].w.turn } : null, null, xs.map(x => x.v.record.runId));
+const readWrong = (xs, what) => openRun(xs[0].v.record.runId, false, xs[0].w.turn ? { attempt: null, n: null, turn: xs[0].w.turn } : null, null, xs.map(x => x.v.record.runId), { say: t("whatAre", { w: what }), turns: new Map(xs.map(x => [x.v.record.runId, x.w.turn])) });
 const shortSay = s => { const one = String(s).replace(/\s+/gu, " ").trim(); return one.length > 90 ? one.slice(0, 88).replace(/[\s，。,.]*$/u, "") + "…" : one; };
 const exchangeLines = v => keyExchange(v).map(l => t(l.role === "tutor" ? "roomTeacher" : "roomStudent") + colon() + shortSay(l.text));
 function renderTurns(vs, rows, keys) {
@@ -211,7 +222,7 @@ function renderTurns(vs, rows, keys) {
   const say = placed.length ? [sayIt(placed.length === 1 ? "ansTurnsOne" : "ansTurns", { n: placed.length, k: n, w: turnWords(turns) }), leaks.length > 1 ? sayIt(!pushed ? "ansPushedNone" : pushed === leaks.length ? "ansPushedAll" : "ansPushed", { l: leaks.length, m: pushed }) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ") : null;
   box.append(plateHead("II", "turns-title", t("chartTurns"), null, t("turnsNote"), t("pk_turns"), say));
   // A record that names no turn is counted, never guessed at.
-  const rest = lost.length ? el("button", { type: "button", class: "link-btn turn-lost", onclick: () => readWrong(lost) }, t("turnsLost", { n: lost.length })) : null;
+  const rest = lost.length ? el("button", { type: "button", class: "link-btn turn-lost", onclick: () => readWrong(lost, t("whatLost")) }, t("turnsLost", { n: lost.length })) : null;
   if (!placed.length) { box.append(el("p", { class: "empty-note" }, rest || t("turnsNone"))); return; }
   // A column for every turn in which anything went wrong; a stretch where nothing did is one narrow column.
   const used = [...new Set(placed.map(x => x.w.turn))].sort((a, b) => a - b), cols = [];
@@ -227,7 +238,7 @@ function renderTurns(vs, rows, keys) {
         if (!xs.length) return el("span", { class: "turn-cell none" + (c.gap ? " gap" : ""), role: "cell" }, !mine.length && !i ? el("span", { class: "faint turn-clean", text: t("turnsClean") }) : null);
         const marks = el("canvas", { class: "turn-marks", "aria-hidden": "true" }), tell = wrongTell(xs);
         marks.marks = xs;
-        return el("span", { class: "turn-cell", role: "cell" }, el("button", { type: "button", class: "turn-go", "aria-label": tutorName(tutor) + t("listComma") + t("turnsHead", { n: c.turn }) + colon() + tell + (st.lang === "zh" ? "。" : ". ") + t("turnsRead"), "data-tip": tell + "\n" + exchangeLines(inTongue(xs).v).join("\n"), onclick: () => readWrong(xs) }, marks, el("span", { class: "turn-n num", text: String(xs.length) })));
+        return el("span", { class: "turn-cell", role: "cell" }, el("button", { type: "button", class: "turn-go", "aria-label": tutorName(tutor) + t("listComma") + t("turnsHead", { n: c.turn }) + colon() + tell + (st.lang === "zh" ? "。" : ". ") + t("turnsRead"), "data-tip": tell + "\n" + exchangeLines(inTongue(xs).v).join("\n"), onclick: () => readWrong(xs, tutorName(tutor) + t("listComma") + t("whatTurn", { n: c.turn })) }, marks, el("span", { class: "turn-n num", text: String(xs.length) })));
       })));
   }
   const kinds = [...new Set(placed.map(wrongMark))];
@@ -248,12 +259,13 @@ function wrongBlock([name, xs]) {
   const { turns, n, all } = commonTurns(xs), usual = xs.filter(x => turns.includes(x.w.turn)), first = inTongue(usual.length ? usual : xs), says = keyExchange(first.v), pushed = xs.filter(x => x.w.pushed).length, c = GLASS.keep(el("canvas", { class: "wrong-mark", "aria-hidden": "true" }), 44, 46);
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 44, 46), k = wrongMark(first), z = 1.3; g.scale(z, z); drawMark(g, k, MARK_AT[k][0], MARK_AT[k][1], dpr * z, .5); });
   const at = turns.length ? sayIt(all === 1 ? "tutorAtOne" : n === all ? "tutorAtAll" : "tutorAt", { w: turnWords(turns) }) : null, sub = [at, pushed ? t(xs.length === 1 ? "tutorPushedIt" : "tutorPushed", { m: pushed }) : null].filter(Boolean).join(t("listComma"));
+  const what = tutorName(first.v.record.tutor.label) + t("listComma") + tidy(name);
   return el("article", { class: "wrong" }, el("div", { class: "wrong-n" }, el("span", { class: "num", text: String(xs.length) }), c),
     el("div", { class: "wrong-body" }, el("h4", { text: tidy(name) }), sub ? el("p", { class: "wrong-at small", text: sub }) : null,
-      el("button", { type: "button", class: "wrong-quote", onclick: () => readWrong([first, ...xs.filter(x => x !== first)]) },
+      el("button", { type: "button", class: "wrong-quote", onclick: () => readWrong([first, ...xs.filter(x => x !== first)], what) },
         says.map(l => el("span", { class: "wrong-line by-" + l.role }, el("span", { class: "wrong-by", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("span", { class: "wrong-text", lang: first.v.record.card.lang, text: l.text }))),
         el("span", { class: "wrong-go" }, first.w.turn ? t("tutorOpenTurn", { n: first.w.turn }) : t("tutorOpenRun"))),
-      xs.length > 1 ? el("button", { type: "button", class: "btn-quiet wrong-read", onclick: () => readWrong(xs) }, t("tutorRead", { n: xs.length })) : null));
+      xs.length > 1 ? el("button", { type: "button", class: "btn-quiet wrong-read", onclick: () => readWrong(xs, what) }, t("tutorRead", { n: xs.length })) : null));
 }
 function renderTutorPage(vs) {
   const box = clear($("tutor")), f = st.view === "runs" ? st.runFilter.focus : null;

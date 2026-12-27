@@ -218,6 +218,7 @@
   plate.addEventListener("focusin", function (e) { var b = e.target.closest("[data-run]"); if (b && b.matches(":focus-visible")) { show(b, "keys"); lightKin(b); } });
   plate.addEventListener("focusout", function () { lightKin(null); });
   plate.addEventListener("keydown", function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;      // Alt and an arrow is the browser's Back
     var b = e.target.closest("[data-run]"), k = plants.indexOf(b), go = { ArrowRight: k + 1, ArrowLeft: k - 1 }[e.key];
     if (b && e.key === "Enter" && !narrow.matches) { e.preventDefault(); enterRun(address(b), +b.getAttribute("data-run"), spotOf(b), b.querySelector("canvas")); return; }
     if (!b || (e.key !== "ArrowUp" && e.key !== "ArrowDown" && go === undefined)) return;

@@ -83,7 +83,7 @@ const VIEW = ["overview", "calibration", "compare", "runs", "checks", "instrumen
 const VIEW_SIZES = "(max-width: 760px) 185vw, (max-width: 1499px) 62vw, 50vw";
 // On a phone a card shows only the part of its sheet that says most, large enough to read: how many times the card's width
 // the sheet is, and the point of the sheet (in parts of its width and height) that lies in the card's corner.
-const CORNER = { overview: [2.3, 0.215, 0.405], calibration: [2.15, 0.02, 0.25], compare: [2.1, 0.02, 0.24], runs: [2.6, 0.6, 0.35], checks: [2, 0.025, 0.17], instruments: [2.6, 0.015, 0.18], workbench: [2.1, 0.02, 0.322] };
+const CORNER = { overview: [2.3, 0.215, 0.405], calibration: [2.15, 0.02, 0.25], compare: [2.1, 0.02, 0.24], runs: [2.6, 0.6, 0.35], checks: [2, 0.025, 0.14], instruments: [2.6, 0.015, 0.18], workbench: [2.1, 0.02, 0.322] };
 const partOf = (key) => { const [zoom, x, y] = CORNER[key]; return `--zoom:${Math.round(zoom * 100)}%;--x:${-Math.round(x * zoom * 1000) / 10}%;--y:${-Math.round((y * zoom * 0.75) / 0.92 * 1000) / 10}%`; };
 const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="../assets/observatory/view-${key}-${lang}.webp" srcset="../assets/observatory/view-${key}-${lang}-1074.webp 1074w, ../assets/observatory/view-${key}-${lang}.webp 2148w" sizes="${VIEW_SIZES}" width="2148" height="1611" alt="${esc(lang === "en" ? `The view “${name}”, opened on the synthetic sample.` : `「${Z(name)}」视图，打开的是合成示例。`)}" loading="lazy" decoding="async">`).join("");
 

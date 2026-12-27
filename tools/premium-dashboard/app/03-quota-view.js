@@ -200,7 +200,7 @@ function quotaShelf(q, dom) {
 }
 function renderQuotaNow(q) {
   const box = $("quota-now");
-  box.append(plateHead("", "quota-now-title", t("qNowTitle"), el("p", { class: "plate-note", "data-tip": when(q.asOf), text: t("qAsOf", { t: whenShort(q.asOf) }) }),
+  box.append(plateHead("", "quota-now-title", t("qNowTitle"), !q.hasData ? null : el("p", { class: "plate-note", "data-tip": when(q.asOf), text: t("qAsOf", { t: whenShort(q.asOf) }) }),
     t("qNowFoot", { d: q.fx.date, r: (q.fx.cnyPerEur / q.fx.usdPerEur).toFixed(4) })));
   if (!q.hasData) {
     box.append(el("div", { class: "qempty" }, el("p", { text: t("qEmpty") }), el("p", { class: "small muted", text: t("qEmptyFormat") }),

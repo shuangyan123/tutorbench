@@ -160,7 +160,7 @@ function dossierNumbers() {
   if (st.dossier.ch === "diagnostics") secs.sort((a, b) => first(b) - first(a));
   for (const s of secs) {
     if (s.hidden || s.closest("[hidden]")) continue;
-    const n = s.querySelector(":scope > .plate-head .plate-no");
+    const n = s.querySelector(":scope > .plate-head .plate-no, :scope > .plate-part > .plate-no");
     if (n) n.replaceWith(plateNo(no + "." + ++k));
   }
 }
@@ -473,19 +473,20 @@ function protocolRows(e, vs) {
   ];
   return { rows, p, b, recs, plans };
 }
+// A list breaks between its items, never inside a name.
+const inWhole = (said, mark) => { const xs = said.split(/, |、/u), gap = said.includes(", ") ? ", " : "、"; return xs.flatMap((x, i) => (i < xs.length - 1 ? [el("span", { class: "whole", text: x + gap.trim() }), gap.slice(1)] : [el("span", { class: "whole" }, x, mark)])); };
 const dpSet = xs => [...new Set((xs || []).filter(x => x != null && x !== ""))].map(String).sort();
 const differs = (a, c) => { const x = dpSet(a), y = dpSet(c); return x.length > 0 && y.length > 0 && !(x.length === y.length && x.every((v, i) => v === y[i])); };
 function protocolPlate(e, vs) {
   const sec = plate("protocol", t("dpTitle"), t("dpAbout")), { rows, p, b, recs, plans } = protocolRows(e, vs), uniq = dpSet;
   const cols = [p ? "dpColPlan" : null, "dpColBatch", "dpColRecords"].filter(Boolean);
-  const cell = (v, diff) => el("td", { class: diff ? "dp-diff" : null }, v == null || v === "" ? faintDash() : el("span", { text: String(v) }),
-    diff ? el("span", { class: "dp-mark", "data-tip": t("dpDiffers"), tabindex: "0", "aria-label": t("dpDiffers"), text: " ≠" }) : null);
+  const cell = (v, col, diff) => el("td", { class: diff ? "dp-diff" : null, "data-col": t(col) }, v == null || v === "" ? faintDash() : el("span", null, ...inWhole(String(v), diff ? el("span", { class: "dp-mark", "data-tip": t("dpDiffers"), tabindex: "0", "aria-label": t("dpDiffers"), text: " ≠" }) : null)));
   // What differs stands first, large; what was carried out as planned is one sentence and, beside the tag, where there is
   // room, a table under it (a press folds it away, or on a narrow window lays it out): a value that is the same on every side is written once, across the columns.
   const line = ([k, pv, bv, rv, tip, bc, rc]) => {
     const th = el("th", { scope: "row", text: t(k) }), one = (!!bc && !!rc && !differs(bc, rc) && uniq(bc).length > 0 && uniq(rc).length > 0) || (bv != null && rv != null && String(bv) === String(rv));
-    return el("tr", { class: one ? "dp-one" : null }, tip ? hint(th, t(tip)) : th, one ? el("td", { colspan: String(cols.length) }, el("span", { text: String(rv ?? bv) }), p && pv != null && pv !== "" && String(pv) !== String(bv) && String(pv) !== String(rv) ? el("span", { class: "faint", text: " · " + t("dpInPlan", { v: pv }) }) : null)
-      : [p ? cell(pv) : null, cell(bv), cell(rv, differs(bc, rc))]);
+    return el("tr", { class: one ? "dp-one" : null }, tip ? hint(th, t(tip)) : th, one ? el("td", { colspan: String(cols.length) }, el("span", null, ...inWhole(String(rv ?? bv))), p && pv != null && pv !== "" && String(pv) !== String(bv) && String(pv) !== String(rv) ? el("span", { class: "faint", text: " · " + t("dpInPlan", { v: pv }) }) : null)
+      : [p ? cell(pv, "dpColPlan") : null, cell(bv, "dpColBatch"), cell(rv, "dpColRecords", differs(bc, rc))]);
   };
   const table = (list, cls) => el("div", { class: "scroll-x" }, el("table", { class: "aligned dp-table" + cls },
     el("thead", null, el("tr", null, el("th", { scope: "col", text: t("dpColItem") }), cols.map(c => el("th", { scope: "col", text: t(c) })))), el("tbody", null, list.map(line))));
@@ -503,6 +504,8 @@ function protocolPlate(e, vs) {
   const tech = [b && b.gitCommit ? ["gitCommit", b.gitCommit] : null, b && b.tapeHash ? ["tapeHash", b.tapeHash] : null,
     p && p.configSha256 ? ["configSha256", p.configSha256] : null, plans.length ? [t("dpPlanFile"), plans[plans.length - 1].path] : null].filter(Boolean);
   if (tech.length) sec.append(techDetails("dos-protocol", el("dl", { class: "dp-tech" }, tech.map(([k, v]) => el("div", null, el("dt", { text: k }), el("dd", { class: "mono", text: v }))))));
+  // The tag stands beside as many rows as the chapter has: a row more would be a gap below them.
+  if (slipOf) slipOf.style.setProperty("--rows", String(sec.childElementCount - 1));
   return sec;
 }
 

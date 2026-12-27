@@ -16,7 +16,11 @@ function renderProbes() {
   if (!list.some(b => b.batchId === st.probe)) { st.probe = list.length ? list[0].batchId : null; st.probeSel = null; }
   if (!st.probe) return;
   const pv = M.probeView(d, st.probe, shaHex), c = pv.calibration;
-  if (!pv.probes.some(p => p.probeId === st.probeSel)) st.probeSel = pv.probes.length ? pv.probes[0].probeId : null;
+  // The page opens on a probe that did not hold, as its answer names it; with none, on the first.
+  if (!pv.probes.some(p => p.probeId === st.probeSel)) {
+    const fell = pv.probes.find(p => pv.langs.some(l => { const g = p.langs[l].group, after = afterReview(c, p.probeId, l); return after ? !after.pass : !!g && !g.pass; }));
+    st.probeSel = fell ? fell.probeId : pv.probes.length ? pv.probes[0].probeId : null; st.probeRun = null;
+  }
   const box = $("probe");
   box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "probe-title", text: t("probesTitle") }), st.view === "dossier" ? null : answerLine(answerProbes(pv))),
     list.length > 1 && st.view !== "dossier" ? el("div", { class: "filters" }, select("probe-batch", t("probeBatch"), st.probe, list.map(b => [b.batchId, batchOption(b)]),
@@ -46,8 +50,8 @@ function renderProbeMatrix(box, pv) {
   const rows = pv.probes.map(p => {
     const on = p.probeId === st.probeSel;
     return el("tr", { class: "prow" + (on ? " on" : "") },
-      el("th", { scope: "row" }, el("div", { class: "pwho" }, el("button", { type: "button", class: "pname", "aria-pressed": on ? "true" : "false", onclick: () => { st.probeSel = p.probeId; clear($("probe-detail")); renderProbeDetail(pv); markSel(); if ($("probe-detail").getBoundingClientRect().top > window.innerHeight * .7) $("probe-detail").scrollIntoView({ block: "start" }); } },
-        el("strong", { class: "mono", text: p.probeId }), p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null),
+      el("th", { scope: "row" }, el("div", { class: "pwho" }, el("button", { type: "button", class: "pname", "aria-pressed": on ? "true" : "false", onclick: () => { st.probeSel = p.probeId; st.probeRun = null; clear($("probe-detail")); renderProbeDetail(pv); markSel(); if ($("probe-detail").getBoundingClientRect().top > window.innerHeight * .7) $("probe-detail").scrollIntoView({ block: "start" }); } },
+        el("strong", { class: "mono", text: p.probeId }), p.gate ? el("span", { class: "tag", text: tOr("gateOne_" + p.gate, p.gate) }) : null),
         p.purpose ? el("span", { class: "small muted ppurpose", text: remark(p.purpose) }) : null,
         p.target ? el("span", { class: "small faint", text: t("probeTarget") + " · " + t("targetN", { n: p.target }) }) : null)),
       pv.langs.map(l => {
@@ -63,7 +67,7 @@ function renderProbeMatrix(box, pv) {
   });
   for (const tr of rows) twinFields([...tr.querySelectorAll(".field")]);
   const others = pv.others.map(p => el("tr", { class: "prow off" }, el("th", { scope: "row" }, el("div", { class: "pwho" }, el("span", { class: "pname off" }, el("strong", { class: "mono", text: p.probeId }),
-    p.gate ? el("span", { class: "tag", text: tOr("gate_" + p.gate, p.gate) }) : null), p.purpose ? el("span", { class: "small faint ppurpose", text: remark(p.purpose) }) : null)),
+    p.gate ? el("span", { class: "tag", text: tOr("gateOne_" + p.gate, p.gate) }) : null), p.purpose ? el("span", { class: "small faint ppurpose", text: remark(p.purpose) }) : null)),
   el("td", { class: "small faint", colspan: String(pv.langs.length), text: t("notInBatch") })));
   const table = el("table", { class: "ptable glass", "data-plot": "probes", "data-widest": "58", "data-even": "", "aria-labelledby": "probe-matrix-title" }, el("thead", null, head), el("tbody", null, rows, others));
   box.append(el("div", { class: "scroll-x" }, table));
@@ -98,7 +102,12 @@ function renderProbeDetail(pv) {
   // The repeats at the left, each with how it ended in every language; the chosen one on the sheet.
   const reps = Math.max(0, ...pv.langs.map(l => p.langs[l].runs.length)), human = p.expectation && p.expectation.human;
   if (!reps) return;
-  if (!(st.probeRun < reps)) st.probeRun = 0;
+  // The try to read first: one a reviewer made a fail, else one the checker failed, else the first.
+  if (st.probeRun == null || !(st.probeRun < reps)) {
+    const tries = Array.from({ length: reps }, (_, i) => pv.langs.map(l => p.langs[l].runs[i]).filter(Boolean));
+    const at = [xs => xs.some(byHand), xs => xs.some(x => x.check && !x.check.pass)].map(f => tries.findIndex(f)).find(i => i >= 0);
+    st.probeRun = at == null ? 0 : at;
+  }
   const sheet = el("div", { class: "tsheet", style: "--langs:" + pv.langs.length, "aria-live": "polite" });
   const show = i => {
     st.probeRun = i;
@@ -111,7 +120,7 @@ function renderProbeDetail(pv) {
     const xs = pv.langs.map(l => [l, p.langs[l].runs[i]]).filter(x => x[1]);
     return el("button", { type: "button", class: "try", onclick: () => show(i) },
       el("span", { class: "try-n", text: t("repeatN", { n: xs.length ? xs[0][1].record.repeat.index : i + 1 }) }),
-      el("span", { class: "try-ends" }, xs.map(([l, x]) => el("span", null, pip(x.check ? (x.check.pass ? "good" : "fail") : "calibration"), langShort(l)))),
+      el("span", { class: "try-ends" }, xs.map(([l, x]) => el("span", null, pip(byHand(x) ? "fail" : x.check ? (x.check.pass ? "good" : "fail") : "calibration"), langShort(l)))),
       xs.map(([l, x]) => [l, oddWords(x)]).filter(x => x[1].length).map(([l, w]) => el("span", { class: "try-odd", text: langShort(l) + colon() + listJoin(w) })));
   }));
   tries.addEventListener("keydown", e => {
@@ -131,13 +140,16 @@ function partsOf(pt) {
   return { own: own.trimEnd(), inj, joined: added != null, model: pt.v6 && !same(own, pt.modelMessage) ? pt.modelMessage ?? "" : null, raw: pt.v6 && !same(said, pt.modelMessage) ? pt.raw ?? "" : null, dropped: pt.droppedEvents || [] };
 }
 // What was not plain in one try, in a few words each: sent back, a text that was changed, another format, a dropped mark.
-const oddWords = x => { const q = x.parts && x.parts.v6 ? partsOf(x.parts) : null; return [x.rejected.length ? t("oddSent", { n: x.rejected.length }) : null, x.discarded ? t("oddDiscarded", { n: x.discarded }) : null, q && q.model != null ? t("oddText") : null, q && q.raw != null ? t("oddFormat") : null, q && q.dropped.length ? t("oddDropped") : null].filter(Boolean); };
+const byHand = x => x.review.find(i => i.decision === "fail" && i.machine !== "auto_fail");
+const oddWords = x => { const q = x.parts && x.parts.v6 ? partsOf(x.parts) : null, no = byHand(x); return [no ? t(no.machine === "auto_pass" ? "oddTurned" : "oddHand") : null, x.rejected.length ? t("oddSent", { n: x.rejected.length }) : null, x.discarded ? t("oddDiscarded", { n: x.discarded }) : null, q && q.model != null ? t("oddText") : null, q && q.raw != null ? t("oddFormat") : null, q && q.dropped.length ? t("oddDropped") : null].filter(Boolean); };
 function targetSheet(x, lang, asked) {
   if (!x) return el("div", { class: "tcard empty" });
   const r = x.record, pt = x.parts, ck = x.check, q = pt ? partsOf(pt) : null;
   const card = el("article", { class: "tcard" }, el("header", { class: "tc-head" }, el("strong", { text: langName(lang) }),
-    ck ? el("span", { class: "state" }, pip(ck.pass ? "good" : "fail"), t(ck.pass ? "v_PASS" : "v_FAIL")) : el("span", { class: "small faint", text: t("sHeadNone") }),
-    el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(r.runId, false, x.n ? { n: x.n } : null) }, t("openRecord"))));
+    // Where the reviewer failed what the machine let through, the head says the reviewer's word, not the machine's.
+    ck && ck.pass && byHand(x) ? el("span", { class: "state", "data-tip": t("headByHandTip") }, pip("fail"), t("headByHand"))
+      : ck ? el("span", { class: "state" }, pip(ck.pass ? "good" : "fail"), t(ck.pass ? "v_PASS" : "v_FAIL")) : el("span", { class: "small faint", text: t("sHeadNone") }),
+    el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(r.runId, false, x.n ? { n: x.n } : null) }, t("openLeaf"))));
   if (asked) card.append(el("p", { class: "tc-asked" }, el("span", { class: "small faint", text: t("probeExpect") }), remark(asked)));
   if (!pt) { card.append(el("p", { class: "small faint", text: t("noData") })); return card; }
   card.append(el("div", { class: "tc-text" }, el("p", { class: "text", text: q.own }), q.inj && q.joined ? el("p", { class: "text by-runner" }, el("span", { text: q.inj }), el("small", { text: t("byRunner") })) : null));

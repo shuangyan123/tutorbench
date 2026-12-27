@@ -58,7 +58,7 @@ export const OBSERVATORY = {
       ["Calibration and probes", "Whether the simulated student can be trusted, with the checker's report and the evidence it rests on.", "Can the simulated student be trusted?"],
       ["Compare", "Two setups side by side. A difference is read as the effect of a change only when exactly one thing differs.", "Did the change really help?"],
       ["All conversations", "Every run with its transcript, a search over what was said, and notes of your own.", "What was said, word for word?"],
-      ["Run checks", "Where the judges disagreed, how far each pair agrees, and each batch's calls and spend.", "Do the judges agree, and what did it cost?"],
+      ["Run checks", "Whether each batch finished and what it cost, where the judges disagreed, and how far each pair of them agrees.", "Did it finish, and do the judges agree?"],
       ["Other evaluations", "TutorEval results, Tutor Health reports and P1 audits, each on its own plate in its own units, never added together.", "What do the other tests report?"],
       ["Workbench", "Plan a batch, see its cost bounds, follow its progress, stop it between jobs and resume it. On this site it is read-only; it runs on your computer.", "What will the next batch cost, and how far is it?"],
     ],

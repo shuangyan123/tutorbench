@@ -135,14 +135,15 @@ function catFinder(c, f, shown, total) {
   const purposes = f.purpose.filter(p => !f.system.includes(p) || p === c.purpose);
   const sec = el("section", { class: "sec cat-find", "aria-labelledby": "cat-lead" },
     el("header", { class: "mast" }, el("div", { class: "title" }, leadTitle("cat-lead", total === 1 ? "catLeadOne" : "catLead", total), answerLine(answerCatalogue(entries))), el("p", { class: "mast-note", text: t("catRule") })),
-    el("div", { class: "cat-seek" },
+    // One evaluation has nothing to be told from.
+    ...(total < 2 && !catNarrowed(c) ? [] : [el("div", { class: "cat-seek" },
       el("div", { class: "cat-search", role: "search", "aria-label": t("catFindTitle") }, input, el("span", { class: "cat-count muted small", id: "cat-count", role: "status" }), reset),
       timeLine(c, entries, narrow)),
     el("div", { class: "cat-words" },
       words("system", t("catSystem"), f.system.map(s => [s, t("sys_" + s)]), (e, v) => e.system === v),
       words("purpose", t("catPurpose"), purposes.map(p => [p, t("purpKey_" + p)]), (e, v) => DOS.purposeKey(e) === v),
       words("status", t("catStatus"), f.status.map(s => [s, s === "unknown" ? t("catStatusUnknown") : s === "stopped" ? t("catStatusStopped") : s === "planned" ? t("stPlanned") : tOr("p1s_" + s, code(s))]), (e, v) => DOS.statusKey(e) === v),
-      words("model", t("catModel"), f.model.map(m => [m, m]), (e, v) => e.models.includes(v))));
+      words("model", t("catModel"), f.model.map(m => [m, m]), (e, v) => e.models.includes(v)))]));
   setTimeout(catCount, 0);
   return sec;
   function catCount() { const n = $("cat-count"); if (n) n.textContent = catNarrowed(c) ? t("catCount", { n: fmtInt(DOS.select(catalogueNow().entries, c).length), all: fmtInt(total) }) : ""; }
