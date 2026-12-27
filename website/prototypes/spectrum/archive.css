@@ -587,8 +587,11 @@ html:has(.b-tools) { scroll-padding-top: calc(var(--bar-h) + var(--tools-h, 0px)
   .ax-reg.stack td.id, .ax-reg.stack td.d { padding-top: 2px; }
   .ax-toc ol { columns: 1; }
   .b-tools { position: static; }
-  .b-tools .row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
-  .b-tools .row > :nth-child(-n + 2) { grid-column: 1 / -1; }   /* the shelves have the longest names: a line of their own, or the name chosen is cut */
+  .b-tools .row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+  .b-tools .row > :first-child { grid-column: 1 / -1; }
+  /* a chosen shelf, type or order has a longer name than "all": two lines then, or the name is cut */
+  .b-tools .row:has(option:not(:first-child):checked) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .b-tools .row:has(option:not(:first-child):checked) > :nth-child(2) { grid-column: 1 / -1; }
   .b-tools select { padding: 0 2px; }
   .b-key { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .b-reg thead { display: none; }

@@ -135,6 +135,7 @@
 .cm-open > .wrap { position: relative; padding-block: calc(var(--bar-h) + 28px) clamp(40px, 5vw, 72px); }
 .cm-title { max-width: 5.9em; font: var(--serif-w, 500) clamp(44px, 5.8vw, 80px)/.95 var(--f-display); letter-spacing: -.022em; }
 :root[data-lang="zh"] .cm-title { max-width: 7.3em; font-size: clamp(38px, 4.6vw, 62px); line-height: 1.14; letter-spacing: 0; }
+@media (min-width: 861px) and (max-width: 1100px) { :root[data-lang="zh"] .cm-title { font-size: 4.1vw; } }   /* clear of the gold glasses */
 .cm-dek { max-width: 22em; margin: clamp(18px, 2vw, 30px) 0 0; font: 400 clamp(17px, 1.35vw, 20px)/1.5 var(--f-text); color: #1f232d; text-wrap: pretty; }
 :root[data-lang="zh"] .cm-dek { line-height: 1.8; }
 .cm-status { margin: 22px 0 0; font: 400 14px/1.5 var(--f-ui); color: #2b2f3a; }
