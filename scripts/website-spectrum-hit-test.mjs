@@ -596,18 +596,19 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
         for (const fault of new Set(faults)) failures.push(`copy ${url}: ${fault}`);
       }
     }
-    // The search knows other forms of a word, a question written as a sentence, a word typed wrong and the other language's words.
+    // The search knows other forms of a word, a question written as a sentence, a word typed wrong and the other language's words; the page a question is about comes first.
     await page.viewport(1440, 900);
-    for (const [path, asked] of [
-      ["/", { license: "/docs/", socratic: "/blog/stop-answering-me-with-questions/", datasets: "/data/", "how do I run it": "/run/", misconseption: "/data/cases/" }],
-      ["/zh-cn/", { 许可证: "/zh-cn/docs/", 苏格拉底: "/zh-cn/blog/stop-answering-me-with-questions/", 怎么收费: "/zh-cn/work-with-us/", scaffolding: "/zh-cn/data/cases/" }],
+    for (const [path, asked, first] of [
+      ["/", { license: "/docs/", socratic: "/blog/stop-answering-me-with-questions/", datasets: "/data/", "how do I run it": "/run/", misconseption: "/data/cases/" }, { "why is there no leaderboard": "/leaderboard/" }],
+      ["/zh-cn/", { 许可证: "/zh-cn/docs/", 苏格拉底: "/zh-cn/blog/stop-answering-me-with-questions/", 怎么收费: "/zh-cn/work-with-us/", scaffolding: "/zh-cn/data/cases/" }, { 为什么没有排行榜: "/zh-cn/leaderboard/", 怎么接自己的模型: "/zh-cn/run/" }],
     ]) {
       await visit(origin + path, 1);
       await page.call(openSearch);
-      for (const [words, wanted] of Object.entries(asked)) {
+      for (const [words, wanted] of Object.entries({ ...asked, ...first })) {
         const listed = await page.call(searchFor, words);
         checks += 1;
-        if (!listed.some((href) => href.startsWith(wanted))) failures.push(`search ${path}: "${words}" does not list ${wanted} (${listed.slice(0, 3).join(", ") || "nothing"})`);
+        if (words in first && !listed[0]?.startsWith(wanted)) failures.push(`search ${path}: "${words}" does not open its list with ${wanted} (${listed[0] ?? "nothing"})`);
+        else if (!listed.some((href) => href.startsWith(wanted))) failures.push(`search ${path}: "${words}" does not list ${wanted} (${listed.slice(0, 3).join(", ") || "nothing"})`);
       }
     }
     // A result found in a page's text opens at those words.

@@ -652,7 +652,7 @@ export const SEARCH_ALSO: Readonly<Record<string, string>> = {
   "methodology/": "rubric criteria scoring grading hallucination 评分细则 评价标准 打分 评委 幻觉",
   "leaderboard/": "ranking rankings scoreboard scores best ai tutor 排名 排行榜 榜单 得分",
   "models/": "llm ai products 大模型 产品",
-  "run/": "install setup quickstart command line cli api python evaluate my tutor 安装 部署 上手 快速开始 命令行 接口",
+  "run/": "install setup quickstart command line cli api python evaluate my own tutor model connect 安装 部署 上手 快速开始 命令行 接口 接入 自己的 模型",
   "docs/": "documentation manual guide license privacy security contributing 手册 指南 许可证 贡献",
   "community/": "volunteer reviewer join human raters inter-rater agreement kappa 志愿者 招募 加入 评审员",
   "work-with-us/": "price pricing quote consulting partnership partner hire contract 价格 报价 收费 定价 商务",

@@ -14,7 +14,7 @@ window.Words = (function () {
   "use strict";
   // small words say nothing about what is wanted; they count only when there is nothing else
   // \u60a8, the polite "you", is typed but never shown, so the site's fonts do not hold it
-  var SMALL = " a an the of to in on for is are was it its this that and or how what who why when where do does did i my me you your we our us can could with from at by be as if 的 了 吗 呢 吧 是 有 在 和 与 或 我 你 \u60a8 我们 你们 怎么 怎样 如何 什么 哪里 哪些 多少 为什么 可以 能 要 想 请问 一下 这个 那个 谁 ";
+  var SMALL = " a an the of to in on for is are was it its this that and or how what who why when where do does did i my me you your we our us can could with from at by be as if 的 了 吗 呢 吧 是 有 在 和 与 或 我 你 \u60a8 我们 你们 怎么 怎样 怎么办 办 如何 什么 哪里 哪些 多少 为什么 可以 能 要 想 请问 一下 这个 那个 谁 ";
   var ALSO = { licence: "licens[a-z]*", licences: "licens[a-z]*", gpt: "chatgpt", maths: "math[a-z]*" };
   // every character keeps its place ("…" would become three dots), so that a word found in the folded text is marked where it stands
   function fold(s) {
@@ -124,7 +124,7 @@ window.Words = (function () {
   // how well a page answers one word: 0 when the word is nowhere on it
   function worth(e, needle) {
     var t = needle.at(e.t, 0), h = needle.at(e.h, 0), d = needle.at(e.d, 0), k = needle.at(e.k, 0), s = 0, n = 0, m = needle.at(e.x, 0);
-    if (t) s += (t.very ? 40 : 28) + (t.i === 0 ? 8 : 0);   // a title that says it comes first
+    if (t) s += needle.w.length === 1 ? 6 : (t.very ? 40 : 28) + (t.i === 0 ? 8 : 0);   // a title that says it comes first; one character alone ("接") may be half of another word ("直接")
     if (k) s += k.very ? 14 : 5;                             // then the page that is about it in other words
     if (h) s += h.very ? 5 : 3;
     if (d) s += d.very ? 3 : 2;
@@ -134,9 +134,12 @@ window.Words = (function () {
   // every word must be found somewhere on the page; with "some", the more of them the better
   function rank(pages, needles, some) {
     var hits = [];
-    if (needles.length) pages.forEach(function (e) {
+    var worths = needles.map(function (n) { return pages.map(function (e) { return worth(e, n); }); });
+    // a word most pages hold ("没有") says less about what is wanted than one that stands on a few ("排行榜")
+    var rare = worths.map(function (w) { return needles.length > 1 ? .01 + Math.log((pages.length + 1) / (w.filter(Boolean).length + 1)) : 1; });
+    if (needles.length) pages.forEach(function (e, i) {
       var score = 0, held = 0;
-      needles.forEach(function (n) { var s = worth(e, n); if (s) held++; score += s; });
+      worths.forEach(function (w, k) { if (w[i]) held++; score += w[i] * rare[k]; });
       if (held === needles.length || some && held) hits.push({ e: e, score: score + (some ? held * 100 : 0) });
     });
     hits.sort(function (a, b) { return b.score - a.score || a.e.p.t.length - b.e.p.t.length; });
