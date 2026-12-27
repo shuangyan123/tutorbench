@@ -228,6 +228,7 @@ const SITE_BAR_CSS = `
 .gd-note p { margin: 0 0 9px; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
 .gd-note b { display: block; margin-bottom: 3px; font: 400 21px/1.25 var(--display); color: var(--ink); }
 .gd-note button { border: 0; border-bottom: 1px solid var(--rule-strong); border-radius: 0; background: none; padding: 4px 0 2px; color: var(--ink); font: inherit; font-size: 14.5px; cursor: pointer; }
+.gd-note .gd-no { margin-left: 22px; color: var(--ink-2); }
 .gd-note button:hover { background: none; border-bottom-color: var(--ink); }
 .gd-note button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .gd-lead { position: fixed; z-index: 89; width: 1px; background: var(--ink); }

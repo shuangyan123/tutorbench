@@ -863,6 +863,31 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       checks += 1;
       if (!(bed.hash.startsWith("#overview") && bed.rows === 5 && bed.drawn === 5 && !bed.left)) failures.push(`observatory ${home}/observatory/: "Open the sample" left ${JSON.stringify(bed)}`);
     }
+    // The first visit's notes go on with the reader, also when the views change by the rail; the first can be put away too.
+    for (const [width, height] of [[1440, 900], [390, 844]]) {
+      await page.viewport(width, height);
+      for (const home of ["", "/zh-cn"]) {
+        await visit(`${origin}${home}/observatory/try/`, 1);
+        await page.evaluate(`localStorage.removeItem("teachometry-observatory-guide")`);
+        await visit(`${origin}${home}/observatory/try/?first`, 1);
+        const told = await page.evaluate(`(async () => {
+          const pause = (ms) => new Promise((done) => setTimeout(done, ms)), note = () => document.querySelector(".gd-note"), door = () => note()?.querySelector(".gd-no");
+          const wait = async (ok) => { for (let i = 0; i < 40 && !ok(); i += 1) await pause(100); return ok(); };
+          const go = (view) => document.querySelector('#rail-list .rail-item[data-view="' + view + '"]').click();
+          if (!await wait(door)) return "no first note on the desk";
+          go("runs"); if (!await wait(() => !note())) return "the first note stays over another view";
+          go("overview"); if (!await wait(() => note() && document.querySelector(".gd-round"))) return "the overview has no note of its own";
+          await pause(500);
+          const ring = document.querySelector(".gd-ring").getBoundingClientRect();
+          if (ring.left < 0 || ring.right > innerWidth || ring.top < 0 || ring.bottom > innerHeight) return "the plant it speaks of is out of sight";
+          go("desk"); if (!await wait(door)) return "no note back on the desk";
+          door().click(); await pause(300);
+          return note() || !localStorage.getItem("teachometry-observatory-guide") ? "the first note cannot be put away" : "";
+        })()`);
+        checks += 1;
+        if (told) failures.push(`observatory ${width}px ${home}/observatory/try/: ${told}`);
+      }
+    }
     // Print: the controls are for the screen only.
     await page.viewport(1440, 900);
     await page.send("Emulation.setEmulatedMedia", { media: "print" });
