@@ -44,6 +44,7 @@
   function draw(talk, fresh) {
     var paper = talk.querySelector(".mr-paper"), notes = talk.querySelector("[data-notes]"), old = paper.querySelector(".mr-pencil");
     if (old) old.remove();
+    paper.style.minHeight = "";   // measured at its own height, or drawing it again would take back what the notes needed
     var box = paper.getBoundingClientRect(), svg = el("svg", { class: "mr-pencil", "aria-hidden": "true", width: box.width, height: box.height });
     var wait = 0, floor = 0, side = window.getComputedStyle(notes).position === "absolute";
     all("[data-note]", notes).forEach(function (note, k) {
@@ -75,7 +76,7 @@
     });
     paper.appendChild(svg);
     // notes longer than the reply make the sheet longer: none of them runs off its foot
-    paper.style.minHeight = side && floor + 14 > box.height ? Math.ceil(floor + 14) + "px" : "";
+    if (side && floor + 14 > box.height) paper.style.minHeight = Math.ceil(floor + 14) + "px";
   }
 
   // ---- the selector's knob stands beside the three answers and turns to the one chosen. It is a second

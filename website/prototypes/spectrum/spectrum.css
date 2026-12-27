@@ -689,6 +689,7 @@ a:hover :is(.kicker, .nx-k) kbd { color: var(--ink); border-color: currentColor;
 /* the "#" follows its heading's size but never under 12 px, and is a 24 × 24 target */
 .h-link { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0 2px; font: 400 max(.5em, 12px)/1 var(--f-mono); color: var(--ink-3); vertical-align: middle; opacity: 0; transition: opacity .2s; }
 .h-link[data-copied], .h-link:focus-visible { opacity: 1; }
+.no > .h-link { font-size: clamp(12px, .32em, 22px); letter-spacing: 0; }
 
 /* Windows high contrast (forced colours): shadows and tinted glass disappear there, so focus, the
    chosen language and every chosen option are drawn with the system's own colours and lines */

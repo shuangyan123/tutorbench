@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
-import { PROTO, REPO, esc, Z, bi, biE, biPE, frame } from "./site-kit.mjs";
+import { PROTO, REPO, esc, Z, bi, biE, biP, biPE, frame } from "./site-kit.mjs";
 
 // the ending says how many cases the public set holds
 if (JSON.parse(readFileSync(join(REPO, "website/dist/public-data/cases.json"), "utf8")).cases.length !== 48) throw new Error("micro-review: the public set is not forty-eight cases any more, rewrite the ending");
@@ -151,10 +151,10 @@ function page() {
   </section>
 
   <nav class="wrap end end-r" aria-labelledby="micro-review-next-title">
-    <h2 id="micro-review-next-title">${bi("Three students here.<br>Forty-eight cases in the set.", "这里有三个学生，<br>整套基准有四十八个案例。")}</h2>
+    <h2 id="micro-review-next-title">${bi("Three students here.<br>Forty-eight cases in the&nbsp;set.", "这里有三个学生，<br>整套基准有四十八个案例。")}</h2>
     <div>
-      ${biPE("p", "", "Evaluate your own AI tutor on your machine. Requires the repository and Node.js.")}
-      <p class="cx-actions"><a class="cta cta-ink" href="../run/index.html">${biE("Run a real evaluation with TutorBench")} ${ARROW}</a></p>
+      ${biP("p", "", "Reading them needs nothing installed. To run your own AI tutor on them you need the repository and Node.js.", "读这些案例，什么都不用装。想拿它们评测自己的 AI Tutor，需要仓库源码和 Node.js。")}
+      <p class="cx-actions"><a class="cta cta-ink" href="../data/cases/index.html">${bi("Read the cases", "去读案例")} ${ARROW}</a><a class="cta cta-line" href="../run/index.html">${bi("Run your own tutor", "评测自己的 Tutor")}</a></p>
     </div>
   </nav>
 </main>`;

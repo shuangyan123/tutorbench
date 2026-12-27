@@ -796,6 +796,8 @@
       // the title's own words, not a language half of the heading (the link would hide with it)
       var title = h.lastElementChild;
       if (!title || title.classList.contains("en") || title.classList.contains("zh")) title = h;
+      // beside the number, where there is one: after the last word it could fall onto a line of its own
+      title = h.querySelector(":scope > .no") || title;
       var id = h.id || h.closest("[id]").id;
       var a = document.createElement("a");
       a.className = "h-link";
