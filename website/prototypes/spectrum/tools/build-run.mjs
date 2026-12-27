@@ -167,7 +167,7 @@ for (const guide of Object.values(GUIDE)) {
   const [file, anchor] = guide.split("#"), text = readFileSync(join(REPO, file), "utf8");
   if (anchor && ![...text.matchAll(/^#+ (.+)$/gmu)].some(([, h]) => h.toLowerCase().replace(/[^\w\s-]/gu, "").replace(/\s+/gu, "-") === anchor)) throw new Error(`run: ${file} has no section #${anchor} any more`);
 }
-const plain = (html) => html.replace(/<[^>]+>/gu, "");
+const plain = (html) => html.split(/<[^>]*>/u).join("");
 /** what the adapter posts for one public case, taken from a run made while this page is built, and a scripted reply to it */
 async function wire(id) {
   let sent;

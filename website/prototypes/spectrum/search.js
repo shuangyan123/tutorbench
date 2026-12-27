@@ -14,7 +14,7 @@ window.Words = (function () {
   "use strict";
   // small words say nothing about what is wanted; they count only when there is nothing else
   // \u60a8, the polite "you", is typed but never shown, so the site's fonts do not hold it
-  var SMALL = " a an the of to in on for is are was it its this that and or how what who why when where do does did i my me you your we our us can could with from at by be as if 的 了 吗 呢 吧 是 有 在 和 与 或 我 你 \u60a8 我们 你们 怎么 怎样 怎么办 办 如何 什么 哪里 哪些 多少 为什么 可以 能 要 想 请问 一下 这个 那个 谁 ";
+  var SMALL = " a an the of to in on for is are was it its this that and or how what who why when where there here do does did i my me you your we our us can could with from at by be as if 的 了 吗 呢 吧 是 有 在 和 与 或 我 你 \u60a8 我们 你们 怎么 怎样 怎么办 办 如何 什么 哪里 哪些 多少 为什么 可以 能 要 想 请问 一下 这个 那个 谁 ";
   var ALSO = { licence: "licens[a-z]*", licences: "licens[a-z]*", gpt: "chatgpt", maths: "math[a-z]*" };
   // every character keeps its place ("…" would become three dots), so that a word found in the folded text is marked where it stands
   function fold(s) {

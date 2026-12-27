@@ -650,7 +650,7 @@ export const SEARCH_ALSO: Readonly<Record<string, string>> = {
   "data/": "dataset download license cite citation bibtex 数据集 下载 许可证 引用",
   "data/cases/": "examples samples prompts questions k-12 k12 样例 例子 题目 题库 小学 初中 语文 英语",
   "methodology/": "rubric criteria scoring grading hallucination 评分细则 评价标准 打分 评委 幻觉",
-  "leaderboard/": "ranking rankings scoreboard scores best ai tutor 排名 排行榜 榜单 得分",
+  "leaderboard/": "leaderboard ranking rankings scoreboard scores best ai tutor 排名 排行榜 榜单 得分",
   "models/": "llm ai products 大模型 产品",
   "run/": "install setup quickstart command line cli api python evaluate my own tutor model connect 安装 部署 上手 快速开始 命令行 接口 接入 自己的 模型",
   "docs/": "documentation manual guide license privacy security contributing 手册 指南 许可证 贡献",

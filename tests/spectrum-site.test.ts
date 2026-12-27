@@ -1292,7 +1292,7 @@ test("every command on the Run page starts a program a clone has, in any shell",
   const scripts = (JSON.parse(await readFile("package.json", "utf8")) as { scripts: Record<string, string> }).scripts;
   for (const file of ["run/index.html", "zh-cn/run/index.html"]) {
     const sheets = [...(await page(file)).matchAll(/<ol>.*?<\/ol>/gsu)].map(([sheet]) => sheet).join("");
-    const lines = [...sheets.matchAll(/<pre[^>]*><code[^>]*>(.*?)<\/code><\/pre>/gsu)].flatMap(([, code = ""]) => code.replaceAll(/<[^>]+>/gu, "").split("\n")).filter((line) => line.trim());
+    const lines = [...sheets.matchAll(/<pre[^>]*><code[^>]*>(.*?)<\/code><\/pre>/gsu)].flatMap(([, code = ""]) => code.split(/<[^>]*>/u).join("").split("\n")).filter((line) => line.trim());
     assert.ok(lines.length >= 15, `${file}: ${lines.length} commands`);
     for (const line of lines) {
       const [program, first = "", second = ""] = line.split(" ");
