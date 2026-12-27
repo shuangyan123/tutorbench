@@ -166,7 +166,7 @@ export const LEARNING_ACCESS_ESSAY = {
     },
     {
       "label": "北京大学图书馆：校外访问须知（合法用户范围）",
-      "url": "https://lib.pku.edu.cn/portal/cn/node/4798"
+      "url": "https://dbnav.lib.pku.edu.cn/content/%E6%A0%A1%E5%A4%96%E8%AE%BF%E9%97%AE%E9%A1%BB%E7%9F%A5"
     },
     {
       "label": "清华大学图书馆：关于保护电子资源知识产权的公告",

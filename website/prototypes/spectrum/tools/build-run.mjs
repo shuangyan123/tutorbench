@@ -181,9 +181,11 @@ async function wire(id) {
   server.close();
   if (!sent?.currentStudentMessage || !REPLIES[id]) throw new Error(`run: nothing was sent for ${id}`);
   if (/evaluator|groundTruth|rubric|disclosurePolicy/iu.test(JSON.stringify(sent))) throw new Error("run: the request holds something only the evaluator may see");
+  // a Tutor is told what its student misunderstands, but the public files leave that out: show a case that has nothing of the kind
+  if (sent.studentState.misconceptions.length > 0) throw new Error(`run: ${id} names a misconception, which the public files leave out`);
   return { sent, answer: { text: REPLIES[id] } };
 }
-const WIRE = { en: await wire("fraction-misconception-001"), zh: await wire("fraction-misconception-001-zh-CN") };
+const WIRE = { en: await wire("hint-only-linear-equation-001"), zh: await wire("hint-only-linear-equation-001-zh-CN") };
 /** JSON as it goes over the line, a line for each field; long texts hang under their own start */
 function json(value) {
   const flat = (text) => text.replace(/\[\s+((?:"(?:[^"\\]|\\.)*",?\s*)+)\]/gu, (all, items) => `[${items.trim().replace(/,\s+/gu, ", ")}]`);

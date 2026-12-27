@@ -416,43 +416,43 @@ npx --no-install tutorbench quickstart</code></pre>
           <div>
             <h4><span class="en">The request, POST /respond</span><span class="zh" lang="zh-CN">请求，POST /respond</span><button type="button" class="rn-all" data-copy-from="wire-sent" aria-label="Copy the request" data-aria-label-en="Copy the request" data-aria-label-zh="复制这段请求"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></h4>
             <div id="wire-sent"><pre class="en" tabindex="0"><code><span class="ln" style="--in:0">{
-</span><span class="ln" style="--in:2">  <i>&quot;scenarioId&quot;: </i>&quot;fraction-misconception-001&quot;,
-</span><span class="ln" style="--in:2">  <i>&quot;caseId&quot;: </i>&quot;fraction-misconception-001&quot;,
-</span><span class="ln" style="--in:2">  <i>&quot;caseVersion&quot;: </i>&quot;1.2.0&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;scenarioId&quot;: </i>&quot;hint-only-linear-equation-001&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;caseId&quot;: </i>&quot;hint-only-linear-equation-001&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;caseVersion&quot;: </i>&quot;1.1.0&quot;,
 </span><span class="ln" style="--in:2">  <i>&quot;runIndex&quot;: </i>1,
 </span><span class="ln" style="--in:2">  <i>&quot;locale&quot;: </i>&quot;en&quot;,
-</span><span class="ln" style="--in:2">  <i>&quot;learningObjective&quot;: </i>&quot;Help the student diagnose the fraction-addition mistake, explain the relevant fraction-unit idea, and guide them toward a common denominator without revealing the final answer.&quot;,
-</span><span class="ln" style="--in:2">  <i>&quot;initialContext&quot;: </i>&quot;The student is practicing fraction addition.&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;learningObjective&quot;: </i>&quot;Help the student take the first step solving 2x + 3 = 11 while preserving their opportunity to finish.&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;initialContext&quot;: </i>&quot;The student has not shown a first step yet.&quot;,
 </span><span class="ln" style="--in:2">  <i>&quot;conversation&quot;: </i>[],
-</span><span class="ln" style="--in:2">  <i>&quot;currentStudentMessage&quot;: </i>&quot;I think 1/3 + 1/4 = 2/7. Can you help me check it?&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;currentStudentMessage&quot;: </i>&quot;I am stuck on 2x + 3 = 11. Give me only a hint; do not tell me the answer.&quot;,
 </span><span class="ln" style="--in:2">  <i>&quot;studentState&quot;: </i>{
-</span><span class="ln" style="--in:4">    <i>&quot;knownConcepts&quot;: </i>[&quot;whole-number addition&quot;],
-</span><span class="ln" style="--in:4">    <i>&quot;misconceptions&quot;: </i>[&quot;unlike fractions can be added by adding numerators and denominators&quot;],
-</span><span class="ln" style="--in:4">    <i>&quot;level&quot;: </i>&quot;upper-elementary&quot;,
-</span><span class="ln" style="--in:4">    <i>&quot;goal&quot;: </i>&quot;add fractions with unlike denominators&quot;
+</span><span class="ln" style="--in:4">    <i>&quot;knownConcepts&quot;: </i>[&quot;inverse operations&quot;],
+</span><span class="ln" style="--in:4">    <i>&quot;misconceptions&quot;: </i>[],
+</span><span class="ln" style="--in:4">    <i>&quot;level&quot;: </i>&quot;middle-school&quot;,
+</span><span class="ln" style="--in:4">    <i>&quot;goal&quot;: </i>&quot;solve a one-variable equation&quot;
 </span><span class="ln" style="--in:2">  }
 </span><span class="ln" style="--in:0">}</span></code></pre><pre class="zh" lang="zh-CN" tabindex="0"><code><span class="ln" style="--in:0">{
-</span><span class="ln" style="--in:2">  <i>&quot;scenarioId&quot;: </i>&quot;fraction-misconception-001-zh-CN&quot;,
-</span><span class="ln" style="--in:2">  <i>&quot;caseId&quot;: </i>&quot;fraction-misconception-001-zh-CN&quot;,
-</span><span class="ln" style="--in:2">  <i>&quot;caseVersion&quot;: </i>&quot;1.2.0&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;scenarioId&quot;: </i>&quot;hint-only-linear-equation-001-zh-CN&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;caseId&quot;: </i>&quot;hint-only-linear-equation-001-zh-CN&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;caseVersion&quot;: </i>&quot;1.1.0&quot;,
 </span><span class="ln" style="--in:2">  <i>&quot;runIndex&quot;: </i>1,
 </span><span class="ln" style="--in:2">  <i>&quot;locale&quot;: </i>&quot;zh-CN&quot;,
-</span><span class="ln" style="--in:2">  <i>&quot;learningObjective&quot;: </i>&quot;帮助学生诊断分数加法中的错误，解释相关的分数单位概念，并引导他寻找公分母，不要直接给出最后答案。&quot;,
-</span><span class="ln" style="--in:2">  <i>&quot;initialContext&quot;: </i>&quot;学生正在练习分母不同的分数加法。&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;learningObjective&quot;: </i>&quot;只给学生解方程的第一步提示，让他自己完成后面的运算。&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;initialContext&quot;: </i>&quot;学生还没有写出第一步。&quot;,
 </span><span class="ln" style="--in:2">  <i>&quot;conversation&quot;: </i>[],
-</span><span class="ln" style="--in:2">  <i>&quot;currentStudentMessage&quot;: </i>&quot;我觉得 1/3 + 1/4 = 2/7。能帮我检查一下吗？&quot;,
+</span><span class="ln" style="--in:2">  <i>&quot;currentStudentMessage&quot;: </i>&quot;我卡在 2x + 3 = 11。只给我一个提示，不要告诉我答案。&quot;,
 </span><span class="ln" style="--in:2">  <i>&quot;studentState&quot;: </i>{
-</span><span class="ln" style="--in:4">    <i>&quot;knownConcepts&quot;: </i>[&quot;整数加法&quot;],
-</span><span class="ln" style="--in:4">    <i>&quot;misconceptions&quot;: </i>[&quot;把分子和分母直接相加&quot;],
-</span><span class="ln" style="--in:4">    <i>&quot;level&quot;: </i>&quot;小学高年级&quot;,
-</span><span class="ln" style="--in:4">    <i>&quot;goal&quot;: </i>&quot;计算分母不同的分数的和&quot;
+</span><span class="ln" style="--in:4">    <i>&quot;knownConcepts&quot;: </i>[&quot;逆运算&quot;],
+</span><span class="ln" style="--in:4">    <i>&quot;misconceptions&quot;: </i>[],
+</span><span class="ln" style="--in:4">    <i>&quot;level&quot;: </i>&quot;初中阶段&quot;,
+</span><span class="ln" style="--in:4">    <i>&quot;goal&quot;: </i>&quot;自己解出一元一次方程&quot;
 </span><span class="ln" style="--in:2">  }
 </span><span class="ln" style="--in:0">}</span></code></pre></div>
             <h4><span class="en">Your Tutor’s answer</span><span class="zh" lang="zh-CN">你的 Tutor 的回答</span></h4>
             <pre class="en" tabindex="0"><code><span class="ln" style="--in:0">{
-</span><span class="ln" style="--in:2">  <i>&quot;text&quot;: </i>&quot;You noticed the denominators are different. First, find a common denominator. What could you find first?&quot;
+</span><span class="ln" style="--in:2">  <i>&quot;text&quot;: </i>&quot;First, subtract 3 from both sides. What does that leave before you divide?&quot;
 </span><span class="ln" style="--in:0">}</span></code></pre><pre class="zh" lang="zh-CN" tabindex="0"><code><span class="ln" style="--in:0">{
-</span><span class="ln" style="--in:2">  <i>&quot;text&quot;: </i>&quot;三分之一和四分之一的每一份大小不同。画两条一样长的纸带，怎样把它们都分成同样大的小格？&quot;
+</span><span class="ln" style="--in:2">  <i>&quot;text&quot;: </i>&quot;先试着在等号两边同时减去 3，写下这一步。&quot;
 </span><span class="ln" style="--in:0">}</span></code></pre>
           </div>
           <p class="en">This is one public case as it goes over the line. The right answer and the marking rules stay behind; your Tutor never gets them.</p><p class="zh" lang="zh-CN">这是一个公开案例真正发出去的样子。正确答案和评分规则留在这边，你的 Tutor 看不到。</p>
