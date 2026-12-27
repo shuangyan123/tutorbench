@@ -6,7 +6,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, MOTION, commonCut, shelfBook, openFromSpine, DOS, GLASS, M, SEEN, calm, renderRail, svg, catEntry, catWhen, catalogueNow, clear, code, colon, el, eligWord, fmtInt, goChapter,
-  goWarnings, leadTitle, openDossier, render, scaleWord, setView, st, statusWord, systemWord, t, tOr, when */
+  goWarnings, leadTitle, openDossier, render, scaleWord, setView, st, statusWord, systemWord, t, tOr, when, capital */
 /* exported deskHour, deskLight, setDeskLight, tryDeskLight, deskNow, deskWaiting, renderDesk */
 
 const DESK_SHOWN = 12;
@@ -251,7 +251,7 @@ function lineSeen(li, on) {
 function deskLine(x, words, onOpen, chapter) {
   const e = x.id ? catEntry(x.id) : null;
   const li = el("li", { class: "desk-line lv-" + x.level, "data-id": x.id, "data-kind": x.kind || null },
-    el("div", { class: "desk-say" }, el("button", { type: "button", class: "desk-what cat-open", "data-tip": words.tip || null, onclick: () => onOpen(li) }, words.text), words.which ? el("span", { class: "desk-which", text: words.which }) : null, x.kind === "errors" ? errorDots(x.n, x.of) : null),
+    el("div", { class: "desk-say" }, el("button", { type: "button", class: "desk-what cat-open", "data-tip": words.tip || null, onclick: () => onOpen(li) }, capital(words.text)), words.which ? el("span", { class: "desk-which", text: words.which }) : null, x.kind === "errors" ? errorDots(x.n, x.of) : null),
     el("span", { class: "desk-ch" }, el("span", { class: "desk-go", "aria-hidden": "true" }), chapter),
     el("span", { class: "desk-when num", "data-tip": x.at ? when(x.at) : null, text: x.at ? catWhen(x.at) : "" }),
     // Which evaluation it is stands last and small: a person looks for what happened, and only then for its number.

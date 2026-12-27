@@ -164,7 +164,7 @@ function aboutPage() {
       <ul class="ob-facts">${C.local.facts.map((fact) => `<li>${biE(fact)}</li>`).join("")}</ul>
     </div>
     <div>
-      ${ops("ob", C.local.steps.map(([comment, lines]) => [bi(esc(comment.replace(/^# \d+\. /u, "")), esc(Z(comment).replace(/^# \d+\. ?/u, ""))), lines])).replace(/<\/button><\/li>/gu, () => `</button>${stepDone()}</li>`)}
+      ${ops("ob", C.local.steps.map(([comment, lines]) => [bi(esc(comment.replace(/^# \d+\. /u, "")), esc(Z(comment).replace(/^# \d+\. ?/u, ""))), lines])).replace(/<\/button><\/li>/gu, () => `</button>${stepDone()}</li>`).replace(/(github\.com\/)([\w-]+\/)(?=[\w.-]+\.git)/gu, "$1<wbr>$2<wbr>")}
       <p class="ob-kept" data-kept aria-live="polite" hidden></p>
       ${biPE("p", "ob-note", C.local.note)}
     </div>
@@ -237,6 +237,7 @@ const SITE_BAR_CSS = `
 @keyframes gd-pulse { from { box-shadow: 0 0 0 0 rgba(58, 70, 160, .4); } to { box-shadow: 0 0 0 14px rgba(58, 70, 160, 0); } }
 @media (prefers-reduced-motion: reduce) { .gd-round { animation: none; } }
 @media print { .gd-note, .gd-lead, .gd-ring { display: none; } }
+@media print { .site-bar { display: none; } }
 @media (max-width: 380px) { .site-bar img { height: 18px; } .site-back { font-size: 12.5px; } }
 `;
 

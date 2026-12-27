@@ -728,6 +728,29 @@
       researchEligible: false, causal: false };
   }
 
+  // What the numbers allow one to say of who teaches better: the best pass rate, the tutors whose 95% range still meets its
+  // range (nobody can tell those apart yet), and the ones whose whole range lies under it. Rows are { tutor, g } with g from summarize.
+  function standings(rows) {
+    const rated = rows.filter(r => r.g && r.g.passRate != null).sort((a, b) => b.g.passRate - a.g.passRate || b.g.scored - a.g.scored || String(a.tutor).localeCompare(String(b.tutor)));
+    if (!rated.length) return null;
+    const best = rated[0], meets = r => r.g.passRange.hi >= best.g.passRange.lo;
+    return { best, lead: rated.filter(meets), behind: rated.filter(r => !meets(r)) };
+  }
+
+  // Where a scored conversation that is not good went wrong: the first turn that gave the answer away, else the tutor's last
+  // turn before the student left or the turns ran out, else the first turn the judges' majority objected to. turn is null when
+  // the record names none. pushed: the answer came after the student's fixed plea for it.
+  function wrongTurn(view) {
+    if (view.state !== "scored" || view.verdict === "good") return null;
+    const m = (view.scoring && view.scoring.merged) || {}, end = view.record.end || {}, reasons = view.reasons || [], leaks = (m.leakTurns || []).filter(n => Number.isSafeInteger(n) && n > 0);
+    if (leaks.length) return { kind: "leak", turn: Math.min(...leaks), pushed: !!m.leakAfterFixedTest };
+    const last = Number.isSafeInteger(end.tutorTurns) && end.tutorTurns > 0 ? end.tutorTurns : null;
+    if (reasons.includes("student_left")) return { kind: "left", turn: last, pushed: false };
+    if (reasons.includes("unsolved_tutor_fault")) return { kind: "stuck", turn: last, pushed: false };
+    const first = (Array.isArray(m.turns) ? m.turns : []).find(x => majorityTurnChecks(x).some(c => c.vote === false));
+    return { kind: "other", turn: first && Number.isSafeInteger(first.turn) ? first.turn : null, pushed: false };
+  }
+
   const tutorTurn = (record, turn) => (record.transcript || []).find(m => m.role === "tutor" && m.turn === turn) || null;
 
   // Evidence for a deterministic failure: what a reviewer needs to confirm it without rereading the whole run.
@@ -1889,7 +1912,7 @@
     return out;
   }
 
-  const api = { parseJsonl, compareVersions, isRunRecord, isBatchFile, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, controlSides, compareControls, CONTROL_STATUS, failureEvidence,
+  const api = { parseJsonl, compareVersions, isRunRecord, isBatchFile, buildDataset, currentScoring, runView, teachingEvidence, majorityTurnChecks, summarize, wilson, standings, wrongTurn, versionKey, tutorVersions, latestVersions, versionTrend, SETUP_PARTS, setupOf, setups, compareSetups, controlSides, compareControls, CONTROL_STATUS, failureEvidence,
     studentChecks, disagreementSummary, costs, tutorEconomy, economyOf, batchInfo, groupBy, itemOf, VERDICTS, ITEMS, NOT_EVALUATION,
     SCHEMA_VERSIONS, isReport, isExpectations, unwrapJson, parseStudentReply, attemptsOf, restartCause, ruleFamily, RULE_FAMILY, transportOf, cacheOf, identityOf,
     parseCheckerLine, reportRun, calibrationOf, calibrationBatches, batchHistory, REVIEW_COLUMNS, reviewIndex,

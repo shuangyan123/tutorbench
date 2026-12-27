@@ -371,7 +371,7 @@ test("sides keep every run: the contract's grouping, a run it cannot place on it
       assert.match(card, lang === "en" ? /the contract cannot prove which setup it belongs to, so it stands alone/u : /现有记录无法证明它属于哪套配置，所以单独保留/u);
       const option = await h.eval("document.querySelector('#cmp-a').selectedOptions[0].textContent");
       assert.match(option, lang === "en" ? /^synthetic-smoke-04 · \d.* · run run-[0-9a-f]{12} · Unassigned$/u : /^synthetic-smoke-04 · \d.* · 运行 run-[0-9a-f]{12} · 归属未确认$/u);
-      assert.equal(await h.eval("document.querySelector('#cmp-a').selectedOptions[0].parentNode.label"), "Dune (synthetic)", "the choice stands under its tutor");
+      assert.equal(await h.eval("document.querySelector('#cmp-a').selectedOptions[0].parentNode.label"), "Dune", "the choice stands under its tutor");
       // The page never parses a side's key: an option names its batch and dates under its tutor, and no two read alike.
       assert.ok(s.options.every(o => /^synthetic-[a-z0-9-]+ · \d/u.test(o)), s.options.join("\n"));
       const alike = await h.call(() => { const all = [...document.querySelectorAll("#cmp-a option")].map(o => o.parentNode.label + "\n" + o.textContent); return all.length - new Set(all).size; });

@@ -4,7 +4,7 @@
 "use strict";
 /* global listJoin, liftPlant, svg, remark, techDetails, $, DROPS, GLASS, M, T, cellButton, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell, foldRest, sideStrip,
   folderWord, foreignFolders, fpText, h3, langName, langShort, newTip, openRun, pairRow, pip, plantKey, plateHead,
-  relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, steady, t, usd, whoOf, wireField */
+  relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, steady, t, usd, whoOf, wireField, answerCalibration, answerLine, cardName, tutorName */
 /* exported twinFields, renderCalibCompare, renderCalibration */
 
 // ---------- Calibration ----------
@@ -21,7 +21,7 @@ function renderCalibration() {
   if (!st.calib) return;
   const c = M.calibrationOf(d, st.calib);
   const box = $("calib");
-  box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "calib-title", text: t("calibTitle") })),
+  box.append(el("header", { class: "sec-head" }, el("div", { class: "title" }, el("h2", { id: "calib-title", text: t("calibTitle") }), st.view === "dossier" ? null : answerLine(answerCalibration(c))),
     list.length > 1 && st.view !== "dossier" ? el("div", { class: "filters" }, select("calib-batch", t("calibBatch"), st.calib, list.map(b => [b.batchId, batchOption(b)]),
       v => { st.calib = v; st.calibSel = null; render(); })) : el("span", { class: "mono muted", text: st.calib })));
   const side = M.calibrationSide(d, c.batchId);
@@ -161,8 +161,9 @@ function studentSpecimen(rec, check) {
   const d = studentData(rec, check), b = el("button", { type: "button", class: "sp " + d.kind, tabindex: "-1", "data-run": rec.runId, "aria-label": studentTip(rec, check, d) });
   const odd = [...d.leaks, ...d.soft].sort((x, y) => x - y);
   b.plant = { d, v: null, seed: GLASS.seedOf(rec.runId), lift: 0, lean: 0, tag: () => el("div", { class: "sp-tag", "aria-hidden": "true" },
-    el("strong", { text: whoOf(rec) }), el("span", { class: "sp-tag-sub", text: langShort(rec.card.lang) + " #" + rec.repeat.index + " · " + rec.card.id }),
+    el("strong", { text: whoOf(rec) }), el("span", { class: "sp-tag-sub", text: langShort(rec.card.lang) + " #" + rec.repeat.index + " · " + cardName(rec.card.id) }),
     el("span", { class: "sp-tag-state" }, pip(d.kind), t(check ? (check.pass ? "sHeadPass" : "sHeadFail") : "sHeadNone")),
+    d.left ? el("span", { class: "sp-tag-sub", text: t("sHeadLeft") }) : null,
     check ? el("span", { class: "sp-tag-sub", text: t("machineRun", { h: check.hard.length, s: check.soft.length, x: check.extraRewrites ?? "—" }) }) : null,
     odd.map(i => el("span", { class: d.leaks.has(i) ? "sp-tag-leak" : "sp-tag-sub", text: studentLeaf(d, i) })),
     d.seeds ? el("span", { class: "sp-tag-sub", text: t("discarded", { n: d.seeds }) }) : null) };
@@ -184,22 +185,22 @@ function twinFields(fields) {
     f.addEventListener("pointerleave", () => lift(f, -1)); f.addEventListener("focusout", () => lift(f, -1));
   }
 }
-function studentKey() {
+function studentKey(anyLeft) {
   return plantKey({ n: 6, student: true, levels: [2, 0, 3, 0, 0, 1], leaks: new Set([3]), soft: new Set([5]), seeds: 2, left: false, kind: "good" }, .42, [
     [t("keyHead"), t("sKeyHeadIs"), "head"], [t("sKeyDash"), t("sKeyDashIs"), 5], [t("sKeyRed"), t("sKeyRedIs"), 3, "crit"], [t("keyStem"), t("sKeyStemIs"), 1.5], [t("keyLeaf"), t("sKeyLeafIs"), 1], [t("sKeySeed"), t("sKeySeedIs"), "seed"]],
-  [["good", t("sHeadPass")], ["fail", t("sHeadFail")], ["bud", t("sHeadNone")]]);
+  [["good", t("sHeadPass")], ["fail", t("sHeadFail")], ["bud", t("sHeadNone")], ...(anyLeft ? [["left", t("sHeadLeft")]] : [])]);
 }
 
 // Plate I: one row per scripted tutor, one column per language, one student specimen per adopted run.
 function renderCalibGroups(c) {
   const box = $("calib-groups"), sup = st.dataset.supersededBy || {};
-  box.append(plateHead("I", "calib-groups-title", t("plateGroups"), studentKey(), null, t("pk_groups")));
+  box.append(plateHead("I", "calib-groups-title", t("plateGroups"), studentKey(c.groups.some(g => g.cells.some(x => x.runs.some(r => r.record.end && r.record.end.reason === "left")))), null, t("pk_groups")));
   if (!c.groups.length) { box.append(el("p", { class: "empty-note", text: t(c.records.length ? "noData" : "noBatchRecords") })); return; }
   const grid = el("div", { class: "cgrid glass", "data-plot": "students", "data-widest": "108", style: "--langs:" + c.langs.length, role: "table", "aria-labelledby": "calib-groups-title" });
   grid.append(el("div", { class: "crow head", role: "row" }, el("span", { role: "columnheader" }), c.langs.map(l => el("span", { role: "columnheader", text: langName(l) }))));
   for (const g of c.groups) {
     grid.append(el("div", { class: "crow" + (g.optional ? " optional" : ""), role: "row" },
-      el("div", { class: "cwho", role: "rowheader" }, el("strong", { text: g.label }), g.purpose ? el("span", { class: "small muted cpurpose", text: remark(g.purpose) }) : null,
+      el("div", { class: "cwho", role: "rowheader" }, el("strong", { text: tutorName(g.label) }), g.purpose ? el("span", { class: "small muted cpurpose", text: remark(g.purpose) }) : null,
         g.optional ? el("span", { class: "small faint", text: t("optionalGroup") }) : null),
       g.cells.map(cell => {
         const field = studentField(cell.runs, "cfield", g.label + " · " + langName(cell.lang));
@@ -239,7 +240,7 @@ function inkMost(c) {
 }
 const inkKey = c => { const most = inkMost(c), mid = Math.max(2, Math.round(most / 4)); return el("p", { class: "ink-key small muted" }, [...new Set([1, mid, most])].map((n, i) => el("span", null, blot(n, most, i + 1), String(n))), el("span", { text: t("inkKey") })); };
 function selectionList(title, entries, onClear) {
-  return el("div", { class: "sel" }, el("div", { class: "sel-head" }, el("strong", { text: title }), el("button", { type: "button", class: "btn-quiet", onclick: onClear }, t("selClear"))),
+  return el("div", { class: "sel-list" }, el("div", { class: "sel-head" }, el("strong", { text: title }), el("button", { type: "button", class: "btn-quiet", onclick: onClear }, t("selClear"))),
     el("ul", null, entries));
 }
 
@@ -291,7 +292,7 @@ function renderCalibDeviations(c) {
   if (!c.deviations.length) { box.append(el("p", { class: "empty-note", text: t("noDeviations") })); return; }
   const ns = [...new Set(c.deviations.filter(x => x.n != null).map(x => x.n))].sort((a, b) => a - b);
   const cols = c.deviations.some(x => x.n == null) ? [...ns, null] : ns;
-  const groups = c.groups.flatMap(g => g.cells.map(cell => ({ tutor: g.tutor, lang: cell.lang, label: g.label + " · " + langShort(cell.lang), runs: cell.runs.length })));
+  const groups = c.groups.flatMap(g => g.cells.map(cell => ({ tutor: g.tutor, lang: cell.lang, label: tutorName(g.label) + " · " + langShort(cell.lang), runs: cell.runs.length })));
   const at = (g, n, kind) => c.deviations.filter(x => x.tutor === g.tutor && x.lang === g.lang && x.n === n && (!kind || x.kind === kind));
   const runsOf = xs => new Set(xs.map(x => x.runId)).size;
   const max = inkMost(c);

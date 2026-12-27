@@ -7,9 +7,9 @@
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrumentFile, letterTutors, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
-  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad */
-/* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, verdictMark,
-  oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut */
+  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName */
+/* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, usdSet, verdictMark,
+  oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut, usdSet */
 
 const M = globalThis.PremiumDashboardModel;
 // Quick find and the import summary (locate.js).
@@ -94,10 +94,14 @@ function otherLanguagePath(pathname, lang, depth) {
   const path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], depth ? parts.slice(parts.length - depth) : []);
   return "/" + path.join("/") + (path.length ? "/" : "");
 }
+// Where there is nothing to point with, the page says to tap.
+const TAPS = window.matchMedia("(hover: none)").matches;
+const TAP_WORDS = [[/指到/gu, "点"], [/悬停(?:查)?看/gu, "点一下看"], [/\bPoint at\b/gu, "Tap"], [/\bpoint at\b/gu, "tap"], [/\bhover for\b/gu, "tap for"]];
 const t = (key, vars) => {
   let s = (T[st.lang] && T[st.lang][key]) ?? T.en[key] ?? key;
+  if (TAPS) for (const [from, to] of TAP_WORDS) s = s.replace(from, to);
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split("{" + k + "}").join(String(v));
-  return s;
+  return vars && st.lang === "en" ? oneOf(s) : s;
 };
 const code = c => {
   if (c == null) return t("split");
@@ -112,10 +116,13 @@ const code = c => {
   return CODES[st.lang][s] ?? CODES.en[s] ?? s;
 };
 const usd = x => (x == null ? "—" : "$" + (x < 1 ? x.toFixed(4) : x.toFixed(2)));
+// A sum that was set, not measured (a budget, a cap): $5.00, $0.025. Two places, and more only where it has them.
+const usdSet = x => { if (typeof x !== "number") return "—"; const [whole, part = ""] = String(Number(x.toFixed(6))).split("."); return "$" + whole + "." + part.padEnd(2, "0"); };
 const usdDiff = x => (x == null ? "—" : (x < 0 ? "−" : "+") + usd(Math.abs(x)));
 const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "medium" }); } catch { return String(iso); } };
 // One of a thing: "1 tutor", where the line's words are written for several. Chinese has one form.
-const oneOf = text => (st.lang === "en" ? text.replace(/\b1 (tutor|card|case|language|position|conversation)s\b/gu, (_, w) => "1 " + w) : text);
+const ONES = /\b1 ((?:other|more|scored|case) )?(batch(?=es\b)|tutor|card|case|language|position|conversation|override|evaluation|version|group|record|dimension|plan|judge|item|file|message|note|probe|turn|call|line|error)(?:e?s)\b/gu;
+const oneOf = text => (st.lang === "en" ? text.replace(ONES, "1 $1$2") : text);
 // A time as one says it: today and yesterday by name, another year's day with its year, to the minute. The second stands in the
 // hover (timed), where a line has room for one.
 const whenShort = iso => {
@@ -546,6 +553,7 @@ function renderPage() {
   renderIntake();
   renderWarnings();
   const hasCalib = !!d && M.calibrationBatches(d).length > 0, hasProbes = !!d && M.probeBatches(d).length > 0;
+  const asked = st.view;
   if (st.view === "calibration" && d && !hasCalib) st.view = "overview";
   if (st.view === "probes" && d && !hasProbes) st.view = "overview";
   if (st.view === "instruments" && d && !(st.inst && st.inst.order.length)) st.view = "overview";
@@ -558,6 +566,8 @@ function renderPage() {
   if (st.view === "desk" && d && !catalogueNow().entries.length) st.view = st.q && st.q.hasData ? "quota" : "overview";
   // A dossier the open data does not have (another folder was opened) gives way to the catalogue.
   if (st.view === "dossier" && d && !dossierEntry()) st.view = "catalogue";
+  // The address follows a view that gave way, so that a copied link opens what was on screen.
+  if (d && !coming && st.view !== asked) window.queueMicrotask(syncHash);
   // The dossier keeps its own filters and picks apart from the other views: swap them before anything reads them.
   if (d) useScope();
   const cv = st.view === "calibration", pv = st.view === "probes";
@@ -568,7 +578,7 @@ function renderPage() {
   const calibCmp = !!d && M.calibrationBatches(d).length >= 2;
   st.cmpBoth = tutorCmp && calibCmp;
   const cmpCalib = calibCmp && (!tutorCmp || st.cmpTab === "calib");
-  const show = { board: st.view === "overview", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
+  const show = { board: st.view === "overview", turns: st.view === "overview", tutor: st.view === "runs", cards: st.view === "overview", value: st.view === "overview", trends: st.view === "overview",
     compare: st.view === "compare" && !cmpCalib, "calib-compare": st.view === "compare" && cmpCalib, attention: st.view === "overview", runs: st.view === "runs", ops: st.view === "checks", calib: cv,
     "calib-groups": cv, "calib-rewrites": cv, "calib-dev": cv, "calib-review": cv, "calib-agree": cv, "calib-int": cv, "calib-usage": cv, probe: pv, "probe-detail": pv,
     "quota-now": st.view === "quota", "quota-where": st.view === "quota", "quota-check": st.view === "quota", instruments: st.view === "instruments",
@@ -589,7 +599,7 @@ function renderPage() {
   if (show.dossier) renderDossier(vs);
   if (show.catalogue) renderCatalogue();
   if (show.desk) renderDesk();
-  if (show.board || show.cards || show.value || show.trends || show.attention) {
+  if (show.board || show.turns || show.cards || show.value || show.trends || show.attention) {
     // Plates I and II compare each tutor's newest version in view; Plate III shows how the versions moved. In a dossier
     // the versions are the batch's own, so a newer version run in another batch never hides this batch's runs.
     const ev = vs.filter(isEval);
@@ -598,6 +608,7 @@ function renderPage() {
     const now = ev.filter(v => { const l = latest.get(v.record.tutor.label); return !l || M.versionKey(v.record) === l.key; });
     const rows = tutorRows(now), keys = letterTutors(rows);
     if (show.board) renderBoard(now, rows, !ev.length && vs.some(v => v.state === "calibration") ? t("onlyCalibration") : t("noData"), keys, latest, now.length < ev.length);
+    if (show.turns) renderTurns(now, rows, keys);
     if (show.cards) renderSpread(now, rows, keys, latest);
     if (show.value) renderValue(now, rows, keys, latest);
     if (show.trends) renderTrend(ev, versions, keys);
@@ -711,7 +722,7 @@ const judgeShort = id => judgeName(id).replace(t("judgeWord"), "");
 const judgeEl = (id, cls) => el("span", { class: "judge-name" + (cls ? " " + cls : ""), "data-tip": judgeName(id) === String(id) ? null : id, text: judgeName(id) });
 // Who a run is: a probe run by its probe (its tutor is a replayed tape with no label), any other by its tutor.
 const colon = () => (st.lang === "zh" ? "：" : ": ");
-const whoOf = r => (r.probe ? r.probe.probeId : r.tutor.label || r.tutor.id);
+const whoOf = r => (r.probe ? r.probe.probeId : tutorName(r.tutor.label || r.tutor.id));
 // What a batch is for: diagnostic, formal calibration or tutor evaluation, from the batch and its report.
 const clsOf = b => M.batchClass(b, st.dataset ? st.dataset.reports.get(b.batchId) : null);
 function whyText(v) {

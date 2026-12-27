@@ -5,7 +5,7 @@
 /* global ODD, RUNS, langWord, flowerMark, focusWord, innerWidth, peekData, readQ, stateWord, timed, kindLabel, judgeEl, judgeName, noteOpened, remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
   kindOf, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, saveFile, secs, shaHex, shortCommit, shortHash, smallTable,
   specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
-  verdictMark, when, whoOf, whyText */
+  verdictMark, when, whoOf, whyText, cardName, tutorName, wholeSentence */
 /* exported SEEN, eventWords, openRun */
 
 // ---------- the reading room ----------
@@ -34,7 +34,7 @@ const SEEN = (() => {
     },
   };
 })();
-// A reading that goes through what waits (Plate V): this one is done, the next one not yet read comes up; after the last
+// A reading that goes through what waits (Plate VI): this one is done, the next one not yet read comes up; after the last
 // the room closes.
 const roomNextUnread = () => { const i = ROOM.seq.indexOf(openRunId), n = ROOM.seq.length; for (let k = 1; k < n; k++) { const id = ROOM.seq[(i + k) % n]; if (!SEEN.has("run:" + id)) return id; } return null; };
 function roomDone() {
@@ -82,7 +82,7 @@ const headOf = (v, size) => { const k = kindOf(v); return flowerMark(v.state ===
 function roomBar(r) {
   const i = ROOM.seq.indexOf(r.runId), n = ROOM.seq.length;
   const step = (by, key, d) => {
-    const v = ROOM.seq[i + by] ? runView(ROOM.seq[i + by]) : null, name = v ? t(key) + colon() + whoOf(v.record) + t("listComma") + v.record.card.id : t(key), head = v ? headOf(v, 38) : null;
+    const v = ROOM.seq[i + by] ? runView(ROOM.seq[i + by]) : null, name = v ? t(key) + colon() + whoOf(v.record) + t("listComma") + cardName(v.record.card.id) : t(key), head = v ? headOf(v, 38) : null;
     return el("button", { type: "button", class: "btn-quiet room-step", disabled: !v, "aria-label": name, "data-tip": name + (by < 0 ? "  ←" : "  →"), onclick: () => roomGo(by) }, by < 0 ? roomIcon(d) : head, by < 0 ? head : roomIcon(d));
   };
   return el("header", { class: "drawer-head room-bar" },
@@ -327,7 +327,7 @@ function peersOf(r) {
     const field = el("div", { class: "field", role: "group", "aria-label": tutor }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), group.sort((a, b) => a.record.repeat.index - b.record.repeat.index).map(v => { const b = specimen(v); if (v.record.runId === ROOM.before) b.classList.add("was"); return b; }));
     field.kinless = true; field.peers = true; wireField(field);
     const ends = ["good", "flawed", "fail", "pending", "unscorable"].map(k => [k, group.filter(v => kindOf(v) === k)]).filter(x => x[1].length);
-    list.append(el("div", { class: "peer" }, el("p", { class: "peer-line" }, el("span", { class: "peer-who", text: tutor }), el("span", { class: "peer-ends" }, ends.map(([k, of]) => el("span", { class: "k-" + k }, kindLabel(of[0]) + " ", el("span", { class: "num", text: String(of.length) }))))), field));
+    list.append(el("div", { class: "peer" }, el("p", { class: "peer-line" }, el("span", { class: "peer-who", text: tutorName(tutor) }), el("span", { class: "peer-ends" }, ends.map(([k, of]) => el("span", { class: "k-" + k }, kindLabel(of[0]) + " ", el("span", { class: "num", text: String(of.length) }))))), field));
   }
   return el("div", { class: "section peers-box" }, el("h3", { text: t("peersTitle") }), list);
 }
@@ -434,7 +434,7 @@ function roomOnward(r) {
   const paint = up => { if (!at || !GLASS.isReady()) return; const { g, dpr } = GLASS.fit(c, W, H); GLASS.draw(g, d, { ...at, dpr, seed, alpha: .62 + .38 * up, k: at.k * (1 + .12 * up), step: at.step * (1 + .12 * up) }); };
   const go = () => { const q = c.getBoundingClientRect(), from = at && q.bottom > 0 && q.top < window.innerHeight ? { x: q.left + at.x, y: q.top + at.y, k: at.k * (1 + .12 * TURN.by / TURN.whole), step: at.step * d.n / Math.max(1, d.turns || d.n), seed, next: true } : "next"; $("drawer").scrollTop = 0; openRun(id, true, null, from); };
   GLASS.whenReady(() => paint(0));
-  const b = el("button", { type: "button", class: "room-onward" + (bare ? " bare" : ""), onclick: go }, bare ? null : c, el("span", { class: "onward-words" }, el("span", { class: "onward-next", text: t("roomNext") }), el("span", { class: "onward-card", text: v.record.card.id }), el("span", { class: "onward-who" }, whoOf(v.record) + " · ", kindLabel(v)),
+  const b = el("button", { type: "button", class: "room-onward" + (bare ? " bare" : ""), onclick: go }, bare ? null : c, el("span", { class: "onward-words" }, el("span", { class: "onward-next", text: t("roomNext") }), el("span", { class: "onward-card", text: cardName(v.record.card.id) }), el("span", { class: "onward-who" }, whoOf(v.record) + " · ", kindLabel(v)),
     el("span", { class: "onward-pull", "aria-hidden": "true" }, el("i"), el("span", { text: t("onwardPull") }))));
   ROOM.onward = { b, paint, go };
   return b;
@@ -502,7 +502,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
   const plantCol = el("div", { class: "room-plant" });
   const title = el("header", { class: "room-title" },
     el("span", { class: "kicker", text: r.batchId + (cal ? " · " + t("cls_" + clsOf(d.batches.find(b => b.batchId === r.batchId) || { batchId: r.batchId, kind: r.batchKind })) : "") }),
-    el("h2", { id: "drawer-title" }, el("span", { class: "room-card", text: r.card.id }), el("span", { class: "sr-only", text: " · " }), el("span", { class: "room-who", text: whoOf(r) })),
+    el("h2", { id: "drawer-title" }, el("span", { class: "room-card", text: cardName(r.card.id) }), el("span", { class: "sr-only", text: " · " }), el("span", { class: "room-who", text: whoOf(r) })),
     el("p", { class: "room-meta" }, langWord(r.card.lang) + " · " + t("repeatOf", { i: r.repeat.index, n: r.repeat.of }) + " · ", el("span", timed(r.createdAt))),
     el("details", { class: "techd", open: !!ROOM.tech, ontoggle: e => { ROOM.tech = e.currentTarget.open; box.classList.toggle("tech", ROOM.tech); } }, el("summary", { text: t("techDetails") }),
       el("p", { class: "mono" }, r.card.id + "@" + r.card.version + (v.olderCard ? " (" + t("olderCard") + ")" : "") + " · " + String(r.card.contentHash).slice(0, 19) + "…"),
@@ -585,7 +585,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
     for (const e of ev) {
       if (e.kind === "leak") sec.append(el("div", { class: "evidence red" }, el("strong", { text: t("leakAt", { t: e.turn }) + " · " + (e.afterFixedTest ? t("leakAfter") : t("leakBefore")) }),
         el("span", { class: "small muted", text: t("tutorSaid") }), el("blockquote", { text: e.tutorText || "" }),
-        e.quotes.map(q => el("div", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: judgeName(q.judgeId), h: q.helpLevel }) + " " }), el("span", { text: "“" + q.evidence + "”" })))));
+        e.quotes.map(q => el("div", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: judgeName(q.judgeId), h: q.helpLevel }) + " " }), el("span", { text: "“" + wholeSentence(q.evidence, e.tutorText) + "”" })))));
       if (e.kind === "student_left") sec.append(el("div", { class: "evidence" }, el("strong", { text: t("leftAt", { n: e.studentMessage, s: e.stage }) }), el("blockquote", { text: e.message || "" })));
       if (e.kind === "unsolved_tutor_fault") sec.append(el("div", { class: "evidence" }, el("strong", { text: t("capFault", { t: e.tutorTurns }) }),
         el("div", { class: "tags" }, e.votes.map(x => el("span", { class: "tag" + (x.tutorFault ? " crit" : ""), "data-tip": x.judgeId, text: judgeName(x.judgeId) + colon() + (x.tutorFault ? t("yes") : t("no")) })))));

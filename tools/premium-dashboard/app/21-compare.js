@@ -14,7 +14,7 @@
 "use strict";
 /* global plateNo, kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
   collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
-  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField */
+  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField, answerCompare, answerLine, cardName, tutorName, wholeSentence */
 /* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, renderCompare, foldRest, sideStrip */
 
 const CX = globalThis.ObservatoryCompare;
@@ -43,9 +43,9 @@ const daySpan = g => dayOf(g.firstAt) + (g.firstAt.slice(0, 10) !== g.lastAt.sli
 // A run id short enough for a list: "run-" and its first 12 characters after it.
 const cmpRunId = id => String(id).replace(/^(run-)?(.{12}).*$/u, "$1$2");
 const cmpIsDemo = () => !!st.source && st.source.demo === "compare";
-const cellLabel = cell => { const [id, lang] = cell.split("/"); return id.replace(/@.*/, "") + " · " + langShort(lang); };
+const cellLabel = cell => { const [id, lang] = cell.split("/"); return cardName(id).replace(/@.*/, "") + " · " + langShort(lang); };
 // With the card's version, where cells of several versions can stand in one list.
-const cellLabelV = cell => { const [id, lang] = cell.split("/"); return id.replace("@", " ") + " · " + langShort(lang); };
+const cellLabelV = cell => { const [id, lang] = cell.split("/"); return cardName(id).replace("@", " ") + " · " + langShort(lang); };
 const cmpStep = (no, text, note, kind) => el("div", { class: "cmp-step plate-part" }, plateNo(no, t("pk_" + kind)), el("h3", { text }),
   note ? el("p", { class: "small muted", text: note }) : null);
 
@@ -194,14 +194,14 @@ function renderCompare() {
   }
   const option = g => {
     const how = CX.grouping(g);
-    return [g.key, says.get(g) + (how === "unassigned" || how === "ambiguous" ? t("cmpOptionRun", { r: cmpRunId(g.views[0].record.runId), g: t("cmpGroup_" + how) }) : ""), g.setup.tutor];
+    return [g.key, says.get(g) + (how === "unassigned" || how === "ambiguous" ? t("cmpOptionRun", { r: cmpRunId(g.views[0].record.runId), g: t("cmpGroup_" + how) }) : ""), tutorName(g.setup.tutor)];
   };
   const rerender = find => steady(() => { clear(box); renderCompare(); relayout(); }, find);
   const A = list.find(g => g.key === st.cmpA), B = list.find(g => g.key === st.cmpB);
 
   // The open book: the two sides, picked and swapped here; then the comparison's status, on a slip across the fold; and
   // only under it what came out. What the conditions are in full follows below.
-  const names = [A, B].map(g => ({ name: g.setup.tutor, sub: g.batches.join(", "), more: [g.setup.tutorPrompt ? promptName(g.setup.tutorPrompt) : null, g.setup.tutorModel].filter(Boolean).join(" · ") }));
+  const names = [A, B].map(g => ({ name: tutorName(g.setup.tutor), sub: g.batches.join(", "), more: [g.setup.tutorPrompt ? promptName(g.setup.tutorPrompt) : null, g.setup.tutorModel].filter(Boolean).join(" · ") }));
   const book = el("div", { class: "book cmp-book" }, cmpPickers("cmp", list.map(option), st.cmpA, st.cmpB, (a, b, swapped) => { if (!swapped) st.cmpCell = null; else st.cmpRun = null; st.cmpA = a; st.cmpB = b; rerender(); }, names));
   box.append(book);
   if (A !== B) box.append(sideStrip(book, ...names));
@@ -210,6 +210,7 @@ function renderCompare() {
   const res = M.compareControls(A.views, B.views, CX.evidenceOf(catalogueNow().entries));
   const chk = CX.checkResult(res), read = CX.reading(res, chk);
   book.append(cmpSlip(res, chk));
+  if (chk.ok) $("compare-title").closest(".title").append(answerLine(answerCompare(res, read)));
   if (chk.ok) { book.append(cmpRates(res, read, A, B)); box.append(el("p", { class: "small muted cmp-heads-note", text: t(res.matched.cells === 1 ? "cmpCommonNoteOne" : "cmpCommonNote", { n: res.matched.cells }) })); }
 
   // I. What is compared: what the records hold for each side.
@@ -262,7 +263,7 @@ function cmpSides(A, B, res, replaced) {
     if (lone) notes.push(t("cmpGroupWhy_" + how, { n: g.ambiguous }));
     if (n) notes.push(t(n === 1 ? "cmpSideReplacedOne" : "cmpSideReplaced", { n }));
     return el("div", { class: "cmp-side " + s.toLowerCase() },
-      el("div", { class: "cmp-side-head" }, el("span", { class: "mk-label " + s.toLowerCase(), text: s }), el("strong", { text: g.setup.tutor })),
+      el("div", { class: "cmp-side-head" }, el("span", { class: "mk-label " + s.toLowerCase(), text: s }), el("strong", { text: tutorName(g.setup.tutor) })),
       el("dl", { class: "kv cmp-kv" },
         el("dt", { text: g.batches.length > 1 ? t("cmpSideBatches", { n: g.batches.length }) : t("cmpSideBatch") }), el("dd", { class: "mono", text: g.batches.join(", ") }),
         el("dt", { text: t("cmpSideTutorId") }), el("dd", { class: "mono", text: ids.join(", ") || "—" }),
@@ -437,8 +438,8 @@ function cmpCases(box, res, A, B, rerender) {
   const m = res.matched, delta = m.delta != null;
   const chart = el("div", { class: "spread cmp glass", role: "table", "aria-label": t("cmpCells", { n: res.cells.length }), "data-plot": "cmp-cells", "data-widest": "74" });
   chart.append(el("div", { class: "srow axis-row", role: "row" }, el("span", { role: "columnheader" }),
-    el("span", { class: "bunch a", role: "columnheader" }, el("span", { class: "mk-label a", text: "A" }), el("span", { text: A.setup.tutor })),
-    el("span", { class: "bunch b", role: "columnheader" }, el("span", { class: "mk-label b", text: "B" }), el("span", { text: B.setup.tutor })),
+    el("span", { class: "bunch a", role: "columnheader" }, el("span", { class: "mk-label a", text: "A" }), el("span", { text: tutorName(A.setup.tutor) })),
+    el("span", { class: "bunch b", role: "columnheader" }, el("span", { class: "mk-label b", text: "B" }), el("span", { text: tutorName(B.setup.tutor) })),
     el("span", { class: "delta", role: "columnheader", text: delta ? "B − A" : "" })));
   // One side of a case: its conversations as a small bunch beside the fold, and how many of the scored ones passed.
   const bunch = (k, s, g, cell, label) => {
@@ -532,7 +533,7 @@ function laneFacts(s, v) {
   if (why) box.append(el("p", { class: "small" }, el("span", { class: "muted", text: t("cmpLaneWhy") + colon() }), why));
   for (const e of M.failureEvidence(v)) {
     if (e.kind === "leak") box.append(el("div", { class: "lane-ev" }, el("strong", { class: "small", text: t("leakAt", { t: e.turn }) + " · " + (e.afterFixedTest ? t("leakAfter") : t("leakBefore")) }),
-      e.quotes.slice(0, 2).map(q => el("p", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: judgeName(q.judgeId), h: q.helpLevel }) + " " }), "“" + q.evidence + "”"))));
+      e.quotes.slice(0, 2).map(q => el("p", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: judgeName(q.judgeId), h: q.helpLevel }) + " " }), "“" + wholeSentence(q.evidence, e.tutorText) + "”"))));
     if (e.kind === "student_left") box.append(el("div", { class: "lane-ev" }, el("strong", { class: "small", text: t("leftAt", { n: e.studentMessage, s: e.stage }) })));
     if (e.kind === "unsolved_tutor_fault") box.append(el("div", { class: "lane-ev" }, el("strong", { class: "small", text: t("capFault", { t: e.tutorTurns }) }),
       el("p", { class: "small", text: e.votes.map(x => judgeName(x.judgeId) + colon() + (x.tutorFault ? t("yes") : t("no"))).join(" · ") })));
