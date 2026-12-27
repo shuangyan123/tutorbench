@@ -380,7 +380,9 @@ function specOf(name, change = () => {}) {
   change(s);
   return JSON.stringify(s, null, 2) + "\n";
 }
-const ready = "!!(st.wb && st.wb.helper && st.wb.helper.hello) && !!document.getElementById('sp-text')";
+// The helper has answered and the page has asked it all it asks by itself: its heartbeat is set last (app/11). The spy starts
+// after that, so what it writes down is what the person's presses asked for.
+const ready = "!!(st.wb && st.wb.helper && st.wb.helper.hello) && st.wb.beat !== undefined && !!document.getElementById('sp-text')";
 async function openHelper(h) {
   await h.until(ready, "the helper", 200);
   await h.eval(SPY);
