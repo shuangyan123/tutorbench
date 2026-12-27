@@ -614,13 +614,17 @@ function secOpen(open) {
 $("secnav-dot").addEventListener("click", () => secOpen(!$("secnav").classList.contains("open")));
 document.addEventListener("pointerdown", e => { if (!$("secnav").contains(e.target)) secOpen(false); });
 // The mouse opens the list on its way to the dot, and the list then lies where the dot was. A press in that same moment and
-// on that same spot was meant for the dot: it leaves the list open and goes nowhere. A press beside it is a choice.
+// on that same spot was meant for the dot: it leaves the list open and goes nowhere. A press beside it is a choice. The moment
+// counts from when the list stands on the screen: on a slow computer that is well after the mouse came, and nobody chooses
+// from a list that is not there yet.
 let secCame = null;
 $("secnav-dot").addEventListener("pointerenter", e => {
-  secCame = e.pointerType === "mouse" && !$("secnav").classList.contains("open") ? { t: e.timeStamp, x: e.clientX, y: e.clientY } : null;
+  const came = secCame = e.pointerType === "mouse" && !$("secnav").classList.contains("open") ? { seen: Infinity, down: 0, x: e.clientX, y: e.clientY } : null;
+  if (came) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { came.seen = window.performance.now(); }));
 });
+$("secnav").addEventListener("pointerdown", e => { if (secCame) secCame.down = e.timeStamp; }, true);
 $("secnav-list").addEventListener("click", e => {
-  if (!e.detail || !secCame || e.timeStamp - secCame.t > 450 || Math.abs(e.clientX - secCame.x) > 26 || Math.abs(e.clientY - secCame.y) > 40) return;
+  if (!e.detail || !secCame || secCame.down - secCame.seen > 450 || Math.abs(e.clientX - secCame.x) > 26 || Math.abs(e.clientY - secCame.y) > 40) return;
   e.preventDefault(); e.stopPropagation(); secOpen(true);
 }, true);
 $("secnav").addEventListener("keydown", e => { if (e.key === "Escape" && $("secnav").classList.contains("open")) { e.stopPropagation(); secOpen(false); $("secnav-dot").focus(); } });

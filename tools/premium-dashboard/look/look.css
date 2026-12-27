@@ -139,6 +139,8 @@ html[data-rail="compact"] .rail-lately { display: none; }
 @supports (appearance: base-select) { .fw select { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; } }
 /* The page's contents at its fore-edge: the name of the plate being read runs down the margin; pointed at, the whole list unfolds. */
 .secnav ol { position: relative; } .secnav:not(.open) { width: 38px; } .secnav button { width: 100%; min-width: 38px; }
+/* Round corners would leave spots between two rows that take no press, one of them where the dot was. */
+.secnav button:not(:focus-visible) { border-radius: 0; }
 .secnav .lab { margin-right: auto; position: static; transform: none; display: none; visibility: visible; opacity: 1; max-width: min(40ch, 46vw); background: none; border: 0; box-shadow: none; padding: 0 16px 0 0; font-size: 15px; color: var(--ink-2); }
 .secnav button[aria-current="true"] .lab, .secnav button:is(:hover, :focus-visible) .lab { color: var(--ink); visibility: visible; }
 .secnav:is(:hover, .open, :has(li button:focus-visible)) { width: auto; }

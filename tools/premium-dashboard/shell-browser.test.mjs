@@ -994,6 +994,21 @@ test("the list of plates is one dot: a press opens it and leaves it open, Escape
       for (const [i, s] of SEC.list.entries()) { const on = list[i].getAttribute("aria-current") === "true", open = SEC.list.find((x, j) => list[j].getAttribute("aria-current") === "true"); if (on !== (Math.abs(s.row - open.row) <= 8)) bad++; }
       return bad; })()`);
     assert.equal(marked, 0, "every plate on the line being read is marked, no other");
+    // On a busy computer the list stands on the screen long after the mouse came: the press is still the dot's.
+    await h.eval("document.getElementById('secnav-dot').addEventListener('pointerenter', () => { for (const t = performance.now(); performance.now() - t < 700;); }, { once: true }); true");
+    await h.click("#secnav-dot");
+    await h.page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 500, y: 500 });
+    await h.page.drawn();
+    assert.deepEqual([...await open(), await h.eval("window.scrollY")], ["true", true, 0], "slow or not, it opens and goes nowhere");
+    // Who has had the list before their eyes and presses then has chosen a plate.
+    await h.eval("document.getElementById('secnav-dot').focus(); true");
+    await h.key("Escape");
+    const at = await h.eval("(b => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 }))(document.getElementById('secnav-dot').getBoundingClientRect())");
+    await h.page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+    await h.page.drawn(); await sleep(700);
+    await h.page.click(at.x, at.y);
+    await h.until("window.scrollY > 0", "the page goes to the plate");
+    assert.equal((await open())[0], "false", "and the list has done its work");
   });
 });
 
