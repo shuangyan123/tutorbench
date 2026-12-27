@@ -80,6 +80,8 @@
   --bar-h: 60px; --bar-edge: var(--bar-h);   /* the bar, and where its lower edge stands: 0 while it is away */
   color-scheme: only light;   /* a light magazine: browsers that darken pages on their own (Android Chrome's auto dark) leave it as designed */
 }
+/* the same grain with twice the points, for a large sharp screen; a phone keeps the light one */
+@media (min-resolution: 1.5dppx) and (min-width: 961px) { :root { --paper: url(assets/light/paper-2x.webp) 0 0 / 300px 300px, #f7f8fc; } }
 /* the earlier glass beads, kept for comparison: #beads */
 :root.beads {
   --bead0: url(assets/beads/bead-0.webp); --bead1: url(assets/beads/bead-1.webp); --bead2: url(assets/beads/bead-2.webp);

@@ -694,6 +694,18 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       const reasons = await page.evaluate(`[...document.querySelectorAll("[data-why]")].filter((reason) => reason.getClientRects().length > 0).map((reason) => reason.dataset.why)`);
       checks += 1;
       if (!judged || reasons.length !== 1 || reasons[0] !== "problem") failures.push(`micro-review ${home}: judging "problem" shows the reasons ${reasons.join(", ") || "(none)"}`);
+      // the pencil goes under all the words of a mark, line by line, and the row of three knows what was said and leads back
+      const strokes = await page.evaluate(`(() => {
+        const talk = document.querySelector("[data-review]:not([hidden])"), lines = [...talk.querySelectorAll("[data-mark]")].filter((mark) => mark.getClientRects().length > 0)
+          .map((mark) => new Set([...mark.getClientRects()].map((r) => Math.round(r.top / 8))).size).reduce((sum, n) => sum + n, 0);
+        return { lines, inks: talk.querySelectorAll(".mr-ink").length, masks: new Set([...talk.querySelectorAll(".mr-pencil mask")].map((mask) => mask.id)).size, done: document.querySelectorAll("[data-student][data-done]").length };
+      })()`);
+      checks += 1;
+      if (strokes.lines === 0 || strokes.inks !== strokes.lines || strokes.masks !== strokes.inks || strokes.done !== 1) failures.push(`micro-review ${home}: ${strokes.inks} strokes (${strokes.masks} masks) for ${strokes.lines} marked lines, ${strokes.done} students marked as judged`);
+      const led = await press('[data-student="2"]') && await page.evaluate(`document.querySelector("[data-review]:not([hidden])").dataset.review`);
+      const back = await press('[data-student="0"]') && await page.evaluate(`document.querySelector("[data-review]:not([hidden])").matches("[data-review=fractions][data-judged]")`);
+      checks += 1;
+      if (led !== "area" || !back) failures.push(`micro-review ${home}: the row of three students leads to ${led} and ${back ? "back" : "not back"}`);
       // the host answers a missing address with the 404 page; this server has no such rule, so the page is written there by hand
       await visit(`${origin}${home}/404.html`, 1);
       await page.evaluate(`fetch(location.pathname).then((r) => r.text()).then((html) => new Promise((done) => {

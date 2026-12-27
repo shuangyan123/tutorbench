@@ -61,7 +61,8 @@
       drawn = a; a.setAttribute("data-on", "");
       said.querySelector("b").textContent = a.getAttribute("data-n");
       var words = said.querySelector(a.lang === "zh-CN" ? "q .zh" : "q .en") || said.querySelector("q");
-      words.textContent = a.textContent;
+      // the words with their marks: a sum in them stays on one line
+      words.replaceChildren.apply(words, Array.from((a.firstElementChild || a).cloneNode(true).childNodes));
     };
     var twin = function () { if (drawn) draw(tubes.filter(function (a) { return a.getAttribute("data-n") === drawn.getAttribute("data-n") && (a.lang === "zh-CN") === zh(); })[0]); };
     var under = function (e) { return e.target.closest(".rn-rack a"); };

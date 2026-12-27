@@ -320,7 +320,7 @@ a.v:hover { color: var(--lead); }
 .wk-fee a:hover { text-decoration-color: currentColor; }
 :root[data-lang="zh"] .wk-fee { font: 400 clamp(17px, 1.6vw, 25px)/1.6 var(--f-text); max-width: 20em; }
 .wk-stage .cx-actions { margin: 0; }
-.wk-cap { margin: auto 0 0; padding-top: 28px; max-width: 24em; font: italic 400 16px/1.4 var(--f-text); color: var(--ink-3); }
+.wk-cap { text-wrap: balance; margin: auto 0 0; padding-top: 28px; max-width: 24em; font: italic 400 16px/1.4 var(--f-text); color: var(--ink-3); }
 :root[data-lang="zh"] .wk-cap { font-style: normal; font-size: 14px; line-height: 1.65; }
 .wk-intro { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px clamp(32px, 6vw, 110px); align-items: end; padding-block: clamp(40px, 5vw, 76px); }
 .wk-lede { margin: 0; max-width: 25em; font: 400 var(--d1)/1.45 var(--f-text); color: var(--ink); }

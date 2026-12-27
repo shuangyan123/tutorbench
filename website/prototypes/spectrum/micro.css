@@ -118,11 +118,27 @@
 .mr-frac > span + span { border-top: 1.5px solid currentColor; padding-top: .08em; min-width: 1.3em; text-align: center; }
 .mr-equation .mr-frac:last-child { color: var(--lead-deep); }
 
-/* ---- the plan for independent review, beside the page's own picture */
+/* ---- the three students in a row, each with a small dial turned to what the reader said */
+.mr-three { padding-bottom: clamp(36px, 4.4vw, 64px); overflow-x: clip; }   /* the canvas of a dial is twice its size */
+.mr-three ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 2.4vw, 40px); }
+.mr-three button { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 16px; align-items: center; box-sizing: border-box; width: 100%; min-height: 100%; padding: 14px 8px 14px 0; border: 0; border-top: var(--rule-3); background: none; color: inherit; text-align: start; cursor: pointer; }
+.mr-three button[aria-current] { border-top: var(--rule-2); }
+.mr-three button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.mr-dial { position: relative; display: block; width: 78px; height: 78px; transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+.mr-three button:hover .mr-dial { transform: rotate(-6deg); }
+.mr-dial canvas { position: absolute; left: -52%; top: -42%; width: 204%; height: 204%; opacity: 0; transition: opacity .4s; pointer-events: none; -webkit-mask: radial-gradient(ellipse 100% 100% at 50% 45%, #000 29%, transparent 39%); mask: radial-gradient(ellipse 100% 100% at 50% 45%, #000 29%, transparent 39%); }
+.mr-dial canvas[data-ready] { opacity: 1; }
+.mr-three-t b { display: block; font: var(--serif-w, 500) var(--d1)/1.2 var(--f-display); color: var(--ink); text-wrap: balance; }
+.mr-three button:hover b { color: var(--lead-deep); }
+.mr-three [data-said] { display: block; margin-top: 4px; font: 400 14px/1.5 var(--f-ui); color: var(--ink-3); }
+.mr-three [data-said] > span:not(.en, .zh) { display: block; }
+.mr-three [data-done] [data-said] { color: var(--lead); }
+@media (forced-colors: active) { .mr-dial { display: none; } .mr-three button { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- the plan for independent review */
 .mr-invite { border-top: var(--rule-2); }
-.mr-invite-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 6vw, 100px); align-items: center; padding-block: clamp(44px, 6vw, 92px); }
-.mr-invite .cover-plate { justify-self: start; }
-.mr-invite .jx-h2 { margin: 0 0 18px; }
+.mr-invite-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 6vw, 100px); align-items: start; padding-block: clamp(44px, 6vw, 92px); }
+.mr-invite .jx-h2 { margin: 0; }
 .mr-invite .jx-p + .jx-p { margin-top: 14px; }
 .mr-fine { margin: 10px 0 0; max-width: 44em; font: 400 14px/1.55 var(--f-ui); color: var(--ink-3); }
 .mr-invite .cx-actions { margin-bottom: 22px; }
@@ -131,7 +147,6 @@
 @media (max-width: 960px) {
   .mr-desk, .mr-after, .mr-invite-in { grid-template-columns: minmax(0, 1fr); }
   .mr-paper { min-height: 0; }
-  .mr-invite .cover-plate { width: min(100%, 320px); }
 }
 /* no margin wide enough: the notes follow the reply, in the order of the marks */
 @media (max-width: 700px) {
@@ -139,9 +154,11 @@
   .mr-notes { position: static; width: auto; max-width: none; margin-top: 18px; padding-top: 14px; border-top: var(--rule-3); display: grid; gap: 5px; }
   .mr-notes li { position: static; }
   .mr-after { gap: 24px; }
+  .mr-three ol { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .mr-said { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .mr-why p, .mr-after, .mr-notes li, .mr-hand { animation: none; } .mr-hand { stroke-dashoffset: 0; } .mr-opt label, }
+@media (prefers-reduced-motion: reduce) { .mr-dial, .mr-dial canvas { transition: none; } }
 :root[data-motion="reduce"] :is(.mr-why p, .mr-after, .mr-notes li, .mr-hand) { animation: none; }
 :root[data-motion="reduce"] .mr-hand { stroke-dashoffset: 0; }
 @media (forced-colors: active) { .mr-opt label:has(input:checked) { outline: 2px solid; outline-offset: -2px; } .mr-ink { fill: CanvasText; } .mr-cells i.a, .mr-cells i.b, .mr-cells i.c { forced-color-adjust: none; } }
@@ -156,3 +173,4 @@
 :root[data-lang="zh"] .mr-said { font-size: var(--d1); line-height: 1.85; font-style: normal; }
 :root[data-lang="zh"] .mr-why p { font-size: 16px; line-height: 1.85; }
 :root[data-lang="zh"] .mr-notes li { font-family: "Zhuque Fangsong", "Noto Serif SC", "Songti SC", serif; font-style: normal; font-size: 18px; line-height: 1.45; }
+:root[data-lang="zh"] .mr-three-t b { font-weight: 600; font-size: 20px; line-height: 1.4; }

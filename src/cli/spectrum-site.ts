@@ -966,12 +966,16 @@ export function breakShortChinese(html: string): string {
 /** A sum, an identity with a number at its end (SHA-256, RESEARCH-001), the last part of a case's name. */
 const TERM = String.raw`(?:\d+(?:[./]\d+)?|\(?[−-]?\d+\)?|\d*[a-z])`;
 const ONE_PIECE = new RegExp(String.raw`(?<![\w/.-])${TERM}(?: ?(?:[+×÷=−≠≥≤]|&[lg]t;) ?${TERM})+(?![\w/])|\b(?:SHA-256|[A-Z]{1,8}-[A-Z]?\d{2,3}|[a-z]+-\d{3}(?:-zh-CN)?|tutor-eval-v[\da-z]+(?:\.[\da-z]+)*(?:@[\da-z]+(?:\.[\da-z]+)*)?)\b`, "gu");
+/** Two words joined by a hyphen: in large type one never ends a line on its hyphen ("Seventy-|eight replies"). */
+const COMPOUND = /(?<![\p{L}\d-])\p{L}{2,12}-\p{L}{2,12}(?![\p{L}\d-])/gu;
 /** Keeps on one line what is read in one breath: a sum, a record's number, a note's mark with the word it hangs on. A dot between two items stays at the end of the first: a line never starts with it.
  * A Chinese number stays with what it counts, and a date with itself: 48 个案例, 2026 年 12 月 7 日. */
 export function keepTogether(html: string): string {
   return html
     .replace(PIECE, (piece, whole: string | undefined, _closing, name: string | undefined) =>
       whole !== undefined || name !== undefined || piece.startsWith("<") ? piece : piece.replace(ONE_PIECE, (found) => (/[ -]/u.test(found) ? `<no-break>${found}</no-break>` : found)).replace(/(?<=\S) · /gu, "\u00a0· ").replace(/(?<=\d) (?=\p{Script=Han})|(?<=\d[ \u00a0]?[年月]|[约第共]) (?=\d)/gu, "\u00a0"))
+    .replace(/<(h[1-4])\b[^>]*>[\s\S]*?<\/\1>|<p class="en ch-first">[\s\S]*?<\/p>/gu, (title) => title.replace(PIECE, (piece, whole: string | undefined, _closing, name: string | undefined) =>
+      whole !== undefined || name !== undefined || piece.startsWith("<") ? piece : piece.replace(COMPOUND, "<no-break>$&</no-break>")))
     .replace(/<code( translate="no")?>(tutor-eval-v[^<\s]{1,16})<\/code>/gu, '<code class="nw"$1>$2</code>')
     .replace(/([^\s<>;])(<a class="fn"[^>]*>[^<]*<\/a>)/gu, '<no-break>$1$2</no-break>');
 }
