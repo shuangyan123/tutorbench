@@ -354,7 +354,7 @@ const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.d
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
 // Its sheet reaches a little over the line's two rules (spill). On a narrower sheet the plants come smaller, so the columns after them stay in sight.
-const BEDS = [[2299, 336, 46, 23, 23], [1600, 226, 42, 17.4, 16.8], [1359, 164, 38, 14, 12.4], [1279, 214, 38, 15, 15], [860, 160, 38, 14, 12.4], [0, 275, 43, 15.5, 14.8]];     // from this width of window: the sheet, a leaf, a turn
+const BEDS = [[2299, 336, 46, 23, 23], [1600, 226, 42, 17.4, 16.8], [1439, 164, 38, 14, 12.4], [1279, 214, 38, 15, 15], [860, 160, 38, 14, 12.4], [0, 275, 43, 15.5, 14.8]];     // from this width of window: the sheet, a leaf, a turn
 // Where the reasons lead (asked for what waits, or for what is worth a look) it steps back.
 const reasonsLead = rf => rf.state === "needs_review" || !!rf.spot;
 const bedSize = () => {

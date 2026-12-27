@@ -901,8 +901,8 @@ table.runs .card .older { display: block; }
 tr.peeked td { background: var(--hover); }
 /* Beside the list: the ruler of its batches, and from a laptop up the conversation pointed at, in a column the list leaves free. */
 .runs-body { display: grid; grid-template-columns: minmax(0, 1fr) 14px; gap: 0 22px; align-items: start; } .runs-body:not(:has(.brule)) { grid-template-columns: minmax(0, 1fr); }
-@media (hover: none), (max-width: 1359px) { .peek { display: none; } tr.peeked td { background: none; } }
-@media (min-width: 1360px) and (hover: hover) { .runs-body { grid-template-columns: minmax(0, 1fr) 14px clamp(228px, 16.6vw, 330px); } .runs-body:not(:has(.brule)) { grid-template-columns: minmax(0, 1fr) clamp(228px, 16.6vw, 330px); } }
+@media (hover: none), (max-width: 1439px) { .peek { display: none; } tr.peeked td { background: none; } }
+@media (min-width: 1440px) and (hover: hover) { .runs-body { grid-template-columns: minmax(0, 1fr) 14px clamp(228px, 16.6vw, 330px); } .runs-body:not(:has(.brule)) { grid-template-columns: minmax(0, 1fr) clamp(228px, 16.6vw, 330px); } }
 @media (min-width: 1900px) and (hover: hover) {
   .runs-body, .runs-body:not(:has(.brule)) { gap: 0 clamp(20px, 1.6vw, 44px); } .runs-body { grid-template-columns: minmax(0, 1fr) 16px clamp(330px, 23vw, 640px); } .runs-body:not(:has(.brule)) { grid-template-columns: minmax(0, 1fr) clamp(330px, 23vw, 640px); }
   @media (max-width: 2299px) { .runs-body { grid-template-columns: minmax(0, 1fr) 16px 19vw; } .runs-body:not(:has(.brule)) { grid-template-columns: minmax(0, 1fr) 19vw; } }
@@ -946,7 +946,7 @@ table.runs thead + .part-head th { padding-top: 16px; } .part-head .n { margin-l
   table.runs th:nth-child(1) { width: 17%; } table.runs th:nth-child(2) { width: 226px; } table.runs th:nth-child(4) { width: 13%; } table.runs th:nth-child(5) { width: 64px; } table.runs th:nth-child(6) { width: 12%; } table.runs th:nth-child(7) { width: 122px; } table.runs .who { width: auto; }
 }
 @media (min-width: 1601px) and (max-width: 2299px) { table.runs th:nth-child(2) { width: 230px; } table.runs th:nth-child(1) { width: 11.4%; } table.runs th:nth-child(4) { width: 17%; } table.runs th:nth-child(5) { width: 118px; } .bed { width: 226px; } table.runs th:nth-child(7) { width: 84px; } table.runs td.when { white-space: normal; line-height: 1.3; } :root:lang(en) table.runs td.end { white-space: normal; line-height: 1.3; } :root:lang(en) table.runs:not(.reasons) th:nth-child(1) { width: 13.8%; } }
-@media (min-width: 1360px) and (max-width: 1600px) {
+@media (min-width: 1440px) and (max-width: 1600px) {
   .bed { width: 164px; } table.runs th:nth-child(1) { width: 152px; } table.runs th:nth-child(2) { width: 176px; } table.runs th:nth-child(4) { width: 126px; } table.runs th:nth-child(5) { width: 68px; } table.runs th:nth-child(6) { width: 104px; } table.runs th:nth-child(7) { width: 69px; }
   table.runs :is(td.who, .card > span:first-child) { font-size: 19px; line-height: 1.25; } table.runs :is(td, th) { padding-inline: 6px; } :root:lang(zh) table.runs td.end:is(td, #x) { white-space: normal; }
 }

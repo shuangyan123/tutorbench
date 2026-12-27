@@ -1319,7 +1319,7 @@ for (const lang of ["en", "zh"]) test(`the list's columns hold their words apart
     await h.sample();
     for (const state of ["all", "needs_review", "other_version"]) {
       await h.eval(`st.view = "runs"; st.runFilter = { state: "${state}", q: "", disagree: false, spot: false, focus: null, transport: false }; render(); true`);
-      for (const width of [1024, 1280, 1440, 1600, 1707, 1899, 1920, 2048, 2299, 2300, 2560]) {
+      for (const width of [1024, 1280, 1366, 1440, 1600, 1707, 1899, 1920, 2048, 2299, 2300, 2560]) {
         await h.page.viewport(width, 900); await h.page.drawn();
         const over = await h.eval(`(() => {
           const boxes = c => { const r = document.createRange(); r.selectNodeContents(c); return [...r.getClientRects(), ...[...c.querySelectorAll("canvas")].map(x => x.getBoundingClientRect())].filter(q => q.width > 1 && q.height > 1); };
@@ -1332,6 +1332,7 @@ for (const lang of ["en", "zh"]) test(`the list's columns hold their words apart
         assert.equal(over, "", `${state} at ${width} px`);
         // Nor does the table reach over the ruler and the plant beside it.
         assert.ok(await h.eval(`[...document.querySelectorAll("#runs .scroll-x")].every(x => x.scrollWidth <= x.clientWidth + 1)`), `the table keeps to its column: ${state} at ${width} px`);
+        assert.ok(await h.eval(`[...document.querySelectorAll("#runs td.who")].slice(0, 40).every(x => x.offsetWidth >= 90)`), `a tutor's name has its room: ${state} at ${width} px`);
       }
     }
   });
