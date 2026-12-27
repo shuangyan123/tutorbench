@@ -32,9 +32,12 @@
     if (s.go) b.textContent = zh ? "带我去" : "Take me there";
     p.appendChild(el("b", "", words[0])); p.appendChild(document.createTextNode(" " + words[1])); b.type = "button";
     b.addEventListener("click", function () { if (s.go) window.location.hash = "#overview"; else if (s.next) show(i + 1); else end(); });
-    note.appendChild(p); note.appendChild(b); [ring, lead, note].forEach(function (n) { host.appendChild(n); });
+    note.appendChild(p); note.appendChild(b);
+    if (s.go) { var no = el("button", "gd-no", zh ? "不用带我看" : "Skip the tour"); no.type = "button"; no.addEventListener("click", end); note.appendChild(no); }
+    [ring, lead, note].forEach(function (n) { host.appendChild(n); });
     var from = target.getBoundingClientRect();
-    if (!s.bar && (from.top < 80 || from.bottom > window.innerHeight - 170)) target.scrollIntoView({ block: "center" });
+    // on a phone a tutor's row slides sideways: the plant the note is about is brought into sight both ways
+    if (!s.bar && (from.top < 80 || from.bottom > window.innerHeight - 170 || from.left < 20 || from.right > document.documentElement.clientWidth - 20)) target.scrollIntoView({ block: "center", inline: "center" });
     (function place() {
       if (!note) return;
       var r = target.getBoundingClientRect(), W = note.offsetWidth, H = note.offsetHeight, w = document.documentElement.clientWidth, h = window.innerHeight, pad = s.round ? 7 : 5;
@@ -62,11 +65,18 @@
   function plate() { return document.querySelector("#board button.sp.fail"); }
   // the tool draws a view after its address changes
   function begin(tries) {
-    var here = window.location.hash.slice(1).split("?")[0];
-    if (step > 0) return;
+    var here = page.getAttribute("data-view");
+    if (step > 0 || !drawer.hidden) return;
     if (here !== "overview" && here !== "desk") { clear(); return; }
     if (here === "overview" ? plate() : DOOR.find()) show(here === "overview" ? 0 : -1); else if (tries) window.setTimeout(function () { begin(tries - 1); }, 150);
   }
-  window.addEventListener("hashchange", function () { if (step < 1 && window.location.hash.indexOf("run=") < 0) window.setTimeout(function () { begin(20); }, 60); });
+  // Which view is open stands on the page itself. The address says it too, but a press in the rail changes it without a hashchange.
+  var page = document.documentElement, view = page.getAttribute("data-view");
+  new MutationObserver(function () {
+    var now = page.getAttribute("data-view");
+    if (now === view) return;
+    view = now;
+    if (step < 1) { clear(); window.setTimeout(function () { begin(20); }, 60); }
+  }).observe(page, { attributes: true, attributeFilter: ["data-view"] });
   if (document.readyState === "complete") begin(60); else window.addEventListener("load", function () { begin(60); });
 })();
