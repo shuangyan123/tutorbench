@@ -642,7 +642,7 @@
   var texts = rows.map(function (row) { return window.Words.fold(row.getAttribute("data-text") || ""); });
   var groups = Array.prototype.slice.call(body.querySelectorAll("tr.grp"));
   var counts = document.querySelectorAll("[data-n]");
-  var none = document.querySelector(".b-none");
+  var none = document.querySelector(".b-none"), wider = none && none.querySelector("[data-ax-reset]"), elsewhere = 0;
 
   function run() {
     var said = window.Words.pick(texts, search.value);
@@ -671,12 +671,21 @@
     });
     Array.prototype.forEach.call(counts, function (n) { n.textContent = String(shown); });
     if (none) none.hidden = shown > 0;
+    // nothing here: the way on is the same words on every shelf, or, where nobody has them, no words
+    elsewhere = shown ? 0 : said.filter(Boolean).length;
+    if (wider) wider.textContent = zh() ? (elsewhere ? "全部档案里有 " + elsewhere + " 条，看看" : "清空搜索") : (elsewhere ? "Show the " + elsewhere + " in all records" : "Clear the search");
     keepInAddress({ q: search.value.trim(), type: type.value, shelf: shelf.value, order: order.value === "type" ? "" : order.value });
   }
   rows.forEach(function (row, i) { row.setAttribute("data-i", String(i)); });
   [search, type, shelf, order].forEach(function (control) {
     control.addEventListener("input", run);
     control.addEventListener("change", run);
+  });
+
+  if (wider) wider.addEventListener("click", function () {
+    if (elsewhere) { type.value = ""; shelf.value = ""; } else search.value = "";
+    run();
+    search.focus();
   });
 
   // the placeholder and the options follow the page language

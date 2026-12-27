@@ -225,7 +225,8 @@
 :is(.dc-note, .dc-more) a:hover { text-decoration-color: currentColor; }
 .dc-empty { margin: 28px 0 0; font: italic 400 20px/1.4 var(--f-text); color: var(--ink-2); }
 :root[data-lang="zh"] .dc-empty { font-style: normal; font-size: 18px; }
-.dc-empty[hidden] { display: none; }
+:is(.dc-empty, .dc-groups)[hidden] { display: none; }
+.dc-empty p { margin: 0 0 16px; }
 
 /* the three parts the ways lead to */
 .dc-sec { display: grid; grid-template-columns: minmax(0, .52fr) minmax(0, 1fr); gap: 20px clamp(32px, 5vw, 88px); align-items: start; padding-block: clamp(40px, 5vw, 80px); scroll-margin-top: calc(var(--bar-h) - 8px); }

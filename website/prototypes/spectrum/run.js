@@ -129,7 +129,7 @@
     var entries = Array.prototype.slice.call(docs.querySelectorAll("[data-doc-entry]"));
     var texts = entries.map(function (entry) { return window.Words.fold(entry.getAttribute("data-doc-search") || ""); });
     var status = docs.querySelector("[data-doc-status]");
-    var empty = docs.querySelector("[data-doc-empty]");
+    var empty = docs.querySelector("[data-doc-empty]"), wider = docs.querySelector("[data-doc-wider]"), elsewhere = 0;
     var active = "all";
     // the index: pointing at an entry, or reaching it with Tab, opens the line about it; one is always open in
     // each group, so the page keeps its height (run.css does this only with a mouse; on touch all lines show)
@@ -159,9 +159,10 @@
         var all = visible === entries.length && active === "all" && !q;
         var k = all ? "all" : "f";
         // a published page carries one language only, so each span is looked up by its own class
-        var en = status.querySelector(".en"), zh = status.querySelector(".zh");
-        if (en) en.textContent = fill(status.getAttribute("data-tpl-" + k + "-en"), visible);
-        if (zh) zh.textContent = fill(status.getAttribute("data-tpl-" + k + "-zh"), visible);
+        ["en", "zh"].forEach(function (l) {
+          var said = status.querySelector("." + l);
+          if (said) said.textContent = fill(status.getAttribute("data-tpl-" + k + "-" + l), visible);
+        });
       }
       groups.forEach(function (group) {
         var shown = group.items.filter(function (li) { return !li.hidden; });
@@ -169,6 +170,10 @@
         if (shown.length) open(group, shown.indexOf(group.open) === -1 ? shown[0] : group.open);
       });
       if (empty) empty.hidden = visible !== 0;
+      if (sheet) sheet.hidden = visible === 0;
+      // nothing here: the way on is the same words in every category, or, where no document has them, no words
+      elsewhere = visible ? 0 : said.filter(Boolean).length;
+      if (wider) wider.textContent = zh() ? (elsewhere ? "全部文档里有 " + elsewhere + " 条，看看" : "清空搜索") : (elsewhere ? "Show the " + elsewhere + " in all documents" : "Clear the search");
       if (clear) clear.hidden = q.length === 0;
       // the address keeps the category and the search, so a reload or a shared link shows the same list
       if (window.history && window.history.replaceState) {
@@ -179,12 +184,16 @@
         try { window.history.replaceState(window.history.state, "", location.pathname + (query ? "?" + query : "") + location.hash); } catch { /* sandboxed viewers */ }
       }
     };
-    filters.forEach(function (b) {
-      b.addEventListener("click", function () {
-        active = b.getAttribute("data-doc-category") || "all";
-        filters.forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); });
-        update();
-      });
+    var pick = function (b) {
+      active = b.getAttribute("data-doc-category") || "all";
+      filters.forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); });
+      update();
+    };
+    filters.forEach(function (b) { b.addEventListener("click", function () { pick(b); }); });
+    if (wider) wider.addEventListener("click", function () {
+      if (!elsewhere) field.value = "";
+      pick(filters[0]);
+      field.focus();
     });
     field.addEventListener("input", update);
     if (clear) clear.addEventListener("click", function () { field.value = ""; update(); field.focus(); });

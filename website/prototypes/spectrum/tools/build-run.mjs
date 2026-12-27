@@ -428,7 +428,7 @@ function docsPage() {
       ${Object.entries(CATS).map(indexGroup).join("\n      ")}
       <aside class="dc-note">${biP("p", "", `A file opens on GitHub, and it is the authority for contracts, commands and status. If this page and a file disagree, the file is right. <a href="${GITHUB}" rel="noreferrer">The whole repository</a>`, `文件会在 GitHub 打开，契约、命令和状态都以文件为准。这一页和文件说得不一样时，文件是对的。<a href="${GITHUB}" rel="noreferrer">整个仓库</a>`)}</aside>
     </div>
-    <p class="dc-empty" data-doc-empty role="status" hidden>${biE("No documentation matches this search and category.")}</p>
+    <div class="dc-empty" data-doc-empty hidden>${biPE("p", "", "No documentation matches this search and category.").replace("<p", `<p role="status"`)}<button type="button" class="text-link" data-doc-wider></button></div>
   </section>
 
   <section class="wrap dc-sec" id="quickstart" aria-labelledby="quickstart-title">
