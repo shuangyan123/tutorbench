@@ -41,6 +41,8 @@
 .ab-say a:hover { color: var(--lead); }
 :root[data-lang="zh"] .ab-plate figcaption { font-style: normal; font-size: 14px; }
 :root[data-lang="zh"] .ab-say p { line-height: 1.75; }
+/* the words are as tall as ever while the picture shrinks: they go down to the caption's place, off the glass */
+@media (min-width: 861px) and (max-width: 1240px) { .ab-plate figcaption { display: none; } .ab-say { bottom: 17.6vw; } }
 @media (max-width: 860px) {
   .ab-head .essay-title { margin-inline: var(--gutter); font-size: clamp(44px, 11.6vw, 92px); }
   .ab-head .essay-title .en br { display: none; }
@@ -113,6 +115,7 @@
 .ab-faq article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px clamp(18px, 3vw, 44px); padding: 24px 0 26px; border-bottom: var(--rule-3); }
 .ab-faq h3 { margin: 0; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: var(--d3); line-height: 1.1; text-wrap: balance; }
 .ab-faq p { margin: 0; font: 400 16px/1.6 var(--f-ui); color: var(--ink-2); }
+.ab-faq .ab-on { margin-top: 14px; }
 .ab-nobr { white-space: nowrap; }
 .ab-status-h { font: var(--serif-w, 500) clamp(38px, 4.6vw, 68px)/1.12 var(--f-display); margin: 0 0 14px; }
 
@@ -312,6 +315,7 @@ a.v:hover { color: var(--lead); }
 .wk-stage > .wrap { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; padding-top: calc(var(--bar-h) + clamp(36px, 6.4svh, 84px)); padding-bottom: 28px; }
 .wk-title { margin: 0; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(56px, min(11vw, 18.4svh), 214px); line-height: .87; letter-spacing: -.028em; color: var(--ink); }
 .wk-title .nw, .wk-title em { display: block; width: max-content; max-width: 100%; }
+@media (min-width: 861px) and (max-width: 1180px) { :root[data-lang="zh"] .wk-title { font-size: min(16svh, (47.2vw - var(--gutter) - 32px) / 5.4) !important; } }   /* beside the picture, not up against it */
 .wk-title em { font-style: italic; }
 :root[data-lang="zh"] .wk-title { font-weight: 600; font-size: clamp(40px, min(9.4vw, 16svh), 176px); line-height: 1.14; letter-spacing: 0; }
 :root[data-lang="zh"] .wk-title em { font-style: normal; color: var(--lead); }

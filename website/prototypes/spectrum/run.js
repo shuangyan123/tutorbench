@@ -1,4 +1,4 @@
-/* global document, window, navigator, location, URLSearchParams, CustomEvent */
+/* global document, window, location, URLSearchParams */
 // Run and Docs pages of the Spectrum prototype. A port of the live site.js handlers (run console tabs
 // and copy buttons; docs search, category filters and the reference count), made bilingual: labels
 // and status lines carry both languages, and attributes swap with the language toggle.
@@ -17,39 +17,6 @@
   }
   applyAttrs();
   document.addEventListener("langchange", applyAttrs);
-
-  /** copy a text and say so: on the button, and to a screen reader */
-  function write(value, done) {
-    var fallback = function () {
-      var area = document.createElement("textarea"), ok;
-      area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
-      document.body.appendChild(area); area.select();
-      try { ok = document.execCommand("copy"); } catch { ok = false; }
-      area.remove(); done(ok);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(function () { done(true); }, fallback);
-    else fallback();
-  }
-  // the words that were copied light up where they stand (spectrum.js, "copied")
-  function lit(what) { Array.prototype.forEach.call(what, function (el) { document.dispatchEvent(new CustomEvent("copied", { detail: el })); }); }
-  function copyFrom(button, value, from) {
-    var labels = button.querySelectorAll("[data-copy-label]");
-    if (!button.said) button.said = [labels[0].textContent, labels[1].textContent];
-    var active = document.activeElement === button;
-    write(value, function (ok) {
-      if (active) button.focus({ preventScroll: true });
-      if (ok) lit(from);
-      labels[0].textContent = ok ? "Copied" : "Copy failed";
-      labels[1].textContent = ok ? "已复制" : "复制失败";
-      var said = document.querySelector("[data-run-said]");
-      if (said) said.textContent = labels[zh() ? 1 : 0].textContent;
-      window.clearTimeout(button.back);
-      button.back = window.setTimeout(function () {
-        labels[0].textContent = button.said[0]; labels[1].textContent = button.said[1];
-        if (said) said.textContent = "";
-      }, 1800);
-    });
-  }
 
   /* ---- the rack: pointing at a tube draws it out, and what its student says is set below the picture */
   var rack = document.querySelector("[data-rack]");
@@ -115,7 +82,7 @@
         var all = b.getAttribute("data-copy-run") === "all";
         var from = b.closest(all ? "[data-run-panel]" : "li");
         var code = from.querySelectorAll(all ? "ol pre code" : "pre code");
-        copyFrom(b, Array.prototype.map.call(code, typed).join("\n"), code);
+        window.Copy.press(b, Array.prototype.map.call(code, typed).join("\n"), code);
       });
     });
   }
@@ -127,7 +94,7 @@
     record.hidden = false;
     record.addEventListener("click", function () {
       var lang = zh() ? "data-zh" : "data-en";
-      copyFrom(record, [zh() ? "TutorBench 运行记录" : "TutorBench run record"].concat(Array.prototype.map.call(form.querySelectorAll("input"), function (box) {
+      window.Copy.press(record, [zh() ? "TutorBench 运行记录" : "TutorBench run record"].concat(Array.prototype.map.call(form.querySelectorAll("input"), function (box) {
         return "- [" + (box.checked ? "x" : " ") + "] " + box.getAttribute(lang) + (zh() ? "：" : ": ");
       })).join("\n") + "\n", form.querySelectorAll("label"));
     });
@@ -146,15 +113,10 @@
 
   /* ---- docs: a copy button on each command block, as on the run console */
   Array.prototype.forEach.call(document.querySelectorAll("[data-copy-code]"), function (button) {
-    var labels = button.querySelectorAll("[data-copy-label]");
-    var say = function (en, zhText) { if (labels[0]) labels[0].textContent = en; if (labels[1]) labels[1].textContent = zhText; };
     button.addEventListener("click", function () {
       var sheet = button.closest(".ops");
       var code = sheet && sheet.querySelector("pre code");
-      if (!code) return;
-      var done = function (ok) { if (ok) lit([code]); say(ok ? "Copied" : "Copy failed", ok ? "已复制" : "复制失败"); window.setTimeout(function () { say("Copy", "复制"); }, 1800); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent || "").then(function () { done(true); }, function () { done(false); });
-      else done(false);
+      if (code) window.Copy.press(button, code.textContent || "", [code]);
     });
   });
 

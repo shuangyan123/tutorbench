@@ -59,6 +59,8 @@ details + .m-links { margin-top: 26px; }
   .mo-title { font-size: clamp(46px, 15.4vw, 104px); }
   .mo-t { padding-bottom: 30px; }
 }
+/* a low window (a laptop, or a page enlarged to 200%): the sum stands in the sky, clear of the blocks */
+@media (min-width: 861px) and (max-height: 640px) { .mo-sum { top: 19%; } }
 @media (prefers-reduced-motion: reduce) { .mo { height: auto; } .mo-pin { position: relative; } }
 :root[data-motion="reduce"] .mo { height: auto; }
 /* on paper: the title, then the blocks as they stand wrung together */

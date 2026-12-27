@@ -563,18 +563,58 @@
   });
   function copied(what) { document.dispatchEvent(new CustomEvent("copied", { detail: what })); }
 
+  // Every Copy button of the site goes through here (this file, run.js): it writes the text, lights it up where
+  // it stands, and says so on the button and to a screen reader. A published page carries one language only, so
+  // a label is known by its class, never by its place among the labels.
+  window.Copy = (function () {
+    var told = null;
+    function write(text, done) {
+      var older = function () {
+        var area = document.createElement("textarea"), ok;
+        area.value = text; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+        document.body.appendChild(area); area.select();
+        try { ok = document.execCommand("copy"); } catch { ok = false; }
+        area.remove(); done(ok);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, older);
+      else older();
+    }
+    function tell(words) {
+      if (!told) { told = document.createElement("p"); told.className = "visually-hidden"; told.setAttribute("role", "status"); document.body.appendChild(told); }
+      window.setTimeout(function () { told.textContent = words; }, 50);   // a new region is heard only when its words come after it
+    }
+    function say(button, ok) {
+      var labels = Array.prototype.slice.call(button.querySelectorAll(".en, .zh"));
+      if (!button.words) {
+        button.words = labels.map(function (l) { return Array.prototype.slice.call(l.childNodes); });
+        button.style.minWidth = button.getBoundingClientRect().width + "px";   // a shorter word leaves everything beside it in place
+      }
+      labels.forEach(function (l) { l.textContent = l.classList.contains("zh") ? (ok ? "已复制" : "复制失败") : (ok ? "Copied" : "Copy failed"); });
+      tell(lang() === "zh" ? (ok ? "已复制" : "复制失败") : (ok ? "Copied" : "Copy failed"));
+      window.clearTimeout(button.back);
+      button.back = window.setTimeout(function () {
+        labels.forEach(function (l, i) { l.textContent = ""; button.words[i].forEach(function (n) { l.appendChild(n); }); });
+        button.words = null; button.style.minWidth = "";
+        tell("");
+      }, 1800);
+    }
+    return {
+      /** button: the one pressed; text: what to copy; from: the elements whose words these are */
+      press: function (button, text, from) {
+        var active = document.activeElement === button;
+        write(text, function (ok) {
+          if (active) button.focus({ preventScroll: true });
+          if (ok) Array.prototype.forEach.call(from || [], copied);
+          say(button, ok);
+        });
+      },
+    };
+  })();
+
   var copyBtn = document.querySelector("[data-copy]");
   if (copyBtn) copyBtn.addEventListener("click", function () {
     var codes = Array.prototype.slice.call(document.querySelectorAll("[data-term] code"));
-    var text = codes.map(function (c) { return c.textContent; }).join("\n");
-    var en = copyBtn.querySelector(".en"), zh = copyBtn.querySelector(".zh"), was = [en.textContent, zh.textContent];
-    var done = function () {
-      codes.forEach(copied);
-      en.textContent = "Copied"; zh.textContent = "已复制";
-      setTimeout(function () { en.textContent = was[0]; zh.textContent = was[1]; }, 1800);
-    };
-    if (was[0] === "Copied") return;
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done); else done();
+    window.Copy.press(copyBtn, codes.map(function (c) { return c.textContent; }).join("\n"), codes);
   });
 
   /* ------------------------------------------------------------ 7 reading aids
@@ -795,19 +835,13 @@
 
   // 7e2 a citation's Copy button copies the citation in the language on screen
   Array.prototype.forEach.call(document.querySelectorAll("[data-copy-from]"), function (b) {
-    var labels = b.querySelectorAll("[data-copy-label]");
-    var say = function (en, zh) { if (labels[0]) labels[0].textContent = en; if (labels[1]) labels[1].textContent = zh; };
     b.addEventListener("click", function () {
       var from = document.getElementById(b.getAttribute("data-copy-from"));
-      if (!from || !navigator.clipboard || !navigator.clipboard.writeText) return;
+      if (!from) return;
       var shown = from.cloneNode(true);
       Array.prototype.forEach.call(shown.querySelectorAll(lang() === "zh" ? ".en" : ".zh"), function (n) { n.remove(); });
       // a citation is one line of text; a command keeps its lines
-      navigator.clipboard.writeText(from.tagName === "CODE" ? from.textContent : shown.textContent.replace(/\s+/g, " ").trim()).then(function () {
-        copied(from);
-        say("Copied", "已复制");
-        setTimeout(function () { say("Copy", "复制"); }, 1800);
-      }, function () { say("Copy failed", "复制失败"); });
+      window.Copy.press(b, from.tagName === "CODE" || from.querySelector("pre") ? shown.textContent.trim() : shown.textContent.replace(/\s+/g, " ").trim(), [from]);
     });
   });
 

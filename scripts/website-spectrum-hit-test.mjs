@@ -16,6 +16,7 @@
 //     scroll-padding (the sections are laid out lazily, so a jump used to land kilopixels off);
 //   - the case library opens on the page's own language, and one click shows every case;
 //   - the bar's search button opens the search, typed words list pages, and Enter opens the first;
+//   - every Copy button hands over its text and says so in the language of the page;
 //   - reading pages hold 200% text at 640 and 1280 px too, and a reload keeps the reader's place;
 //   - versions, file names and units never show in capitals; the home legend and the Archive's
 //     unchosen shelves keep their contrast, and so do the labels on pill buttons; an open phone
@@ -45,7 +46,7 @@ import { fileURLToPath } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "./website-browser.mjs";
 import { serve } from "./website-hit-test.mjs";
 
-/* global NodeFilter, document, getComputedStyle, innerWidth, requestAnimationFrame, scrollTo, scrollY, location */
+/* global NodeFilter, addEventListener, document, navigator, getComputedStyle, innerWidth, requestAnimationFrame, scrollTo, scrollY, location */
 
 function scaleText(factor) {
   const all = [...document.querySelectorAll("body, body *")];
@@ -371,6 +372,61 @@ function holdSearchIndex() {
   return true;
 }
 
+/** Open the search sheet. */
+async function openSearch() {
+  document.querySelector("[data-search-open]").click();
+  for (let i = 0; i < 50 && !document.querySelector("dialog.srch[open] input"); i += 1) await new Promise((done) => setTimeout(done, 50));
+  return Boolean(document.querySelector("dialog.srch[open] input"));
+}
+
+/** Type words into the open search sheet; the addresses it lists for them, once it has said what it found. */
+async function searchFor(words) {
+  const input = document.querySelector("dialog.srch input"), status = document.querySelector(".srch-status"), before = status.textContent;
+  input.value = words;
+  input.dispatchEvent(new globalThis.Event("input", { bubbles: true }));
+  for (let i = 0; i < 60; i += 1) {
+    await new Promise((done) => setTimeout(done, 100));
+    if (i > 2 && status.textContent !== before && !/Searching|正在搜索/u.test(status.textContent)) break;
+  }
+  return [...document.querySelectorAll(".srch-list a[data-hit]")].map((a) => a.getAttribute("href"));
+}
+
+/** Whether a word stands inside the window. */
+function wordOnScreen(word) {
+  const walker = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const at = walker.currentNode.data.indexOf(word);
+    if (at === -1) continue;
+    const range = document.createRange();
+    range.setStart(walker.currentNode, at);
+    range.setEnd(walker.currentNode, at + word.length);
+    const box = range.getBoundingClientRect();
+    if (box.height > 0 && box.top >= 0 && box.bottom <= document.documentElement.clientHeight) return true;
+  }
+  return false;
+}
+
+/** Press every Copy button of the page: each must hand over some text and say so in the language of the page,
+ *  then (with `back`) say its own words again. The faults, in words. */
+async function pressCopies(back) {
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const faults = [], given = [];
+  addEventListener("error", (event) => faults.push(event.message));
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => { given.push(text); } } });
+  const buttons = [...document.querySelectorAll("[data-copy], [data-copy-run], [data-copy-code], [data-copy-from], [data-copy-form]")];
+  const done = document.documentElement.lang === "en" ? "Copied" : "已复制";
+  const own = buttons.map((button) => button.innerHTML);
+  buttons.forEach((button) => button.click());
+  await wait(80);
+  buttons.forEach((button) => { if (button.textContent.trim() !== done) faults.push(`says "${button.textContent.trim()}" after a press`); });
+  if (given.length !== buttons.length || given.some((text) => !text.trim())) faults.push(`${buttons.length} buttons handed over ${given.filter((text) => text.trim()).length} texts`);
+  if (back) {
+    await wait(1900);
+    buttons.forEach((button, i) => { if (button.innerHTML !== own[i]) faults.push(`says "${button.textContent.trim()}" when it has rested`); });
+  }
+  return { count: buttons.length, faults };
+}
+
 /** Wait for the search sheet to list results; the first result's address and the sheet's state. */
 async function searchResults() {
   const dialog = document.querySelector("dialog.srch");
@@ -530,6 +586,51 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       await page.send("Input.insertText", { text: "qzxvkj" });
       await stays("nothing found");
     }
+    // Every Copy button copies and says so.
+    for (const path of ["/", "/run/", "/docs/", "/data/", "/observatory/", "/issues/1/", "/data/cases/fraction-misconception-001/"]) {
+      for (const url of [path, `/zh-cn${path === "/" ? "/" : path}`]) {
+        await visit(origin + url, 1);
+        const { count, faults } = await page.call(pressCopies, path === "/run/");
+        checks += count;
+        if (count === 0) failures.push(`copy ${url}: no Copy button`);
+        for (const fault of new Set(faults)) failures.push(`copy ${url}: ${fault}`);
+      }
+    }
+    // The search knows other forms of a word, a question written as a sentence, a word typed wrong and the other language's words.
+    await page.viewport(1440, 900);
+    for (const [path, asked] of [
+      ["/", { license: "/docs/", socratic: "/blog/stop-answering-me-with-questions/", datasets: "/data/", "how do I run it": "/run/", misconseption: "/data/cases/" }],
+      ["/zh-cn/", { 许可证: "/zh-cn/docs/", 苏格拉底: "/zh-cn/blog/stop-answering-me-with-questions/", 怎么收费: "/zh-cn/work-with-us/", scaffolding: "/zh-cn/data/cases/" }],
+    ]) {
+      await visit(origin + path, 1);
+      await page.call(openSearch);
+      for (const [words, wanted] of Object.entries(asked)) {
+        const listed = await page.call(searchFor, words);
+        checks += 1;
+        if (!listed.some((href) => href.startsWith(wanted))) failures.push(`search ${path}: "${words}" does not list ${wanted} (${listed.slice(0, 3).join(", ") || "nothing"})`);
+      }
+    }
+    // A result found in a page's text opens at those words.
+    await visit(`${origin}/`, 1);
+    await page.call(openSearch);
+    const deep = (await page.call(searchFor, "reliability")).find((href) => href.startsWith("/charter/#:~:text="));
+    checks += 1;
+    if (!deep) failures.push('search /: "reliability" has no result that opens at the word in the Charter');
+    else {
+      await page.navigation(() => page.evaluate(`document.querySelector('.srch-list a[href="${deep}"]').click()`));
+      await new Promise((done) => setTimeout(done, 1200));
+      const found = await page.call(wordOnScreen, "reliability");
+      checks += 1;
+      if (!found) failures.push(`search: ${deep} did not open at its words`);
+    }
+    // What a reader unfolded stays unfolded after a reload and in the other language.
+    await visit(`${origin}/archive/research-001/`, 1);
+    await page.evaluate("document.querySelectorAll('main details')[2].open = true");
+    await page.navigation(() => page.evaluate("location.reload()"));
+    await page.settled();
+    const again = await page.evaluate("[...document.querySelectorAll('main details')].map((d) => Number(d.open)).join('')");
+    checks += 1;
+    if (!/^0010*$/u.test(again)) failures.push(`folds /archive/research-001/: after a reload the parts stand ${again}`);
     // 200% text on reading pages, at a narrow laptop and a wide screen (the 320 px pass above covers phones).
     for (const width of [640, 1280]) {
       await page.viewport(width, 800);
@@ -666,6 +767,8 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     for (const [url, check, label] of [
       ["/archive/all/?type=question&order=date", "document.getElementById('ax-type').value === 'question' && document.getElementById('ax-order').value === 'date' && [...document.querySelectorAll('.b-reg tr[data-type]')].filter((r) => !r.hidden).every((r) => r.dataset.type === 'question')", "register type and order"],
       ["/archive/questions/?shelf=learn", "document.querySelector('.ax-filter button[data-shelf=\"learn\"]').getAttribute('aria-pressed') === 'true' && [...document.querySelectorAll('.ax-q')].filter((q) => !q.hidden).every((q) => (' ' + q.dataset.shelves + ' ').includes(' learn '))", "question shelf"],
+      ["/zh-cn/data/cases/?q=%E6%95%B0%E5%AD%A6", "((shown) => shown.length > 0 && shown.every((card) => card.dataset.caseSubject === 'mathematics'))([...document.querySelectorAll('[data-case-item]')].filter((card) => !card.hidden))", "case search for a subject by its Chinese name"],
+      ["/docs/?q=license", "((shown) => shown.length > 0 && shown.every((entry) => /licen[sc]/i.test(entry.dataset.docSearch)))([...document.querySelectorAll('[data-doc-entry]')].filter((entry) => !entry.hidden))", "docs search for another form of a word"],
       ["/docs/?category=benchmark-data&q=case", "document.querySelector('[data-doc-category=\"benchmark-data\"]').getAttribute('aria-pressed') === 'true' && document.getElementById('docs-search-input').value === 'case'", "docs category and search"],
     ]) {
       await visit(origin + url, 1);

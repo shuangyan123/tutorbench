@@ -526,8 +526,8 @@ Useful commands for the advanced layers include:
 ```bash
 npm run tutor:export-cases
 npm run tutor:export-execution
-npm run tutor:corpus:validate -- -- --corpus path/to/corpus.json
-npm run benchmark:corpus -- -- --corpus path/to/corpus.json
+node dist/src/cli/tutor-corpus-validate.js --corpus path/to/corpus.json
+node dist/src/cli/benchmark-corpus.js --corpus path/to/corpus.json
 npm run calibration:export
 npm run calibration:validate
 npm run calibration:report

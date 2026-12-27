@@ -58,6 +58,12 @@
 .rn-paper li p { margin: 0 0 6px; font: italic 400 18px/1.35 var(--f-text); color: var(--ink-3); }
 .rn pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 16px/1.7 var(--f-mono); color: var(--ink); }
 .rn pre code { font-size: 1em; }
+.rn-paper .ln { display: block; padding-left: 2ch; text-indent: -2ch; }   /* a command that runs on hangs under its own start */
+.rn-paper .ln + .ln { margin-top: 6px; }
+.rn-paper .op { display: inline-block; max-width: 100%; text-indent: 0; }
+.rn-paper li p code { font: 500 .84em/1 var(--f-mono); font-style: normal; }
+.rn-paper .rn-after { margin: 0 0 22px; padding-bottom: 14px; border-bottom: var(--rule-3); font: italic 400 16px/1.4 var(--f-text); color: var(--ink-3); }
+.rn-paper p a { color: var(--lead); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .rn-paper button, .rn-all { border: 0; background: none; padding: 5px 0 2px; cursor: pointer; font: italic 400 16px/1.2 var(--f-text); color: var(--lead); border-bottom: 1px solid currentColor; }
 .rn-paper li button { margin-left: 24px; }
 .rn-paper .rn-all { margin-top: 10px; }
@@ -81,6 +87,14 @@
 .rn-out pre button[aria-pressed="true"] { color: var(--ink); }
 .rn-out pre button[aria-pressed="true"]::after { transform: none; }
 .rn-out pre button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* one case on its way to a Tutor and back: the names of the fields stand back, what they carry comes forward */
+.rn-wire > div { grid-column: 2; grid-row: 1 / span 2; min-width: 0; }
+.rn-wire h4 { margin: 0 0 8px; font: 400 14px/1.4 var(--f-ui); color: var(--ink-3); }
+.rn-out.rn-wire pre { grid-column: auto; grid-row: auto; color: var(--ink); }
+.rn-wire h4 .rn-all { float: right; }
+.rn-wire div + h4 { margin-top: 22px; padding-top: 14px; border-top: var(--rule-3); }
+.rn-wire .ln { display: block; padding-left: calc((var(--in) + 2) * 1ch); text-indent: calc((var(--in) + 2) * -1ch); }
+.rn-wire .ln i { font-style: normal; color: var(--ink-3); }
 .rn-heard { grid-column: 2; margin-top: 34px; padding-top: 16px; border-top: var(--rule-2); display: grid; }
 .rn-heard > div { grid-area: 1 / 1; transition: opacity .3s, transform .45s cubic-bezier(.2, .8, .2, 1); }
 .rn-heard > div[hidden] { display: block; visibility: hidden; opacity: 0; transform: translateY(6px); transition: none; }   /* all four hold the place, so nothing below moves */
@@ -278,9 +292,11 @@
   .rn-no { font-size: 32px; }
   .rn-paper li p { font-size: 18px; }
   .rn-paper li button { margin-left: 14px; }
+  .rn-paper li > div { display: contents; } .rn-paper li p { grid-area: 1 / 2; } .rn-paper li button { grid-area: 1 / 3; } .rn-paper li pre { grid-area: 2 / 2 / auto / -1; }   /* the command has the whole width, also under the button */
   .rn pre { font-size: 14px; }
   .rn-out { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .rn-out pre { grid-column: 1; grid-row: 2; font-size: 12px; }
+  .rn-wire > div { grid-column: 1; grid-row: 2; }
   .rn-table tbody td { width: 15%; }
   .rn-table thead th { font-size: 14px; padding-left: 6px; }
   .rn-table tbody th { font-size: 16px; }

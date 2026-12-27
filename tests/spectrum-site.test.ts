@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { runInNewContext } from "node:vm";
 import { join, posix } from "node:path";
 import { buildWebsite } from "../src/cli/website-build.js";
-import { breakShortChinese, journalFeed, keepLanguage, keepTogether, localizeMarkup, minifyCss, prefetchRules, scaleWithWindow, searchRecord, shareCardCover, shareCardFor, sizesWithWindow, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
+import { breakShortChinese, journalFeed, keepLanguage, keepTogether, localizeMarkup, minifyCss, prefetchRules, scaleWithWindow, SEARCH_ALSO, searchRecord, shareCardCover, shareCardFor, sizesWithWindow, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
 import { arroganceSectionId, beyondWinningSectionId, journalEssaySectionId, learningAccessSectionId } from "../src/cli/blog-series.js";
 import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "../src/cli/indexnow.js";
 import { siteFaq } from "../src/site/faq.js";
@@ -1112,7 +1112,7 @@ test("no stylesheet forces capitals on every word, and every web font has a metr
 });
 
 test("each language's search holds its own pages only, and summaries start with the content", async () => {
-  const en = JSON.parse(await readFile(join(spectrum, "search-en.json"), "utf8")) as { pages: { u: string; d: string; h: (string | [string, string])[]; o?: string; i?: string }[] };
+  const en = JSON.parse(await readFile(join(spectrum, "search-en.json"), "utf8")) as { pages: { u: string; d: string; h: (string | [string, string])[]; o?: string; i?: string; k?: string; x: string }[] };
   const zh = JSON.parse(await readFile(join(spectrum, "search-zh.json"), "utf8")) as typeof en;
   assert.deepEqual(en.pages.filter((p) => /-zh-CN\/$/u.test(p.u)).map((p) => p.u), []);
   assert.deepEqual(zh.pages.filter((p) => /data\/cases\/[^/]+\/$/u.test(p.u) && !/-zh-CN\/$/u.test(p.u)).map((p) => p.u), []);
@@ -1125,6 +1125,14 @@ test("each language's search holds its own pages only, and summaries start with 
     if (/^(?:zh-cn\/)?(?:blog|data\/cases)\/[^/]+\/$/u.test(record.u)) assert.ok((record.o ?? "").length > 0, `${record.u} has no opening`);
   }
   assert.match(en.pages.find((p) => p.u === "data/cases/fraction-misconception-001/")?.o ?? "", /1\/3 \+ 1\/4 = 2\/7/u);
+  // words readers use for a page belong to a page that is there, and a page's whole text can be searched
+  for (const route of Object.keys(SEARCH_ALSO)) {
+    assert.equal(en.pages.find((p) => p.u === route)?.k, SEARCH_ALSO[route], route);
+    assert.equal(zh.pages.find((p) => p.u === `zh-cn/${route}`)?.k, SEARCH_ALSO[route], route);
+  }
+  assert.ok(Math.max(...en.pages.map((p) => p.x.length)) > 20_000);
+  // what every case page says in the same words is left out: searched, it would find all of the cases
+  assert.equal(en.pages.filter((p) => /^data\/cases\/[^/]+\/$/u.test(p.u) && /Ground truth answers|Now you judge one/u.test(p.x)).length, 0);
 });
 
 test("every indexed page has a title and description of a length a search result shows whole", async () => {
@@ -1278,6 +1286,23 @@ test("the Observatory: a page about it, and the tool itself on the synthetic sam
   // every page's footer leads to it
   assert.match(await page("index.html"), /<a href="observatory\/"><span class="en">Observatory<\/span><\/a>/u);
   assert.match(await page("zh-cn/run/index.html"), /<a href="\.\.\/observatory\/"><span class="zh" lang="zh-CN">观测台<\/span><\/a>/u);
+});
+
+test("every command on the Run page starts a program a clone has, in any shell", async () => {
+  const scripts = (JSON.parse(await readFile("package.json", "utf8")) as { scripts: Record<string, string> }).scripts;
+  for (const file of ["run/index.html", "zh-cn/run/index.html"]) {
+    const sheets = [...(await page(file)).matchAll(/<ol>.*?<\/ol>/gsu)].map(([sheet]) => sheet).join("");
+    const lines = [...sheets.matchAll(/<pre[^>]*><code[^>]*>(.*?)<\/code><\/pre>/gsu)].flatMap(([, code = ""]) => code.replaceAll(/<[^>]+>/gu, "").split("\n")).filter((line) => line.trim());
+    assert.ok(lines.length >= 15, `${file}: ${lines.length} commands`);
+    for (const line of lines) {
+      const [program, first = "", second = ""] = line.split(" ");
+      assert.doesNotMatch(line, /^\s|\\$|\s--\s|&lt;/u, `${file}: "${line}" stands on one line, passes no bare "--" and holds no "<" a shell would read`);
+      if (program === "npm") assert.ok(first === "ci" || second in scripts, `${file}: ${line}`);
+      else if (program === "node") assert.ok(await isFile(first), `${file}: ${line}`);
+      else if (program === "python") assert.ok(await isFile(first), `${file}: ${line}`);
+      else assert.ok(program === "git" || program === "cd", `${file}: ${line}`);
+    }
+  }
 });
 
 test("the committed Observatory pages are what the generator writes from the tool's own page", async () => {
