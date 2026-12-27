@@ -19,7 +19,7 @@
 //   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, GLASS, openRun, paintPlant, ROOM, setTimeout, window */
+/* global document, GLASS, openRun, paintPlant, ROOM, setTimeout, window, File, loadFiles, loadSampleScripts */
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -768,10 +768,10 @@ test("B1R-UX-08: the batch list keeps its columns, figures end on one edge, a mi
             // Created, done and spent end on one edge; the "/ planned" part starts on one edge, and so does the ruler of the money.
             ends: [3, 5, 7].map(i => one(col(i).map(right))), of: one(col(6).map(left)), ruler: one(col(8).map(n => left(n.firstChild) + " " + right(n.firstChild))),
             right: [3, 5, 7].every(i => col(i).every(n => getComputedStyle(n).textAlign === "right")),
-            // The ink ends where the money does: the marks are the budget and the hard cap, on one scale.
+            // The ink ends where the money does, and is two pixels at the least, so that a cent is seen: the marks are the budget and the hard cap, on one scale.
             scale: rows.flatMap(r => { const b = M.batchInfo(st.dataset.batches.find(x => x.batchId === r.querySelector(".dt-id .mono").textContent)), k = r.querySelector(".spent-rule"); if (!k || !b.budgetUsd) return [];
               const w = k.getBoundingClientRect().width, at = q => { const m = k.querySelector(q); return m ? (m.getBoundingClientRect().left - k.getBoundingClientRect().left) / w : null; }, ink = k.querySelector(".ink").getBoundingClientRect().width / w, top = Math.max(b.hardCapUsd || 0, b.budgetUsd, b.spentUsd || 0);
-              return [Math.abs(ink - (b.spentUsd || 0) / top) < .02, Math.abs(at(".mark.b") - b.budgetUsd / top) < .02]; }).every(Boolean),
+              return [Math.abs(ink - (b.spentUsd || 0) / top) < Math.max(.01, 2.2 / w), Math.abs(at(".mark.b") - b.budgetUsd / top) < .02]; }).every(Boolean),
             tabular: [3, 5, 6, 7].every(i => col(i).every(n => getComputedStyle(n).fontVariantNumeric.includes("tabular-nums"))),
             tallest: Math.max(...rows.filter(r => r.querySelector(".dt-id .mono").getBoundingClientRect().height < 22).map(r => r.getBoundingClientRect().height)),
             // Every value the old list showed is still in the batch's rows.
@@ -1648,5 +1648,120 @@ test("a folder with nothing to read brings back the ways in, and says what was i
     const told = await h.eval(`({ codes: st.dataset.warnings.map(w => w.code), batches: st.dataset.warnings.map(w => ((w.about || {}).batchIds || []).join()) })`);
     assert.deepEqual(told.codes, ["unreadable_file", "unreadable_file", "unreadable_file"], "each file once");
     assert.deepEqual([...new Set(told.batches)], ["pilot-02"], "and of the batch its index names");
+  });
+});
+
+// A team that has run for weeks: every tutor on every card in both languages, a batch a week. The records are the sample's
+// own, under the names asked for; a tutor's prompt goes up one version in the weeks named, and with it more of its
+// conversations end well.
+const weeksFolder = async (h, { tutors, weeks, cards, prompts = [] }) => {
+  await h.page.call(async spec => {
+    await loadSampleScripts();
+    const s = globalThis.PREMIUM_SAMPLE, bare = x => x.replaceAll(" (synthetic)", "").replaceAll("synthetic-", "");
+    const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+    const hex = x => { let a = 0x811c9dc5, out = ""; for (let i = 0; out.length < 64; i++) { for (const c of x + i) a = Math.imul(a ^ c.codePointAt(0), 0x01000193) >>> 0; out += a.toString(16).padStart(8, "0"); } return out; };
+    const lines = s.index.trim().split("\n").map(l => JSON.parse(l)).filter(l => l.batchId === "synthetic-pilot-02"), recs = new Map(s.records.map(r => [r.runId, r])), files = [], index = [];
+    let k = 0;
+    spec.weeks.forEach((batch, w) => {
+      const day = Date.UTC(2026, 9, 2 + w * 7, 9), b = JSON.parse(bare(JSON.stringify(s.batches.find(x => x.batchId === "synthetic-pilot-02"))));
+      Object.assign(b, { batchId: batch, repeats: 1, createdAt: new Date(day).toISOString() });
+      files.push(file("runs/batches/" + batch + ".json", JSON.stringify(b)));
+      spec.tutors.forEach((label, ti) => spec.cards.forEach((card, ci) => ["zh-CN", "en"].forEach((lang, li) => {
+        const v = 1 + spec.prompts.filter(x => x <= w).length, well = (ci * 2 + li + ti) % 8 < 2 + v * 2;
+        const pool = lines.filter(l => l.lang === lang && (well ? l.verdict === "good" : l.verdict === "fail")), l = pool[k % pool.length], id = "run-" + hex("run" + k++), at = new Date(day + k * 1000).toISOString(), r = JSON.parse(bare(JSON.stringify(recs.get(l.runId))));
+        const prompt = spec.prompts.length ? { tutorPromptId: "coach-" + ti, tutorPromptVersion: "v" + v, tutorPromptHash: "sha256:" + hex(label + v) } : { tutorPromptId: null, tutorPromptVersion: null, tutorPromptHash: null };
+        Object.assign(r, { runId: id, batchId: batch, createdAt: at, repeat: { index: 1, of: 1 } });
+        Object.assign(r.card, { id: card, hash: "sha256:" + hex(card), contentHash: "sha256:" + hex(card) });
+        Object.assign(r.student, { promptHash: "sha256:" + hex(card + lang) });
+        Object.assign(r.tutor, prompt, { id: "t" + ti, label, requestedModel: "model-" + ti, pinnedVersion: "model-" + ti, resolvedModel: "model-" + ti, promptHash: "sha256:" + hex(label + v + card + lang) });
+        files.push(file("runs/records/" + id + ".json", JSON.stringify(r)));
+        index.push(JSON.stringify({ ...JSON.parse(bare(JSON.stringify(l))), ...prompt, runId: id, batchId: batch, createdAt: at, cardId: card, cardHash: r.card.hash, tutorLabel: label, tutorResolvedModel: "model-" + ti, repeatIndex: 1, recordPath: "records/" + id + ".json" }));
+      })));
+    });
+    files.push(file("runs/index.jsonl", index.join("\n") + "\n"));
+    loadFiles(files, "runs"); return true;
+  }, { tutors, weeks, cards, prompts });
+  await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading && st.dataset.runs.length === " + tutors.length * weeks.length * cards.length * 2, "the weeks");
+};
+const bring = async (h, sel) => { await h.page.call(s => { document.querySelector(s).scrollIntoView({ block: "center" }); }, sel); await h.page.drawn(); };
+const PAIR = `[st.cmpA, st.cmpB].map(k => { const g = cmpSideList().find(x => x.key === k); return [g.setup.tutor, g.batches.join(), st.dataset.tutorPrompts.find(p => p.hash === g.setup.tutorPrompt).version]; })`;
+
+test("a team's weeks: a new prompt on the same model is a new version, on the overview and on the way to Compare, which opens on the newest change", async () => {
+  for (const lang of ["en", "zh"]) await withPage({ width: 1920, height: 970, lang }, async h => {
+    await weeksFolder(h, { tutors: ["Tutor B", "Tutor A", "Tutor C, short prompt"], weeks: ["wk-1", "wk-2", "wk-3", "wk-4"], cards: ["area", "ratio", "loops", "tens", "verbs", "moon", "ice", "dice"], prompts: [1, 3] });
+    // Nobody chose a pair yet: one tutor, the last week before its newest prompt against the first with it.
+    await go(h, "compare");
+    const first = await h.eval(PAIR);
+    assert.equal(first[0][0], first[1][0], "one tutor on both pages: " + first);
+    assert.deepEqual(first.map(x => x.slice(1)), [["wk-3", "v2"], ["wk-4", "v3"]]);
+    // The choices are in the order of the names, each tutor's newest batch first.
+    const choices = await h.eval(`[...document.querySelectorAll("#cmp-a optgroup")].map(g => [g.label, ...[...g.querySelectorAll("option")].map(o => o.textContent.slice(0, 4))])`);
+    assert.deepEqual(choices.map(c => c[0]), ["Tutor A", "Tutor B", "Tutor C, short prompt"]);
+    for (const c of choices) { const own = [...new Set(c.slice(1))]; assert.deepEqual(own, ["wk-4", "wk-3", "wk-2", "wk-1"], "newest first"); }
+    await go(h, "overview");
+    const plate = await h.eval(`[...document.querySelectorAll("#trends .trend")].map(n => ({ who: n.querySelector("figcaption strong").textContent, by: n.querySelector("figcaption .faint").textContent, ticks: [...n.querySelectorAll(".tx span")].map(x => x.textContent), way: !!n.querySelector(".tfar"), total: n.querySelector(".trend-go").textContent }))`);
+    assert.deepEqual(plate.map(p => p.who).sort(), ["Tutor A", "Tutor B", "Tutor C, short prompt"]);
+    for (const p of plate) {
+      assert.deepEqual(p.ticks, ["v1", "v2", "v3"], "its prompts in the order they came"); assert.match(p.by, /^coach-\d$/u); assert.match(p.total, /^v3 · 16/u);
+      assert.equal(p.way, true, "from the first version to the newest is more than chance, one step is not");
+    }
+    assert.match(await h.eval(`document.querySelector("#trends .answer-line").textContent`), lang === "zh" ? /从第一版到现在高了\s\d+\s个百分点/u : /has gained\s\d+\spoints since its first version/u);
+    assert.equal(await h.eval(`(document.querySelector("#way-on .rest-note") || { textContent: "" }).textContent.includes(${lang === "zh" ? "'一个版本'" : "'one version'"})`), false, "nothing says that there is one version");
+    // Three stand in one row under the head; where they are narrow the change stands under the name, never squeezed beside it.
+    for (const width of [1920, 1536, 1366]) {
+      await h.page.viewport(width, 970); await h.page.drawn();
+      const three = await h.eval(`({ tops: new Set([...document.querySelectorAll("#trends .trend")].map(n => Math.round(n.getBoundingClientRect().top))).size, words: Math.min(...[...document.querySelectorAll("#trends .tdelta .u")].map(n => n.offsetWidth)), wide: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth) })`);
+      assert.deepEqual([three.tops, three.wide], [width > 1500 ? 1 : 2, 0], "the versions at " + width + ": " + JSON.stringify(three));
+      assert.ok(three.words >= 90, "the words beside a change keep room to be read, " + three.words + " px at " + width);
+    }
+    await h.page.viewport(1920, 970); await h.page.drawn();
+    // The version in hand leads to Compare with the one before it; so does the mark on the board, with the tutor it stands at.
+    await bring(h, "#trends .trend:nth-child(2) .pt[data-i='1']"); await h.click("#trends .trend:nth-child(2) .pt[data-i='1']");
+    await h.until(`document.querySelector("#trends .trend:nth-child(2) .trend-go").textContent.startsWith("v2")`, "the second version");
+    await bring(h, "#trends .trend:nth-child(2) .trend-go .btn-quiet"); await h.click("#trends .trend:nth-child(2) .trend-go .btn-quiet");
+    await h.until("st.view === 'compare'", "Compare");
+    const second = await h.eval(PAIR);
+    assert.deepEqual(second.map(x => [x[0], x[2]]), [[plate[1].who, "v1"], [plate[1].who, "v2"]]);
+    await go(h, "overview");
+    const last = await h.eval(`(() => { const r = [...document.querySelectorAll("#board .tutor")].at(-1); r.id = "last-row"; return r.dataset.row; })()`);
+    await bring(h, "#last-row .mix-mark"); await h.click("#last-row .mix-mark");
+    await h.until("st.view === 'compare'", "Compare");
+    assert.deepEqual((await h.eval(PAIR)).map(x => [x[0], x[2]]), [[last, "v2"], [last, "v3"]]);
+  });
+});
+
+const LONG = ["Socratic coach, second draft", "Lantern mini", "小学数学辅导（低年级）", "Kite", "Orchard-large-instruct-0925", "Atlas", "Birch", "Quill", "Tutor 9", "Tutor 10", "Tutor 11", "Tutor 12"];
+test("many tutors with long names: no count lies in the next column, no name over the next word, and a phone turned round and back keeps its width", async () => {
+  await withPage({ width: 1366, height: 768, lang: "en" }, async h => {
+    await weeksFolder(h, { tutors: LONG, weeks: ["regression-2026-12-week-51", "regression-2026-12-week-52"], cards: ["fractions-compare-unlike-denominators", "equation-balance-both-sides", "cause-and-effect-paragraph", "loops-off-by-one"] });
+    // The words of each cell against the cell after it, in every line that is seen.
+    const over = rows => h.page.call(sel => {
+      const out = [], right = n => { const r = document.createRange(); r.selectNodeContents(n); return Math.max(0, ...[...r.getClientRects()].map(x => x.right)); };
+      for (const row of document.querySelectorAll(sel)) { const cells = [...row.children].filter(n => n.offsetWidth && n.textContent.trim()); cells.forEach((c, i) => { const next = cells[i + 1]; if (next && Math.abs(next.getBoundingClientRect().top - c.getBoundingClientRect().top) < 4 && right(c) > next.getBoundingClientRect().left + 1) out.push(c.textContent.slice(0, 40)); }); }
+      return out;
+    }, rows);
+    for (const width of [1366, 1920]) {
+      await h.page.viewport(width, 900);
+      await go(h, "runs");
+      assert.deepEqual(await over("#runs tr[data-run]"), [], "the list at " + width);
+      await go(h, "overview");
+      assert.deepEqual(await over("#turns .turn-row"), [], "the turns at " + width);
+    }
+    for (const width of [390, 844, 390]) { await h.page.viewport(width, width === 390 ? 844 : 390); await h.page.drawn(); }
+    await h.until("document.documentElement.scrollWidth <= document.documentElement.clientWidth", "the page as wide as the phone again");
+  });
+});
+
+test("a view the next folder has nothing for gives way whole: the page is laid out as the view that is shown", async () => {
+  await withPage({ width: 1440, height: 900, lang: "zh" }, async h => {
+    await ownFolder(h, ["Birch"]);
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+    // An old link, or Back to what the sample had: this folder holds no calibration and no probes.
+    for (const view of ["calibration", "probes"]) {
+      await go(h, "runs");
+      await h.eval(`location.hash = "#${view}"; true`);
+      await h.until("st.view === 'overview' && location.hash.startsWith('#overview')", "the overview in its place");
+      assert.equal(await h.eval("document.documentElement.getAttribute('data-view')"), "overview");
+    }
   });
 });

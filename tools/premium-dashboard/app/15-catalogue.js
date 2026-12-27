@@ -6,7 +6,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global kindOf, leafBed, whenShort, plateNo, $, sortable, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
-  tOr, usd, when, answerCatalogue, answerLine */
+  tOr, usd, when, answerCatalogue, answerLine, innerWidth */
 /* exported commonCut, shelfBook, openFromSpine, DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
 
@@ -117,7 +117,7 @@ function catFinder(c, f, shown, total) {
       key === "system" && v !== "all" ? spineMark(v) : null, text, n == null ? null : el("small", { text: fmtInt(n) }))),
       shown.length < all.length ? el("button", { type: "button", class: "cw-more", onclick: () => { c.wide.add(key); redraw(`#cat-${key} [data-v="all"]`); } }, t("catMoreWords", { n: all.length - shown.length })) : null));
   };
-  const input = el("input", { type: "search", id: "cat-q", value: c.q, autocomplete: "off", spellcheck: "false", placeholder: t("catSearchPh"), "aria-label": t("catSearch") });
+  const input = el("input", { type: "search", id: "cat-q", value: c.q, autocomplete: "off", spellcheck: "false", placeholder: t(innerWidth <= 560 ? "catSearchPhShort" : "catSearchPh"), "aria-label": t("catSearch") });
   // What narrows the list as the hand goes (typing, a drag on the time line) redraws the list alone: the field keeps its
   // focus and caret, the handle stays in the hand. The newest few step aside while anything narrows the list.
   const narrow = () => {

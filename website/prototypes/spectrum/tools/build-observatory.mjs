@@ -217,7 +217,7 @@ const SITE_BAR_CSS = `
    of the page and nothing moves when the scripts run. */
 :root { --site-h: 52px; }
 .site-bar { box-sizing: border-box; height: var(--site-h); max-width: var(--shell-max); margin: 0 auto; padding: 0 max(22px, env(safe-area-inset-right, 0px)) 0 max(22px, env(safe-area-inset-left, 0px)); display: flex; gap: 8px 24px; align-items: center; justify-content: space-between; }
-.site-bar img { display: block; width: auto; height: 22px; }
+.site-bar img { display: block; width: auto; height: 22px; } @media (forced-colors: active) { .site-bar img { forced-color-adjust: none; background: #e8ecf6; } }
 /* The links of the bar can be pressed over its whole height; the tool under it does not say the name again. */
 .site-bar a { position: relative; } .site-bar a::after { content: ""; position: absolute; inset: calc((100% - var(--site-h)) / 2) -10px; }
 .site-bar + .shell .rail-head .kicker { display: none; }

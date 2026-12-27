@@ -14,8 +14,8 @@
 "use strict";
 /* global backUp, plateNo, kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
   collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
-  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField, answerCompare, answerLine, cardName, tutorName, leakQuotes, kindLabel */
-/* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, renderCompare, foldRest, sideStrip */
+  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField, answerCompare, answerLine, cardName, tutorName, leakQuotes, kindLabel, setView */
+/* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, cmpTake, renderCompare, foldRest, sideStrip */
 
 const CX = globalThis.ObservatoryCompare;
 // The synthetic sample's pair: one tutor with two versions of its teaching prompt. Its records predate the record
@@ -44,9 +44,9 @@ const daySpan = g => dayOf(g.firstAt) + (g.firstAt.slice(0, 10) !== g.lastAt.sli
 const cmpRunId = id => String(id).replace(/^(run-)?(.{12}).*$/u, "$1$2");
 const cmpIsDemo = () => !!st.source && st.source.demo === "compare";
 const cellWord = status => tOr("cmpCell_" + status, CX.cellLabel(status, st.lang));
-const cellLabel = cell => { const [id, lang] = cell.split("/"); return cardName(id).replace(/@.*/, "") + " · " + langShort(lang); };
+const cellLabel = cell => { const [id, lang] = cell.split("/"); return cardName(id).replace(/@.*/, "") + " ·\u00a0" + langShort(lang); };
 // With the card's version, where cells of several versions can stand in one list.
-const cellLabelV = cell => { const [id, lang] = cell.split("/"); return cardName(id).replace("@", " ") + " · " + langShort(lang); };
+const cellLabelV = cell => { const [id, lang] = cell.split("/"); return cardName(id).replace("@", " ") + " ·\u00a0" + langShort(lang); };
 const cmpStep = (no, text, note, kind) => el("div", { class: "cmp-step plate-part" }, plateNo(no, t("pk_" + kind)), el("h3", { text }),
   note ? el("p", { class: "small muted", text: note }) : null);
 
@@ -166,8 +166,44 @@ function cmpLone(g) {
   return el("div", { class: "book cmp-book cmp-lone" },
     el("div", { class: "pickers" }, el("div", { class: "picker a" }, pageName("a", own), el("p", { class: "small muted", text: own.sub })),
       el("div", { class: "picker b" }, el("p", { class: "page-name" }, el("span", { class: "mk-label b", text: "B" }), el("strong", { text: t("cmpLoneB") })))),
-    el("div", { class: "cmp-heads glass bare", "data-plot": "cmp", "data-widest": "78", "data-least": "20" }, cmpHead("A", M.summarize(g.views), g.views.filter(v => v.state === "scored")),
+    el("div", { class: "cmp-heads glass bare", "data-plot": "cmp", "data-fold": "row", "data-widest": "78", "data-least": "20" }, cmpHead("A", M.summarize(g.views), g.views.filter(v => v.state === "scored")),
       el("div", { class: "cmp-head b" }, el("p", { class: "lone-say", text: t("cmpAlone", { t: own.name }) }))));
+}
+
+// The pair Compare opens on: the demonstration's, or the sample's; else one tutor before and after its newest change, where
+// the two scored cases in common (without a change, its two newest setups); else two tutors with the most such cases, of one
+// batch before two batches. A later step gives way to the one before it unless it has more than twice the cases. Asked for
+// one tutor, the pair is that tutor's, and of the two versions named, if any (a plate of the Overview leads here).
+// A run the contract kept on its own is never the default side.
+// The contract hands its groups over in the order of their run ids, which says nothing of when they ran: dates do.
+function cmpPairOf(list, tutor, by) {
+  const solid = list.filter(g => !["unassigned", "ambiguous"].includes(CX.grouping(g)));
+  const one = (id, who) => solid.find(g => g.batches.length === 1 && g.batches[0] === id && (!who || g.setup.tutor === who));
+  const set = tutor ? null : cmpIsDemo() ? CMP_DEMO_PAIR : st.source.kind === "sample" ? CMP_SAMPLE_PAIR : null, a = set && one(set.a, set.tutor), b = set && one(set.b, set.tutor);
+  if (a && b) return [a, b];
+  const byTime = (solid.length > 1 ? solid : [...list]).filter(g => !tutor || g.setup.tutor === tutor).sort((x, y) => (x.lastAt < y.lastAt ? -1 : x.lastAt > y.lastAt ? 1 : 0)), byTutor = [...M.groupBy(byTime, g => g.setup.tutor).values()];
+  const cells = new Map(byTime.map(g => [g, new Set(g.views.filter(v => v.state === "scored").map(v => M.cellKey(v)))])), both = (x, y) => [...cells.get(x)].filter(c => cells.get(y).has(c)).length;
+  const pairsOf = gs => gs.flatMap((y, i) => gs.slice(0, i).map(x => ({ pair: [x, y], n: both(x, y) }))), inTime = (x, y) => byTime.indexOf(x) - byTime.indexOf(y);
+  const most = pairs => pairs.reduce((n, p) => Math.max(n, p.n), 0), last = (pairs, n) => pairs.filter(p => p.n && p.n >= n).at(-1);
+  if (by) {
+    const [xs, ys] = by.map(w => byTime.filter(g => g.setup.tutorModel === w.model && (w.prompt === undefined || g.setup.tutorPrompt === w.prompt))), pairs = ys.flatMap(y => xs.map(x => ({ pair: [x, y], n: both(x, y) }))), hit = last(pairs, most(pairs) / 2);
+    if (hit) return hit.pair;
+  }
+  // The tutor itself is another one now, and everything around it stayed as it was.
+  const parts = ({ pair: [x, y] }) => M.SETUP_PARTS.filter(k => x.setup[k] !== y.setup[k]), changed = p => { const list = parts(p); return list.length > 0 && list.every(k => k !== "tutor" && k.startsWith("tutor")); };
+  const own = byTutor.flatMap(gs => pairsOf(gs.slice(-12))).sort((p, q) => inTime(p.pair[1], q.pair[1]) || inTime(p.pair[0], q.pair[0])), half = most(own) / 2;
+  const mine = last(own.filter(changed), half) || (tutor && last(own.filter(p => parts(p).length), half)) || last(own, half);
+  if (tutor) return mine ? mine.pair : byTime.length > 1 ? byTime.slice(-2) : cmpPairOf(list);
+  const pairs = pairsOf(byTutor.map(gs => gs.reduce((x, g) => (cells.get(g).size >= cells.get(x).size ? g : x))).sort(inTime).slice(-40)), near = pairs.filter(p => p.pair[0].batches.some(id => p.pair[1].batches.includes(id)));
+  let best = mine, had = most(own);
+  for (const more of [near, pairs]) if (most(more) > had * 2) { best = last(more, most(more)); had = most(more); }
+  return best ? best.pair : list.slice(0, 2);
+}
+function cmpTake(tutor, by) {
+  const list = cmpSideList();
+  st.cmpTab = "tutor";
+  if (list.length > 1) { [st.cmpA, st.cmpB] = cmpPairOf(list, tutor, by).map(g => g.key); st.cmpCell = st.cmpRun = null; }
+  setView("compare");
 }
 
 function renderCompare() {
@@ -182,42 +218,35 @@ function renderCompare() {
   if (list.length < 2) { box.append(list.length ? cmpLone(list[0]) : el("p", { class: "empty-note", text: t("cmpNone") })); return; }
   const keys = list.map(g => g.key);
   if (!keys.includes(st.cmpA) || !keys.includes(st.cmpB)) {
-    // Default: the demonstration's pair, or the sample's; else the tutor with the most setups, its previous setup
-    // against its newest, where the two scored a case in common; else the two tutors with the most such cases; else the first two.
-    // A run the contract kept on its own is never the default side.
-    const solid = list.filter(g => !["unassigned", "ambiguous"].includes(CX.grouping(g)));
-    const one = (id, tutor) => solid.find(g => g.batches.length === 1 && g.batches[0] === id && (!tutor || g.setup.tutor === tutor));
-    const pair = cmpIsDemo() ? CMP_DEMO_PAIR : st.source.kind === "sample" ? CMP_SAMPLE_PAIR : null;
-    const a = pair && one(pair.a, pair.tutor), b = pair && one(pair.b, pair.tutor);
-    if (a && b) [st.cmpA, st.cmpB] = [a.key, b.key];
-    else {
-      const byTutor = M.groupBy(solid.length > 1 ? solid : list, g => g.setup.tutor);
-      const most = [...byTutor.values()].sort((x, y) => y.length - x.length)[0], own = most.length > 1 ? most.slice(-2) : null;
-      const cells = new Map(list.map(g => [g, new Set(g.views.filter(v => v.state === "scored").map(v => M.cellKey(v)))])), both = ([x, y]) => [...cells.get(x)].filter(c => cells.get(y).has(c)).length;
-      const fullest = [...byTutor.values()].map(gs => gs.reduce((x, g) => (cells.get(g).size > cells.get(x).size ? g : x))).slice(0, 40);
-      const met = own && both(own) ? null : fullest.flatMap((x, i) => fullest.slice(i + 1).map(y => [x, y])).reduce((x, y) => (both(y) > (x ? both(x) : 0) ? y : x), null);
-      [st.cmpA, st.cmpB] = (met || own || list).slice(0, 2).map(g => g.key);
-    }
+    [st.cmpA, st.cmpB] = cmpPairOf(list).map(g => g.key);
   }
   // A choice says its batch and dates under its tutor's name, the rest stands on the page. Only choices that would read
   // alike say more: the condition they differ in, or how many conversations each holds. A run the contract kept apart also names its run and why
   // it stands alone.
   const says = new Map(list.map(g => [g, g.batches.join(", ") + " · " + daySpan(g)])), first = ["tutorPrompt", "tutorModel", "studentModel", "judgeConfig"];
   const mores = [...first, ...M.SETUP_PARTS.filter(p => p !== "tutor" && !first.includes(p))].map(part => g => partValue(part, String(g.setup[part])));
-  for (const more of [...mores, g => t(g.views.length === 1 ? "optionRunsOne" : "optionRuns", { n: g.views.length })]) {
-    for (const same of M.groupBy(list.filter(g => !["unassigned", "ambiguous"].includes(CX.grouping(g))), g => g.setup.tutor + "\n" + says.get(g)).values()) if (new Set(same.map(more)).size > 1) for (const g of same) says.set(g, says.get(g) + " · " + more(g));
+  // A judge that stood in for another makes two setups of one judge configuration: the judges only some of them had, by name.
+  const seats = g => { const v = g.views.find(x => x.scoring && x.scoring.judgeConfig && Array.isArray(x.scoring.judgeConfig.judges)); return v ? v.scoring.judgeConfig.judges.map(j => String((j && (j.requestedModel || j.id)) || "—")) : []; };
+  const sat = (g, same) => { const own = seats(g).filter(j => !same.every(x => seats(x).includes(j))); return own.length ? t("optionJudges", { j: listJoin(own) }) : t("optionJudgesNone"); };
+  for (const more of [...mores, sat, g => t(g.views.length === 1 ? "optionRunsOne" : "optionRuns", { n: g.views.length })]) {
+    for (const same of M.groupBy(list.filter(g => !["unassigned", "ambiguous"].includes(CX.grouping(g))), g => g.setup.tutor + "\n" + says.get(g)).values()) {
+      const words = same.map(g => more(g, same));
+      if (new Set(words).size > 1) same.forEach((g, i) => says.set(g, says.get(g) + " · " + words[i]));
+    }
   }
   const option = g => {
     const how = CX.grouping(g);
     return [g.key, says.get(g) + (how === "unassigned" || how === "ambiguous" ? t("cmpOptionRun", { r: cmpRunId(g.views[0].record.runId), g: t("cmpGroup_" + how) }) : ""), tutorName(g.setup.tutor)];
   };
+  // In the list the tutors stand by name, so one is found among many; under each, its newest batch first.
+  const inOrder = [...list].sort((x, y) => tutorName(x.setup.tutor).localeCompare(tutorName(y.setup.tutor), st.lang === "zh" ? "zh-CN" : "en") || (x.lastAt < y.lastAt ? 1 : x.lastAt > y.lastAt ? -1 : 0) || says.get(x).localeCompare(says.get(y)));
   const rerender = find => steady(() => { clear(box); renderCompare(); relayout(); }, find);
   const A = list.find(g => g.key === st.cmpA), B = list.find(g => g.key === st.cmpB);
 
   // The open book: the two sides, picked and swapped here; then the comparison's status, on a slip across the fold; and
   // only under it what came out. What the conditions are in full follows below.
   const names = [A, B].map(sideName);
-  const book = el("div", { class: "book cmp-book" }, cmpPickers("cmp", list.map(option), st.cmpA, st.cmpB, (a, b, swapped) => { if (!swapped) st.cmpCell = null; else st.cmpRun = null; st.cmpA = a; st.cmpB = b; rerender(); }, names));
+  const book = el("div", { class: "book cmp-book" }, cmpPickers("cmp", inOrder.map(option), st.cmpA, st.cmpB, (a, b, swapped) => { if (!swapped) st.cmpCell = null; else st.cmpRun = null; st.cmpA = a; st.cmpB = b; rerender(); }, names));
   box.append(book);
   if (A !== B) box.append(sideStrip(book, ...names));
   if (A === B) { box.append(el("p", { class: "empty-note", text: t("cmpSame") })); return; }
@@ -330,7 +359,8 @@ function cmpSettings(A, B, res) {
       el("span", { class: "dpart", role: "rowheader", text: dimName(part) }),
       el("span", { class: "dval mono", role: "cell", text: a }),
       el("span", { class: "dval mono", role: "cell", text: b }),
-      el("span", { class: "dstate", role: "cell", text: word }));
+      // Two conditions that read alike and yet differ (the prompt written into a card, as it was sent) say so.
+      el("span", { class: "dstate", role: "cell" }, word, cls === "change" && a === b ? el("span", { class: "dwhy", text: t("cmpMarkAlike") }) : null));
   };
   const rows = M.SETUP_PARTS.map(part => row(part, value(part, A, ex.a), value(part, B, ex.b)));
   // Where the runs came from. Its mark is the contract's: "execution" (records that say where they came from mixed with
@@ -420,7 +450,7 @@ function cmpRates(res, read, A, B) {
     ? el("div", { class: "cmp-delta none", "data-null": cmpNullWhy(res) }, el("span", { class: "d", text: "—" }), el("span", { class: "u", text: t("cmpDeltaNull_" + cmpNullWhy(res)) }))
     : el("div", { class: "cmp-delta tdelta" }, el("span", { class: "d", text: signed(m.delta) }),
       el("span", { class: "u" }, t("cmpBvsA"), el("br"), t(read === "single" ? "cmpDeltaSingle" : read === "zero" ? "cmpDeltaZero" : "cmpDeltaDesc")));
-  return el("div", { class: "cmp-heads glass" + (delta ? "" : " bare"), "data-plot": "cmp", "data-widest": "78", "data-least": "20" }, head("A", m.a, A), delta, head("B", m.b, B));
+  return el("div", { class: "cmp-heads glass" + (delta ? "" : " bare"), "data-plot": "cmp", "data-fold": "row", "data-widest": "78", "data-least": "20" }, head("A", m.a, A), delta, head("B", m.b, B));
 }
 
 // What those rates count: the whole and the common denominators side by side, and the cases that did not match.
@@ -467,7 +497,7 @@ function cmpResults(res, A, B) {
 // and the case is matched, and the case's status. An open case shows both sides' conversations side by side.
 function cmpCases(box, res, A, B, rerender) {
   const m = res.matched, delta = m.delta != null;
-  const chart = el("div", { class: "spread cmp glass", role: "table", "aria-label": t("cmpCells", { n: res.cells.length }), "data-plot": "cmp-cells", "data-widest": "48" });
+  const chart = el("div", { class: "spread cmp glass", role: "table", "aria-label": t("cmpCells", { n: res.cells.length }), "data-plot": "cmp-cells", "data-fold": "row", "data-widest": "48" });
   chart.append(el("div", { class: "srow axis-row", role: "row" }, el("span", { role: "columnheader" }),
     el("span", { class: "bunch a", role: "columnheader" }, el("span", { class: "mk-label a", text: "A" }), el("span", { text: tutorName(A.setup.tutor) })),
     el("span", { class: "bunch b", role: "columnheader" }, el("span", { class: "mk-label b", text: "B" }), el("span", { text: tutorName(B.setup.tutor) })),

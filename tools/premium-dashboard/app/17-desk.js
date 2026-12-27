@@ -255,8 +255,9 @@ function deskLine(x, words, onOpen, chapter) {
     el("div", { class: "desk-say" }, el("button", { type: "button", class: "desk-what cat-open", "aria-label": words.which ? capital(words.text) + colon() + words.which : null, "data-tip": words.tip || null, onclick: () => onOpen(li) }, capital(words.text)), words.more ? el("span", { class: "desk-more", text: words.more }) : null, x.kind === "errors" ? errorDots(x.n, x.of) : null),
     el("span", { class: "desk-ch", text: chapter }),
     el("span", { class: "desk-when num", "data-tip": x.at ? when(x.at) : null }, x.at ? dayHour(x.at) : null, el("span", { class: "desk-go", "aria-hidden": "true" })),
-    // Which evaluation it is stands last and small: a person looks for what happened, and only then for its number.
-    el("span", { class: "desk-who" }, e ? el("span", { class: "desk-sys", text: systemWord(e) }) : null, el("span", { class: "mono", text: e ? e.title : t("deskWholeData") })),
+    // Which evaluation it is stands last and small: a person looks for what happened, and only then for its number. Its system
+    // is named only where the data holds more than one.
+    el("span", { class: "desk-who" }, e && new Set(catalogueNow().entries.map(systemWord)).size > 1 ? el("span", { class: "desk-sys", text: systemWord(e) }) : null, el("span", { class: "mono", text: e ? e.title : t("deskWholeData") })),
     el("button", { type: "button", class: "desk-seen", "aria-label": t("deskSee") + colon() + words.text, onclick: () => deskSeen(x, li) }, tick()));
   li.key = seenKey(x);
   lineSeen(li, SEEN.has(li.key));

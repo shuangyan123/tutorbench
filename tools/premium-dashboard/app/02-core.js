@@ -591,6 +591,8 @@ function renderPage() {
   if (st.view === "dossier" && d && !dossierEntry()) st.view = "catalogue";
   // The address follows a view that gave way, so that a copied link opens what was on screen.
   if (d && !coming && st.view !== asked) window.queueMicrotask(syncHash);
+  // And its layout is the layout of the view on screen, not of the one asked for.
+  if (st.view !== asked) document.documentElement.setAttribute("data-view", st.view);
   // The dossier keeps its own filters and picks apart from the other views: swap them before anything reads them.
   if (d) useScope();
   const cv = st.view === "calibration", pv = st.view === "probes";
@@ -644,7 +646,7 @@ function renderPage() {
     if (show.turns && !same) renderTurns(now, rows, keys);
     if (show.cards && !same) renderSpread(now, rows, keys, latest);
     if (show.value && !same) renderValue(now, rows, keys, latest);
-    if (show.trends && !same) renderTrend(ev, versions, keys);
+    if (show.trends && !same) renderTrend(ev, versions, keys, st.view === "dossier" ? vs.map(v => v.record) : d.runs);
     if (show.attention && !same) renderAttention(ev);
     if (sig !== null && !same) Object.assign(KEPT, { of: d, sig, silent: OVERVIEW_PLATES.filter(id => $(id).hidden) });
   }

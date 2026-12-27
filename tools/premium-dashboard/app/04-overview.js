@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DROPS, GLASS, M, SEEN, render, WB_TOKEN, views, syncHash, cardsOf, clear, code, deskPhoto, el, fmtInt, goChapter, isEval, kindLabel,
-  kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText, answerBoard, answerCards, answerLine, answerTrends, answerValue, cardName, layTurns, sampleMark, tutorName, tOr */
+  kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText, answerBoard, answerCards, answerLine, answerTrends, answerValue, cardName, layTurns, sampleMark, tutorName, tOr, cmpTake, trendWay */
 /* exported SORTS, bedOf, flowerMark, moveBed, overviewBed, markSeen, SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
   renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, askText, briefText, letterTutors, tutorKeys, tutorRows */
 
@@ -279,7 +279,7 @@ function glassFields(root) {
     if (list.hasAttribute("data-even")) list.style.setProperty("--cw", "20px");
     const paper = onPaper(), w = (paper && parseFloat(window.getComputedStyle(list).getPropertyValue("--paper-w"))) || (list.hasAttribute("data-fit") ? list.clientWidth : list.hasAttribute("data-even") ? Math.min(...fields.map(roomIn)) : roomIn(fields[0]));
     // On a phone a row is one line that slides sideways (look.css sets --slide), its plants large enough to touch.
-    const slide = window.getComputedStyle(list).getPropertyValue("--slide").trim() === "1", folds = list.hasAttribute("data-fold");
+    const slide = window.getComputedStyle(list).getPropertyValue("--slide").trim() === "1", folds = list.hasAttribute("data-fold"), apart = list.getAttribute("data-fold") === "row";
     const most = Number(list.getAttribute("data-most")) || Math.max(1, ...fields.map(f => f.querySelectorAll(".sp").length + (f.querySelector(".break") ? .6 : 0)));
     const wall = list.hasAttribute("data-fit"), dense = list.classList.contains("dense"), cw = slide ? (dense ? 34 : 40) : wall ? fitWall(list, fields, w) : Math.max(paper ? 12 : Number(list.getAttribute("data-least")) || 26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * (wall && !slide ? wallHead(cw) : list.hasAttribute("data-full") && !slide && !paper ? FULL : HEAD), step = Math.max(wall && !slide ? 3 : dense && !slide ? 6 : 8, k * .66);
     list.style.setProperty("--cw", cw + "px");
@@ -288,7 +288,7 @@ function glassFields(root) {
     if (folds) for (const f of fields) GLASS.asides([...f.querySelectorAll(".sp")].map(b => b.plant.shown));
     const lines = fields.map(f => f.closest("tr") || f), heights = own.map((h, i) => Math.max(...own.filter((_, j) => lines[j] === lines[i])));
     fields.forEach((f, i) => {
-      f.style.setProperty("--fh", Math.ceil((folds ? Math.max(...heights) : heights[i]) + 8) + "px");
+      f.style.setProperty("--fh", Math.ceil((folds && !apart ? Math.max(...heights) : heights[i]) + 8) + "px");
       f.scale = { k, step, cw }; f.slide = slide; f.row = i;
       for (const b of f.querySelectorAll(".sp")) b.plant.stand = upright(b.plant, f.scale, cw);
       // On a wall every line is as high as its own tallest plant, so that no stem reaches into the line over it.
@@ -299,8 +299,11 @@ function glassFields(root) {
     });
     // Groups that wait for a reason stand in lines: a line is as high as its own tallest plant.
     for (const f of fields) {
-      // Every group begins at a column's edge and takes as many columns as its plants need.
-      const groups = [...f.querySelectorAll(".why-group")], cols = groups.length ? window.getComputedStyle(f).gridTemplateColumns.split(" ").map(parseFloat).filter(Boolean) : [], gap = cols.length ? parseFloat(window.getComputedStyle(f).columnGap) || 0 : 0;
+      // Every group begins at a column's edge and takes as many columns as its plants need. The spans of a wider window would
+      // add columns of their own to a narrower one, so they go before the columns are counted.
+      const groups = [...f.querySelectorAll(".why-group")];
+      for (const g of groups) g.style.removeProperty("--span");
+      const cols = groups.length ? window.getComputedStyle(f).gridTemplateColumns.split(" ").map(parseFloat).filter(Boolean) : [], gap = cols.length ? parseFloat(window.getComputedStyle(f).columnGap) || 0 : 0;
       if (cols.length) for (const g of groups) { const wide = g.querySelectorAll(".sp").length * cw; let n = 1; while (n < cols.length && n * cols[0] + (n - 1) * gap < wide) n++; g.style.setProperty("--span", n); }
       const tall = g => Math.max(k * 1.4, ...[...g.querySelectorAll(".sp")].map(b => GLASS.height(b.plant.shown, step, k)));
       for (const g of groups) g.style.removeProperty("--fh");
@@ -308,6 +311,7 @@ function glassFields(root) {
     }
     // Read first, written after, all rows together: a page asked for a size between two writes lays itself out each time.
     for (const f of fields) placePlants(f);
+    for (const f of fields) if (f.board) f.breadth = f.clientWidth;
     for (const f of fields) if (f.board) countRuns(f);
     // A page that leads here may have carried its own bed along (the website does): Plate I then stands empty until those
     // rows have come to their places, and does not grow a second time.
@@ -342,13 +346,17 @@ window.addEventListener("scroll", () => { while (LATER.rows.size) paintLater(); 
 // where the plants leave it room, else the number alone.
 function countRuns(f) {
   for (const n of f.querySelectorAll(".run-n")) n.remove();
+  // A row of two lines or more: its name and its rate stand at the first of them (look.css), or that line looks like the end
+  // of the row over it.
+  const grounds = f.slide || !f.places.length ? [0] : f.places.map(p => p.y);
+  f.closest(".tutor").style.setProperty("--low", Math.round(Math.max(...grounds) - Math.min(...grounds)) + "px");
   const runs = [];
   for (const pl of f.places) {
     const kind = kindOf(pl.p.v), last = runs.at(-1);
     if (last && last.kind === kind) { last.n++; if (Math.abs(last.y - pl.y) < 2) last.to = pl.x + pl.w / 2; } else runs.push({ kind, n: 1, y: pl.y, from: pl.x - pl.w / 2, to: pl.x + pl.w / 2 });
   }
   runs.forEach((run, i) => {
-    const next = runs[i + 1], room = (next && Math.abs(next.y - run.y) < 2 ? next.from - 10 : f.slide ? Infinity : f.clientWidth) - run.from, word = kindWord(run.kind), count = fmtInt(run.n), fits = f.slide || inkWide(word + " " + count) + 2 <= room;
+    const next = runs[i + 1], room = (next && Math.abs(next.y - run.y) < 2 ? next.from - 10 : f.slide ? Infinity : f.breadth) - run.from, word = kindWord(run.kind), count = fmtInt(run.n), fits = f.slide || inkWide(word + " " + count) + 2 <= room;
     f.append(el("span", { class: "run-n", "aria-hidden": "true", style: `left:${run.from.toFixed(1)}px;top:${(run.y + 3).toFixed(1)}px` }, fits ? el("span", { text: word + " " }) : null, f.slide ? null : el("b", { class: "num", text: count })));
   });
 }
@@ -645,7 +653,7 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
       el("div", { class: "who-cell" }, el("button", { type: "button", class: "who", onclick: () => showRuns({ focus: card ? { card } : { tutor, version: latest.has(tutor) ? latest.get(tutor).key : null } }), "data-tip": t(card ? "allOfCard" : "allOfTutor") },
         card ? null : el("span", { class: "tkey", text: keys.get(tutor) || "?" }),
         el("span", { class: "name" }, el("strong", { text: card ? cardName(card) : tutorName(tutor) }), el("span", { class: "sub" }, card ? el("span", { class: "faint", text: [...langs].map(([l, list]) => langShort(l) + " " + list.length).join(" · ") }) : models.length ? el("span", { class: "faint mono", text: models.join(", ") }) : null, st.boardSort === "cost" ? el("span", { class: "row-cost", text: each == null ? "—" : t("costEach", { c: usd(each) }) }) : el("span", { class: "faint", text: t("scoredN", { n: g.scored }) })))),
-        parts.length ? el("button", { type: "button", class: "mix-mark", "aria-label": t("mixedRow", { t: tutorName(tutor), p: said }) + " " + t("toCompare"), "data-tip": t("toCompare"), onclick: () => setView("compare") }, el("span", { text: t("mixedShort", { p: said }) })) : null, rowSays(group, g, pending.length)),
+        parts.length ? el("button", { type: "button", class: "mix-mark", "aria-label": t("mixedRow", { t: tutorName(tutor), p: said }) + " " + t("toCompare"), "data-tip": t("toCompare"), onclick: () => cmpTake(tutor) }, el("span", { text: t("mixedShort", { p: said }) })) : null, rowSays(group, g, pending.length)),
       el("div", { class: "rate" + (g.passRate == null ? " none" : ""), "data-tip": (g.passRange ? t("rateMeans", { lo: pct(g.passRange.lo), hi: pct(g.passRange.hi) }) + "\n" : "") + summary },
         el("span", { class: "num" }, g.passRate == null ? t("noRate") : String(pct(g.passRate)), g.passRate == null ? null : el("small", { text: "%" })),
         ciBar(g)),
@@ -935,7 +943,8 @@ function placeValue(plot) {
   const free = [...obstacles], left = pts.filter(p => !p.nw);
   for (const [n, b] of named.put) {
     const fits = b.r - b.l <= 170 && b.l >= -2 && b.r <= W + 2 && free.every(o => hit(b, o) <= 12);
-    Object.assign(n.style, { left: b.l + "px", top: b.t + "px", bottom: "auto", transform: "none", visibility: fits ? "" : "hidden" });
+    // One without room is not seen, and stays inside, or a long name would make the page wider than the window.
+    Object.assign(n.style, { left: (fits ? b.l : 0) + "px", top: b.t + "px", bottom: "auto", transform: "none", visibility: fits ? "" : "hidden" });
     if (fits) free.push(b); else left.push(pts.find(p => p.nm === n));
   }
   plot.taken = free;
@@ -1028,9 +1037,28 @@ function renderValue(vs, rows, keys, latest) {
 
 // Plate V: did the new version get better. One small panel per tutor with more than one version in view: the pass
 // rate of each version with its 95% range, compared only on the cards every version scored (see M.versionTrend).
-function renderTrend(vs, versions, keys) {
-  const box = $("trends");
-  const trend = M.versionTrend(vs, versions).sort((a, b) => (keys.get(a.tutor) || a.tutor).localeCompare(keys.get(b.tutor) || b.tutor));
+// A team mostly changes its tutor's prompt and keeps the model: such a tutor moves by the pairs of model and prompt it ran
+// with. The rule stays M.versionTrend's own: it is handed the same conversations with the pair in the place of the model.
+function promptTrend(vs, records) {
+  const pairOf = r => M.versionKey(r) + " · " + String(r.tutor.tutorPromptHash || null), as = r => ({ ...r, tutor: { ...r.tutor, resolvedModel: pairOf(r) } });
+  const many = new Set([...M.groupBy(vs, v => v.record.tutor.label)].filter(([, group]) => [...M.groupBy(group, v => M.versionKey(v.record)).values()].some(list => new Set(list.map(v => v.record.tutor.tutorPromptHash || null)).size > 1)).map(([tutor]) => tutor));
+  if (!many.size) return { many, trend: [] };
+  const own = new Map(vs.filter(v => many.has(v.record.tutor.label)).map(v => [{ ...v, record: as(v.record) }, v])), first = new Map();
+  for (const v of own.values()) first.set(pairOf(v.record), v.record);
+  const trend = M.versionTrend([...own.keys()], M.tutorVersions(records.filter(r => many.has(r.tutor.label)).map(as)));
+  for (const tr of trend) {
+    const recs = tr.points.map(p => first.get(p.key)), alone = list => new Set(list).size === 1, oneModel = alone(recs.map(r => M.versionKey(r))), oneName = alone(recs.map(r => String(r.tutor.tutorPromptId)));
+    const say = r => { const { tutorPromptHash: h, tutorPromptId: id, tutorPromptVersion: ver } = r.tutor; return !h ? t("noPrompt") : id && ver ? (oneName ? String(ver) : id + " " + ver) : shortHash(h); };
+    const words = recs.map(r => (oneModel ? "" : M.versionKey(r) + " · ") + say(r)), twice = new Set(words).size < words.length;
+    tr.points.forEach((p, i) => { p.runs = p.runs.map(v => own.get(v)); p.prompt = recs[i].tutor.tutorPromptHash || null; p.model = M.versionKey(recs[i]); p.label = words[i] + (twice && p.prompt ? " · " + shortHash(p.prompt) : ""); });
+    tr.byPrompt = oneName && recs[0].tutor.tutorPromptId ? recs[0].tutor.tutorPromptId : "";
+  }
+  return { many, trend };
+}
+// The changes that are larger than chance stand first, the largest before the others; then the rest by their letters.
+function renderTrend(vs, versions, keys, records) {
+  const box = $("trends"), prompts = promptTrend(vs, records);
+  const trend = [...M.versionTrend(vs.filter(v => !prompts.many.has(v.record.tutor.label)), versions), ...prompts.trend].sort((a, b) => b.clear - a.clear || (a.clear && Math.abs(b.delta) - Math.abs(a.delta)) || (keys.get(a.tutor) || a.tutor).localeCompare(keys.get(b.tutor) || b.tutor));
   box.append(plateHead("V", "trends-title", t("chartVersions"), null, t("versionsNote"), t("pk_trends"), answerTrends(trend)));
   if (!trend.length) { box.hidden = st.view === "overview"; box.append(el("p", { class: "empty-note", text: t("versionsNone") })); return; }
   const grid = el("div", { class: "trends" });
@@ -1043,7 +1071,9 @@ function renderTrend(vs, versions, keys) {
       const field = el("div", { class: "field", role: "group", "aria-label": p.label }, el("canvas", { class: "glass-row", "aria-hidden": "true" }), runs.map(specimen));
       wireField(field);
       clear(beds).append(el("div", { class: "glass", "data-plot": "trend-" + tr.tutor + "-" + p.key, "data-fold": "", "data-widest": "46", "data-most": String(Math.max(...tr.points.map(q => q.runs.length))) }, field),
-        el("button", { type: "button", class: "btn-quiet", onclick: () => showRuns({ focus: { tutor: tr.tutor, version: p.key } }) }, el("span", { class: "mono", text: p.label }), " · " + t("trendAll", { n: p.total })));
+        el("p", { class: "trend-go" }, p.model ? el("span", null, el("span", { class: "mono", text: p.label }), " · " + t("trendRuns", { n: p.total }))
+          : el("button", { type: "button", class: "btn-quiet", onclick: () => showRuns({ focus: { tutor: tr.tutor, version: p.key } }) }, el("span", { class: "mono", text: p.label }), " · " + t("trendAll", { n: p.total })),
+        el("button", { type: "button", class: "btn-quiet", onclick: () => cmpTake(tr.tutor, (i ? [tr.points[i - 1], p] : [p, tr.points[1]]).map(q => ({ model: q.model || q.key, prompt: q.prompt }))) }, t(i ? "trendPair" : "trendPairNext"))));
     };
     // The next version's plants take the place of the last one's: a conversation (card, language, repeat) that ended the same
     // way stays or walks to its place, one that ended otherwise wilts and grows anew.
@@ -1072,14 +1102,14 @@ function renderTrend(vs, versions, keys) {
         "data-tip": tip, "aria-label": tutorName(tr.tutor) + " · " + tip, "aria-pressed": i === at ? "true" : "false", onclick: () => pick(i) }));
     });
     const ticks = el("div", { class: "tx", "aria-hidden": "true" }, tr.points.map((p, i) => el("span", { class: i === 0 ? "first" : i === n - 1 ? "last" : "", style: `left:${x(i)}%`, text: p.label })));
-    const d = tr.delta, sign = d == null ? "" : d > 0 ? "+" : d < 0 ? "−" : "±";
+    const far = trendWay(tr), d = tr.delta, sign = d == null ? "" : d > 0 ? "+" : d < 0 ? "−" : "±";
     const deltaBox = el("div", { class: "tdelta" + (tr.clear ? (d < 0 ? " down" : " up") : "") },
       el("span", { class: "d" }, tr.clear ? trendMark(d) : null, d == null ? "—" : sign + Math.abs(Math.round(d * 100))),
       el("span", { class: "u" }, d == null ? t("versionsNoBasis") : t("pts") + " · " + t("vsPrev"), d == null ? null : el("br"), d == null ? null : (tr.clear ? t("sigClear") : t("sigNoise"))));
     grid.append(el("figure", { class: "trend" },
-      el("figcaption", null, el("span", { class: "tkey", text: keys.get(tr.tutor) || "?" }), el("strong", { text: tutorName(tr.tutor) })),
+      el("figcaption", null, el("span", { class: "tkey", text: keys.get(tr.tutor) || "?" }), el("strong", { text: tutorName(tr.tutor) }), tr.byPrompt ? el("span", { class: "faint mono", text: tr.byPrompt }) : null),
       deltaBox, plot, ticks,
-      el("p", { class: "tbasis", text: tr.cells ? t("versionsBasis", { n: tr.cells }) : "" }), beds));
+      el("p", { class: "tbasis" }, far == null ? null : el("span", { class: "tfar", text: t("trendFar", { d: (far > 0 ? "+" : "−") + Math.abs(Math.round(far * 100)) }) }), tr.cells ? t("versionsBasis", { n: tr.cells }) : null), beds));
   }
   box.append(grid);
 }

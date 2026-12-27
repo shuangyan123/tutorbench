@@ -102,19 +102,27 @@ function answerValue(points, mode) {
   return sayIt(cost ? "ansValue" : "ansWait", { t: name, c: worth(least), u: tutorName(s.best.tutor), d: worth(s.best) });
 }
 // Plate on versions: what is more than luck comes first.
+// How far a tutor came from its first version to its newest, where that says more than the last step: three versions or
+// more, and two ranges that stand apart.
+function trendWay(x) {
+  const a = x.points[0].s, b = x.points.at(-1).s;
+  return x.points.length < 3 || x.clear || a.passRate == null || b.passRate == null || (a.passRange.lo <= b.passRange.hi && b.passRange.lo <= a.passRange.hi) ? null : b.passRate - a.passRate;
+}
 function answerTrends(trend) {
   const known = trend.filter(x => x.delta != null).sort((a, b) => b.clear - a.clear || Math.abs(b.delta) - Math.abs(a.delta)), said = known.filter(x => x.clear).slice(0, 2);
   const signed = d => (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(Math.round(d * 100));
   const lines = said.map(x => sayIt(x.delta < 0 ? "ansDrop" : "ansRise", { t: tutorName(x.tutor), d: Math.abs(Math.round(x.delta * 100)) }));
-  if (known.length > said.length && lines.length < 2) lines.push(sayIt("ansNoise", { t: tutorName(known[said.length].tutor), d: signed(known[said.length].delta) }));
+  const way = known.filter(x => trendWay(x) != null).sort((a, b) => Math.abs(trendWay(b)) - Math.abs(trendWay(a)))[0];
+  if (way && lines.length < 2) lines.push(sayIt(trendWay(way) > 0 ? "ansFarUp" : "ansFarDown", { t: tutorName(way.tutor), d: Math.abs(Math.round(trendWay(way) * 100)), e: signed(way.delta) }));
+  else if (known.length > said.length && lines.length < 2) lines.push(sayIt("ansNoise", { t: tutorName(known[said.length].tutor), d: signed(known[said.length].delta) }));
   return lines.join(st.lang === "zh" ? "" : " ") || null;
 }
 
 // Compare: what the contract's status lets anybody say about the two rates, and no more.
 function answerCompare(res, read) {
   const { a, b, cells } = res.matched, x = a.passRate, y = b.passRate, n = { unknown: res.unknown.length, incomparable: res.conflicts.length, multiple: res.changes.length }[res.status];
-  if (res.status === "incomparable") return sayIt("ansCmpConflict", { n });
-  if (res.status === "unknown") return sayIt("ansCmpUnknown", { n });
+  if (res.status === "incomparable") return sayIt(n === 1 ? "ansCmpConflictOne" : "ansCmpConflict", { n });
+  if (res.status === "unknown") return sayIt(n === 1 ? "ansCmpUnknownOne" : "ansCmpUnknown", { n });
   if (!cells || x == null || y == null) return t("ansCmpNone");
   if (read === "descriptive") return sayIt("ansCmpMany", { x: pct(x), y: pct(y), n });
   const apart = a.passRange.lo > b.passRange.hi || b.passRange.lo > a.passRange.hi, up = x > y;
@@ -199,15 +207,35 @@ function drawMark(g, kind, x, y, dpr, seed) {
 }
 // Where a mark's joint stands in its own square, so that every kind sits in the middle of it and on the same ground.
 const MARK_AT = { leak: [3, 28], left: [17.5, 30], stuck: [4, 20], flawed: [18.5, 27], fail: [4, 20] };
+// c.room is the width they have (beside their number, or over it on a phone), c.size how large all of the plate's marks are.
+const marksPer = (c, z) => Math.max(1, Math.min(c.marks.length, Math.floor(c.room / (WRONG.W * z))));
 function drawMarks(c) {
-  const list = c.marks, w = c.parentElement.clientWidth;
-  if (!w) return;
-  const per = Math.max(1, Math.min(list.length, Math.floor(w / WRONG.W))), lines = Math.ceil(list.length / per), { g, dpr } = GLASS.fit(c, per * WRONG.W, lines * WRONG.H + 3);
-  if (GLASS.isReady()) list.forEach((x, i) => { const kind = wrongMark(x), at = MARK_AT[kind]; drawMark(g, kind, (i % per) * WRONG.W + at[0], (lines - 1 - Math.floor(i / per)) * WRONG.H + at[1], dpr, GLASS.seedOf(x.v.record.runId)); });
+  const list = c.marks, z = c.size, W = WRONG.W * z, H = WRONG.H * z, per = marksPer(c, z), lines = Math.ceil(list.length / per), { g, dpr } = GLASS.fit(c, per * W, lines * H + 3);
+  if (!GLASS.isReady()) return;
+  g.scale(z, z);
+  list.forEach((x, i) => { const kind = wrongMark(x), at = MARK_AT[kind]; drawMark(g, kind, (i % per) * WRONG.W + at[0], (lines - 1 - Math.floor(i / per)) * WRONG.H + at[1], dpr * z, GLASS.seedOf(x.v.record.runId)); });
+}
+// Every column is as wide as its fullest cell needs, all of them with the same number of lines: the fewest that fit, so that
+// no turn's marks stand in a tower beside another's long line. Past four lines the marks of the whole plate become smaller,
+// all alike, so that one row still compares with another; a little smaller also where that saves a line. Returns their size.
+function turnColumns(plot, wraps) {
+  // The room is asked for anew: columns laid for a wider window would hold the plot open in a narrower one.
+  plot.style.setProperty("--cols", `repeat(${plot.most.length}, minmax(0, 1fr))`);
+  const css = window.getComputedStyle(plot), least = n => parseFloat(css.getPropertyValue(n > 1 ? "--two" : "--one")), gap = wraps ? 60 : 76, room = plot.clientWidth - (wraps ? 0 : plot.querySelector(".turn-who").offsetWidth);
+  const wide = (n, z, lines) => Math.max(least(n), (n > 3 || wraps ? Math.ceil(n / lines) : n) * WRONG.W * z + (wraps ? 14 : 26 + 9 * String(n).length)), cols = (z, lines) => plot.most.map(n => (n ? wide(n, z, lines) : gap));
+  const fits = (z, lines) => cols(z, lines).reduce((a, b) => a + b, 0) <= room;
+  let [z, lines] = [...[1, 2, 3, 4].flatMap(n => [1, .9, .8].map(s => [s, n])), [.7, 4]].find(x => fits(...x)) || [.6, 4];
+  while (lines < 40 && !fits(z, lines)) lines++;
+  plot.style.setProperty("--cols", cols(z, lines).map((w, i) => `minmax(${Math.floor(w)}px, ${plot.most[i] ? Math.ceil(w) : 44}fr)`).join(" "));
+  return z;
 }
 // They take their places at once, and are drawn when the flowers are there: the rows never move for them.
 function layTurns(root) {
-  for (const c of (root || document).querySelectorAll("canvas.turn-marks")) { drawMarks(c); if (!GLASS.isReady()) GLASS.whenReady(() => { if (c.isConnected) drawMarks(c); }); }
+  const all = [...(root || document).querySelectorAll("canvas.turn-marks")].filter(c => c.parentElement.clientWidth);
+  if (!all.length) return;
+  const wraps = window.getComputedStyle(all[0].parentElement).flexWrap === "wrap", plot = all[0].closest(".turn-plot"), size = turnColumns(plot, wraps);
+  for (const c of all) c.room = c.parentElement.clientWidth - 14 - (wraps ? 0 : c.nextElementSibling.offsetWidth + 8);
+  for (const c of all) { c.size = size; drawMarks(c); if (!GLASS.isReady()) GLASS.whenReady(() => { if (c.isConnected) drawMarks(c); }); }
 }
 // What a group of them comes to, in words: "8 leaked the answer, 2 flawed".
 const wrongTell = xs => [...M.groupBy(xs, wrongMark)].map(([k, g]) => t("turnsTell", { n: g.length, w: t("wrong_" + k) })).join(t("listComma"));
@@ -228,7 +256,8 @@ function renderTurns(vs, rows, keys) {
   const used = [...new Set(placed.map(x => x.w.turn))].sort((a, b) => a - b), cols = [];
   for (let i = 1; i <= used.at(-1); i++) { if (used.includes(i)) { cols.push({ turn: i }); continue; } let to = i; while (!used.includes(to + 1)) to++; cols.push(to > i ? { gap: [i, to] } : { turn: i }); i = to; }
   const most = n => Math.max(...sortRows(rows).map(r => wrongOf(r.group).filter(x => x.w.turn === n).length));
-  const plot = el("div", { class: "turn-plot", role: "table", "aria-labelledby": "turns-title", style: "--cols:" + cols.map(c => (c.gap ? "minmax(76px, 1.2fr)" : "minmax(var(--" + (most(c.turn) > 1 ? "two" : "one") + "), " + Math.max(2.4, Math.min(9, most(c.turn))) + "fr)")).join(" ") });
+  const plot = el("div", { class: "turn-plot", role: "table", "aria-labelledby": "turns-title", style: `--cols: repeat(${cols.length}, minmax(0, 1fr))` });
+  plot.most = cols.map(c => (c.gap ? 0 : most(c.turn)));
   plot.append(el("div", { class: "turn-row turn-heads", role: "row" }, el("span", { role: "columnheader", class: "turn-who", text: t("colTutor") }), cols.map(c => el("span", { role: "columnheader", class: "turn-col" + (c.gap ? " gap" : ""), text: c.gap ? t("turnsGap", { a: c.gap[0], b: c.gap[1] }) : t("turnsHead", { n: c.turn }) }))));
   for (const { tutor, group } of sortRows(rows)) {
     const mine = wrongOf(group).filter(x => x.w.turn), key = keys.get(tutor) || "?";
@@ -278,7 +307,7 @@ function renderTutorPage(vs) {
   const models = [...new Set(mine.map(v => M.versionKey(v.record)))], sides = tutorSides(f.tutor, f.version);
   const pick = sides.mine && sides.others.length ? el("select", { id: "tutor-with", onchange: e => { if (!e.target.value) return; Object.assign(st, { cmpA: sides.mine, cmpB: e.target.value, cmpTab: "tutor", cmpCell: null, cmpRun: null }); setView("compare"); window.scrollTo({ top: 0 }); } }, el("option", { value: "", text: t("tutorWithPick") }), sides.others.map(o => el("option", { value: o.key, text: tutorName(o.name) }))) : null;
   box.append(el("header", { class: "mast tutor-mast" }, el("div", { class: "title" }, el("span", { class: "plate-no" }, t("tutorKind") + sampleMark()),
-    el("h2", { id: "tutor-title", class: "lead" }, el("span", { class: "tkey", text: key }), " ", tutorName(f.tutor)), el("p", { class: "mono faint tutor-model", text: models.join(", ") }), answerLine(say)),
+    el("h2", { id: "tutor-title", class: "lead" }, el("span", { class: "tkey", text: key }), " ", tutorName(f.tutor)), el("p", { class: "mono faint tutor-model" }, models.flatMap((m, i) => [i ? " " : "", el("span", { text: m + (i < models.length - 1 ? "," : "") })])), answerLine(say)),
   g.passRate == null ? null : el("div", { class: "rate tutor-rate" }, el("span", { class: "num" }, String(pct(g.passRate)), el("small", { text: "%" })), ciBar(g))));
   const cards = [...M.groupBy(mine, v => v.record.card.id)].map(([card, list]) => ({ card, list, s: M.summarize(list) })).sort((a, b) => (a.s.passRate ?? 2) - (b.s.passRate ?? 2) || a.card.localeCompare(b.card)), ORDER = ["good", "flawed", "fail", "needs_review"];
   box.append(el("div", { class: "tutor-body" + (kinds.length ? "" : " clean") },

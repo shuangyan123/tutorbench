@@ -8,7 +8,7 @@
   try { if (localStorage.getItem(KEY)) return; } catch { return; }
   var at = window.location.hash.slice(1);
   if (at && at !== "overview" && at !== "desk") return;        // a link to one view or one conversation: no tour
-  var drawer = document.getElementById("drawer"), step = 0, note = null, ring = null, lead = null, raf = 0;
+  var drawer = document.getElementById("drawer"), step = 0, note = null, ring = null, lead = null, raf = 0, shown = false;
   // How far the page, and on a phone a tutor's row, must move for a thing to stand clear of the bar, with room for a note under it.
   function away(r) {
     var x = r.left < 20 ? r.left - 20 : Math.max(0, r.right - document.documentElement.clientWidth + 20);
@@ -50,9 +50,12 @@
     if (s.go) { var no = el("button", "gd-no", zh ? "不用带我看" : "Skip the tour"); no.type = "button"; no.addEventListener("click", end); note.appendChild(no); }
     [ring, lead, note].forEach(function (n) { host.appendChild(n); });
     // The page moves no further than the thing needs, so what was being read stays in sight. On a phone a tutor's row slides sideways.
-    var far = away(target.getBoundingClientRect());
+    // It moves once: a reader who comes back to the plate, with Back or from the rail, stays where they were reading.
+    var far = away(target.getBoundingClientRect()), stay = s.round && shown && far.y !== 0;
+    if (s.round) shown = true;
+    if (stay) far = { x: 0, y: 0 };
     if (!s.bar && far.x) target.scrollIntoView({ block: "nearest", inline: "center" });
-    if (!s.bar && s.round) window.scrollBy(0, away(target.getBoundingClientRect()).y);
+    if (!stay && s.round) window.scrollBy(0, away(target.getBoundingClientRect()).y);
     else if (!s.bar && far.y) target.scrollIntoView({ block: "center", inline: "nearest" });
     (function place() {
       if (!note) return;

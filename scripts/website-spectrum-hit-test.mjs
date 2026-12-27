@@ -910,6 +910,10 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
           await pause(500);
           const ring = document.querySelector(".gd-ring").getBoundingClientRect();
           if (ring.left < 0 || ring.right > innerWidth || ring.top < 0 || ring.bottom > innerHeight) return "the plant it speaks of is out of sight";
+          scrollTo(0, 1800); await pause(300); const y = scrollY;
+          go("compare"); if (!await wait(() => !note() && document.documentElement.dataset.view === "compare")) return "the second note stays over another view";
+          history.back(); if (!await wait(() => document.querySelector(".gd-round"))) return "no note back on the overview";
+          await pause(700); if (Math.abs(scrollY - y) > 60) return "a note takes a reader who came Back from " + y + " to " + Math.round(scrollY);
           go("desk"); if (!await wait(door)) return "no note back on the desk";
           door().click(); await pause(300);
           return note() || !localStorage.getItem("teachometry-observatory-guide") ? "the first note cannot be put away" : "";
