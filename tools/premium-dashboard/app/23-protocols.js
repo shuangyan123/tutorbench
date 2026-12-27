@@ -49,8 +49,8 @@ function prChooser() {
     const on = p.id === now;
     box.append(el("button", { type: "button", class: "pr-opt", "data-proto": p.id, "aria-pressed": on ? "true" : "false", onclick: () => prSet(p.id) }, prCover(p.id, on),
       el("span", { class: "pr-opt-name", text: t("prName_" + p.id) }),
-      el("span", { class: "pr-opt-line", text: t("prLine_" + p.id) }),
-      el("span", { class: "pr-opt-state", text: t("prFormal_" + p.id) })));
+      el("span", { class: "pr-opt-line", text: t("prLine_" + p.id).replaceAll(" · ", "\u00a0· ") }),
+      el("span", { class: "pr-opt-state", text: t("prFormal_" + p.id).replaceAll(" · ", "\u00a0· ") })));
   }
   return el("div", { class: "pr-choose" }, el("span", { class: "kicker", id: "pr-choose-k", text: t("prTitle") }), box, prTable());
 }

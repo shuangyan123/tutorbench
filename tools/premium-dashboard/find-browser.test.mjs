@@ -97,19 +97,19 @@ test("a card result lists exactly the version chosen, and the link keeps it", as
 
     await h.find("synthetic-tiles");
     assert.deepEqual(await h.eval(`[...document.querySelectorAll('#find-results .find-item .find-sub')].filter(x => x.closest('section').getAttribute('aria-label') === 'Cards').map(x => x.textContent.split(' · ')[0])`), ["v0.9.0", "v1.0.0"]);
-    await h.pick("synthetic-tiles", "v0.9.0");
+    await h.pick("tiles", "v0.9.0");
     const a = await rows();
     assert.equal(a.length, old, "v0.9.0 lists its own runs only");
     assert.ok(a.every(c => c.includes("v0.9.0")), "every row is the older version");
-    assert.match(await h.eval("document.querySelector('#runs .focus').textContent"), /synthetic-tiles v0\.9\.0/u);
+    assert.match(await h.eval("document.querySelector('#runs .focus').textContent"), /: tiles v0\.9\.0/u);
     assert.match(await h.eval("location.hash"), /fcard=synthetic-tiles&fcardv=0\.9\.0/u);
     assert.deepEqual(await h.eval("[st.f.lang, st.runFilter.q]"), ["all", ""], "the earlier filters no longer hide anything");
 
     await h.find("synthetic-tiles");
-    await h.pick("synthetic-tiles", "v1.0.0");
+    await h.pick("tiles", "v1.0.0");
     const b = await rows();
     assert.equal(b.length, latest, "v1.0.0 lists its own runs only");
-    assert.ok(b.every(c => c === "synthetic-tiles"), "no older-version row among them");
+    assert.ok(b.every(c => c === "tiles"), "no older-version row among them");
 
     // The link opens the same list in a fresh page once the same data is loaded.
     const hash = await h.eval("location.hash");

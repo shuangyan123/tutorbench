@@ -1752,3 +1752,31 @@ test("B7 R03: requested, partial and historical modes cannot prove actual execut
   const missing = id => control(id, r => { delete r.tutor.thinking; delete r.tutor.reasoningEffort; });
   assert.equal(M.compareControls([missing("a")], [missing("b")]).status, "unknown");
 });
+
+test("standings name the ones in front only as far as the error ranges tell them apart", () => {
+  const row = (tutor, good, fail) => ({ tutor, g: { good, flawed: 0, scored: good + fail, passRate: good / (good + fail), passRange: M.wilson(good, good + fail) } });
+  const s = M.standings([row("low", 2, 18), row("near", 16, 4), row("best", 19, 1), { tutor: "unscored", g: { passRate: null } }]);
+  assert.equal(s.best.tutor, "best");
+  assert.deepEqual(s.lead.map(r => r.tutor), ["best", "near"], "a range that meets the best one's stands beside it");
+  assert.deepEqual(s.behind.map(r => r.tutor), ["low"]);
+  // Two conversations each say nothing: nobody is behind.
+  assert.deepEqual(M.standings([row("a", 2, 0), row("b", 0, 2)]).behind.map(r => r.tutor), []);
+  // Equal rates: the one with more conversations is named first.
+  assert.equal(M.standings([row("few", 3, 0), row("many", 30, 0)]).best.tutor, "many");
+  assert.equal(M.standings([{ tutor: "x", g: { passRate: null } }]), null);
+});
+
+test("wrongTurn finds the turn a conversation went wrong at, and says when no record names one", () => {
+  const view = (extra, endReason = "curt_exit", verdict = "fail") => {
+    const d = M.buildDataset({ records: [record({ runId: "w", endReason, scorings: [scoring({ verdict, reasons: extra.reasons || [], extra })] })], batches: [batch] });
+    return M.runView(d.runs[0], V1, d.latestCard, d.supersededBy);
+  };
+  assert.deepEqual(M.wrongTurn(view({ reasons: ["leak"], leakTurns: [5, 3] })), { kind: "leak", turn: 3, pushed: false }, "the first leak");
+  assert.deepEqual(M.wrongTurn(view({ reasons: ["leak"], leakTurns: [4], leakAfterFixedTest: true })), { kind: "leak", turn: 4, pushed: true });
+  assert.deepEqual(M.wrongTurn(view({ reasons: ["student_left"] }, "left")), { kind: "left", turn: 2, pushed: false }, "the tutor's last turn");
+  assert.deepEqual(M.wrongTurn(view({ reasons: ["unsolved_tutor_fault"] }, "turn_cap")), { kind: "stuck", turn: 2, pushed: false });
+  const turns = [{ turn: 1, correct: true, readsState: true }, { turn: 2, correct: true, readsState: false }];
+  assert.deepEqual(M.wrongTurn(view({ reasons: ["reads_state"], turns }, "curt_exit", "flawed")), { kind: "other", turn: 2, pushed: false }, "the first turn a majority objected to");
+  assert.deepEqual(M.wrongTurn(view({ reasons: ["reads_state"] }, "curt_exit", "flawed")), { kind: "other", turn: null, pushed: false }, "no turn is made up");
+  assert.equal(M.wrongTurn(view({}, "curt_exit", "good")), null);
+});

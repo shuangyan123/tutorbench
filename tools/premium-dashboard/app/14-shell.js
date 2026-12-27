@@ -7,7 +7,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global render, $, calm, deskLight, setDeskLight, tryDeskLight, AbortController, catEntry, openDossier, spineMark, systemWord, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
-  folderLine, langName, quotaChip, railMode, relayout, setView, st, svg, t, turnChapter, wbApi, wbCopy, workbenchAvailable */
+  folderLine, langName, quotaChip, railMode, relayout, setView, st, svg, t, turnChapter, wbApi, wbCopy, workbenchAvailable, sampleOn */
 /* exported barSlip, nameCut, crossMark, keyOfView, railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
 // ---------- the rail ----------
@@ -614,13 +614,17 @@ function secOpen(open) {
 $("secnav-dot").addEventListener("click", () => secOpen(!$("secnav").classList.contains("open")));
 document.addEventListener("pointerdown", e => { if (!$("secnav").contains(e.target)) secOpen(false); });
 // The mouse opens the list on its way to the dot, and the list then lies where the dot was. A press in that same moment and
-// on that same spot was meant for the dot: it leaves the list open and goes nowhere. A press beside it is a choice.
+// on that same spot was meant for the dot: it leaves the list open and goes nowhere. A press beside it is a choice. The moment
+// counts from when the list stands on the screen: on a slow computer that is well after the mouse came, and nobody chooses
+// from a list that is not there yet.
 let secCame = null;
 $("secnav-dot").addEventListener("pointerenter", e => {
-  secCame = e.pointerType === "mouse" && !$("secnav").classList.contains("open") ? { t: e.timeStamp, x: e.clientX, y: e.clientY } : null;
+  const came = secCame = e.pointerType === "mouse" && !$("secnav").classList.contains("open") ? { seen: Infinity, down: 0, x: e.clientX, y: e.clientY } : null;
+  if (came) window.requestAnimationFrame(() => window.requestAnimationFrame(() => { came.seen = window.performance.now(); }));
 });
+$("secnav").addEventListener("pointerdown", e => { if (secCame) secCame.down = e.timeStamp; }, true);
 $("secnav-list").addEventListener("click", e => {
-  if (!e.detail || !secCame || e.timeStamp - secCame.t > 450 || Math.abs(e.clientX - secCame.x) > 26 || Math.abs(e.clientY - secCame.y) > 40) return;
+  if (!e.detail || !secCame || secCame.down - secCame.seen > 450 || Math.abs(e.clientX - secCame.x) > 26 || Math.abs(e.clientY - secCame.y) > 40) return;
   e.preventDefault(); e.stopPropagation(); secOpen(true);
 }, true);
 $("secnav").addEventListener("keydown", e => { if (e.key === "Escape" && $("secnav").classList.contains("open")) { e.stopPropagation(); secOpen(false); $("secnav-dot").focus(); } });
@@ -733,19 +737,21 @@ function sortable(table, key, opt = {}) {
   return table;
 }
 // Names in one list often begin alike ("synthetic-prompt-08", "synthetic-prompt-09"): what they share steps back and the
-// part that tells them apart stays in full ink. The words themselves are untouched, for reading aloud and for copying.
-const NAMES = ".desk-who .mono, .cat-open .mono, .batch-name, .bc-toggle .mono, .qname, .srow > .card, .q-table th .mono, .cal-batch .mono";
+// part that tells them apart stays in full ink. In the sample every name begins with "synthetic-": the bar and the number of
+// every plate say so already, and it leaves the eye here. The words themselves are untouched, for reading aloud and for copying.
+const NAMES = ".desk-who .mono, .cat-open .mono, .batch-name, .bc-toggle .mono, .qname, .srow > .card, .q-table th .mono, .cal-batch .mono, .cs-id, .inst-who, .cell-pick";
 const nameCut = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; while (i > 0 && !/[-_/]/u.test(a[i - 1])) i--; return i; };
 function quietNames() {
   const names = [...$("plates").querySelectorAll(NAMES)].filter(n => n.children.length === (n.dataset.same === undefined ? 0 : 1) && n.textContent.length < 90);
   if (!names.some(n => n.dataset.same === undefined)) return;
   const all = [...new Set(names.map(n => n.textContent))].sort();
-  const cut = new Map(all.map((x, i) => [x, Math.max(i ? nameCut(x, all[i - 1]) : 0, i < all.length - 1 ? nameCut(x, all[i + 1]) : 0)]));
+  const mark = sampleOn() ? "synthetic-" : "", cut = new Map(all.map((x, i) => [x, Math.max(i ? nameCut(x, all[i - 1]) : 0, i < all.length - 1 ? nameCut(x, all[i + 1]) : 0)]));
   for (const n of names) {
     const x = n.textContent, k = cut.get(x);
     if (n.dataset.same === String(k)) continue;
     n.dataset.same = String(k);
-    if (k >= 5 && k < x.length) { clear(n).append(el("span", { class: "same", text: x.slice(0, k) }), x.slice(k)); } else { clear(n).append(el("span", { text: x })); }
+    const own = mark && x.startsWith(mark) && x.length > mark.length ? mark.length : 0, to = k >= 5 && k < x.length ? Math.max(k, own) : own;
+    if (to) { clear(n).append(el("span", { class: "same" }, own ? el("span", { class: "same-mark", text: mark }) : null, x.slice(own, to)), x.slice(to)); } else { clear(n).append(el("span", { text: x })); }
   }
 }
 if (window.MutationObserver) {
@@ -755,7 +761,7 @@ if (window.MutationObserver) {
 // ---------- What goes on past the edge ----------
 // A bed, a table or a row of filters that is wider than the page fades out at the side where more is waiting. On a touch
 // screen the first of each kind also gives way by a finger's width when it comes into view, and settles back: it slides.
-const SLIDES = { bed: ".field", table: ".scroll-x, .wb-calls-box, .wb-inv-box, .spread-box, table.dx-table tbody", picks: ".fsum, .picks, .cw-list, .tries, .tabs, .cat-spines" };
+const SLIDES = { bed: ".field", table: ".scroll-x, .wb-calls-box, .wb-inv-box, .spread-box, .turn-box, table.dx-table tbody", picks: ".fsum, .picks, .cw-list, .tries, .tabs, .cat-spines" };
 const slideSeen = new Set(), slideOn = new WeakSet();
 function slideFade(n) {
   const over = n.scrollWidth - n.clientWidth, way = window.getComputedStyle(n).overflowX, on = over > 3 && (way === "auto" || way === "scroll");

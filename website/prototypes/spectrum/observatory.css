@@ -116,7 +116,7 @@
 /* always one line of four, or two lines of two: never three and one */
 .ob-heads { display: grid; grid-template-columns: repeat(4, max-content); justify-content: space-between; gap: 4px 12px; max-width: 640px; margin-top: 10px; }
 .ob-heads > * { display: inline-flex; align-items: center; gap: 2px; font: 400 15px/1.3 var(--f-ui); white-space: nowrap; } .ob-heads canvas { width: 56px; height: 52px; margin-inline: -7px -4px; flex: none; }
-@media (min-width: 961px) and (max-width: 1240px) { :root:not([data-lang="zh"]) .ob-parts .ob-heads { grid-template-columns: repeat(2, max-content); justify-content: start; gap: 4px 44px; } }
+@media (min-width: 961px) and (max-width: 1240px) { .ob-parts .ob-heads:is(*, #x) { grid-template-columns: repeat(2, max-content); justify-content: start; gap: 4px 44px; } }
 .ob-plate1 .ob-heads { gap: 0 20px; margin: 0; font-style: normal; color: var(--ink-2); }
 .ob-heads button { border: 0; padding: 0 8px 0 0; background: none; color: inherit; cursor: pointer; } .ob-heads button small { margin-left: 6px; font-size: 14px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .ob-heads button > :lang(en), .ob-heads button > :lang(zh-CN), .ob-heads button > span { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .22s; } .ob-heads button:is(:hover, [aria-pressed="true"]) > span { background-size: 100% 1px; }

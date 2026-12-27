@@ -1,9 +1,9 @@
-// Observatory, part 4 of 24: The Overview plates I to V and the work done after layout (marks placed by value).
+// Observatory, part 4 of 24: The Overview plates I to VI and the work done after layout (marks placed by value).
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DROPS, GLASS, M, SEEN, render, WB_TOKEN, views, syncHash, cardsOf, clear, code, deskPhoto, el, fmtInt, goChapter, isEval, kindLabel,
-  kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText */
+  kindOf, langShort, loadSample, openRun, pip, setView, showTip, softCount, st, svg, t, usd, wbCopy, whenShort, whyText, answerBoard, answerCards, answerLine, answerTrends, answerValue, cardName, layTurns, sampleMark, tutorName */
 /* exported SORTS, bedOf, flowerMark, moveBed, overviewBed, markSeen, SPH, SPW, SP_ROOM, cellPick, dropTabs, focusCell, h3, head, leadTitle, pairRow, partInText, promptName,
   renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, letterTutors, tutorKeys, tutorRows */
 
@@ -153,10 +153,10 @@ function hint(node, about) {
 const h3 = (text, about, tag) => hint(el(tag || "h3", { text }), about);
 // Every plate is numbered the same way on every view: its number, then in a word what it is about. A dossier numbers the
 // plates of a chapter itself (dossierNumbers).
-const plateNo = (no, kind) => el("span", { class: "plate-no", "data-no": no, "data-kind": kind || null, text: t("plate", { n: no }) + (kind ? " · " + kind : "") });
-function plateHead(no, id, title, extra, about, kind) {
+const plateNo = (no, kind) => el("span", { class: "plate-no", "data-no": no, "data-kind": kind || null, text: t("plate", { n: no }) + (kind ? " · " + kind : "") + sampleMark() });
+function plateHead(no, id, title, extra, about, kind, answer) {
   return el("header", { class: "plate-head" }, el("div", { class: "title" }, no ? plateNo(no, kind) : null,
-    hint(el("h2", { id, text: title }), about)), extra || null);
+    hint(el("h2", { id, text: title }), about), answerLine(answer)), extra || null);
 }
 
 // Plate I: who teaches well. One row per tutor; counted specimens first (good, flawed, fail), then a break
@@ -198,7 +198,7 @@ function pickButton(kind, word, n) {
   return b;
 }
 let pickShown = null, cardShown = null;
-// A card pointed at on Plate II lights its conversations on Plate I.
+// A card pointed at on Plate III lights its conversations on Plate I.
 function showCard(card) { if (cardShown === card) return; cardShown = card; lightPicks(); }
 function showPick(kind) { pickShown = kind; lightPicks(); }
 function keepPick(kind) {
@@ -211,7 +211,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && st.boardPi
 // The flower of one kind of conversation, alone and small, beside a word.
 function flowerMark(kind, cls, size = 44, seed = .5) {
   const c = el("canvas", { class: cls || "flower-mark", "aria-hidden": "true" }), z = size / 44;
-  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, size, size); GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: (kind === "fail" ? 14 : 20) * z, y: (kind === "fail" ? 26 : 34) * z, step: 1, k: (kind === "bud" ? 26 : kind === "good" ? 17.5 : 21) * z, dpr, seed }); });
+  GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, size, size); const left = kind === "left"; GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left, kind: left ? "good" : kind }, { x: (left ? 4 : kind === "fail" ? 14 : 20) * z, y: (left ? 32 : kind === "fail" ? 26 : 34) * z, step: 1, k: (kind === "bud" ? 26 : kind === "good" ? 17.5 : 21) * z, dpr, seed }); });
   return c;
 }
 // A plant with its parts named. Each row of words is [name, meaning, part, class]: the part is "head", "seed", the number
@@ -276,7 +276,9 @@ function glassFields(root) {
     const most = Number(list.getAttribute("data-most")) || Math.max(1, ...fields.map(f => f.querySelectorAll(".sp").length + (f.querySelector(".break") ? .6 : 0)));
     const wall = list.hasAttribute("data-fit"), cw = slide ? 40 : wall ? fitWall(list, fields, w) : Math.max(paper ? 12 : Number(list.getAttribute("data-least")) || 26, Math.min(Number(list.getAttribute("data-widest")) || 76, Math.floor(w / most))), k = cw * (wall && !slide ? wallHead(cw) : list.hasAttribute("data-full") && !slide && !paper ? FULL : HEAD), step = Math.max(wall && !slide ? 3 : 8, k * .66);
     list.style.setProperty("--cw", cw + "px");
-    const heights = fields.map(f => Math.max(k * 2.6, ...[...f.querySelectorAll(".sp")].map(b => { b.plant.shown = folds ? GLASS.fold(b.plant.d) : b.plant.d; return GLASS.height(b.plant.shown, step, k); })));
+    // Beds beside each other in one row of a table stand on one line: they share the tallest plant's height.
+    const own = fields.map(f => Math.max(k * 2.6, ...[...f.querySelectorAll(".sp")].map(b => { b.plant.shown = folds ? GLASS.fold(b.plant.d) : b.plant.d; return GLASS.height(b.plant.shown, step, k); })));
+    const lines = fields.map(f => f.closest("tr") || f), heights = own.map((h, i) => Math.max(...own.filter((_, j) => lines[j] === lines[i])));
     fields.forEach((f, i) => {
       f.style.setProperty("--fh", Math.ceil((folds ? Math.max(...heights) : heights[i]) + 8) + "px");
       f.scale = { k, step, cw }; f.slide = slide; f.row = i;
@@ -483,11 +485,11 @@ function plantTag(f, b) {
   // First what the student came with, in their own words; under it how it ended, which conversation it is, and what is lit.
   const said = b.plant.tag ? null : firstSaid(r);
   const tag = b.plant.tag ? b.plant.tag() : el("div", { class: "sp-tag sp-slip " + kindOf(v), "aria-hidden": "true" },
-    said ? el("q", { class: "sp-tag-said", text: said }) : el("strong", { text: r.card.id }),
+    said ? el("q", { class: "sp-tag-said", text: said }) : el("strong", { text: cardName(r.card.id) }),
     el("div", { class: "sp-tag-facts" }, el("span", { class: "sp-tag-state" }, pip(kindOf(v)), kindLabel(v)),
       leaks.length ? el("span", { class: "sp-tag-leak", text: t("leakAt", { t: leaks.join(", ") }) }) : null,
       v.state === "needs_review" ? el("span", { text: whyText(v) }) : null,
-      el("span", { text: [f.byCard ? r.tutor.label : r.card.id, langShort(r.card.lang) + " #" + r.repeat.index].join(" ") }),
+      el("span", { text: [f.byCard ? tutorName(r.tutor.label) : cardName(r.card.id), langShort(r.card.lang) + " #" + r.repeat.index].join(" ") }),
       el("span", { text: [t("turnsN", { n: r.end.tutorTurns }), code(r.end.reason)].join(" · ") }),
       f.queue || f.kinless ? null : el("span", { class: "sp-tag-kin", text: t(f.byCard ? "sameTutor" : "sameCard") })),
     wholeStem(b));
@@ -563,7 +565,7 @@ function bedMost(vs) {
 }
 function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
   const box = $("board"), byCardRows = st.boardBy === "card" && cardsOf(vs).length > 0;
-  box.append(plateHead("I", "board-title", t(byCardRows ? "chartByCard" : "chartTutors"), specimenKey(vs), t("boardInfo") + (olderHidden ? "\n" + t("olderNote") : ""), t("pk_board")));
+  box.append(plateHead("I", "board-title", t(byCardRows ? "chartByCard" : "chartTutors"), specimenKey(vs), t("boardInfo") + (olderHidden ? "\n" + t("olderNote") : ""), t("pk_board"), byCardRows ? null : answerBoard(rows)));
   if (!vs.length) { box.append(el("p", { class: "empty-note", text: emptyNote })); return; }
   box.prepend(el("div", { class: "board-light", "aria-hidden": "true" }, el("i"), el("i")));
   boardOf = st.dataset;
@@ -584,7 +586,7 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
     const pending = group.filter(v => v.state === "needs_review").sort(inRow);
     const models = [...new Set(group.map(v => v.record.tutor.resolvedModel).filter(Boolean))], langs = M.groupBy(group, v => v.record.card.lang);
     const summary = t("rateTip", { n: g.scored, g: g.good, f: g.flawed, x: g.fail }) + (pending.length ? t("rateTipReview", { r: pending.length }) : "");
-    const field = el("div", { class: "field", role: "group", "aria-label": (card || tutor) + " · " + summary }, el("canvas", { class: "glass-row", "aria-hidden": "true" }));
+    const field = el("div", { class: "field", role: "group", "aria-label": (card ? cardName(card) : tutorName(tutor)) + " · " + summary }, el("canvas", { class: "glass-row", "aria-hidden": "true" }));
     // Good, flawed and failed stand a breath apart.
     counted.forEach((v, i) => { if (i && v.verdict !== counted[i - 1].verdict) field.append(el("span", { class: "break slim", "aria-hidden": "true" })); field.append(specimen(v)); });
     if (counted.length && pending.length) field.append(el("span", { class: "break", "aria-hidden": "true" }));
@@ -595,8 +597,8 @@ function renderBoard(vs, rows, emptyNote, keys, latest, olderHidden) {
     list.append(el("div", { class: "tutor", "data-key": card ? null : keys.get(tutor) || "?", "data-row": card || tutor },
       el("div", { class: "who-cell" }, el("button", { type: "button", class: "who", onclick: () => showRuns({ focus: card ? { card } : { tutor, version: latest.has(tutor) ? latest.get(tutor).key : null } }), "data-tip": t(card ? "allOfCard" : "allOfTutor") },
         card ? null : el("span", { class: "tkey", text: keys.get(tutor) || "?" }),
-        el("span", { class: "name" }, el("strong", { text: card || tutor }), el("span", { class: "sub" }, card ? el("span", { class: "faint", text: [...langs].map(([l, list]) => langShort(l) + " " + list.length).join(" · ") }) : models.length ? el("span", { class: "faint mono", text: models.join(", ") }) : null, st.boardSort === "cost" ? el("span", { class: "row-cost", text: each == null ? "—" : t("costEach", { c: usd(each) }) }) : el("span", { class: "faint", text: t("scoredN", { n: g.scored }) })))),
-        parts.length ? el("button", { type: "button", class: "mix-mark", "aria-label": t("mixedRow", { t: tutor, p: said }) + " " + t("toCompare"), "data-tip": t("toCompare"), onclick: () => setView("compare") }, t("mixedShort", { p: said })) : null),
+        el("span", { class: "name" }, el("strong", { text: card ? cardName(card) : tutorName(tutor) }), el("span", { class: "sub" }, card ? el("span", { class: "faint", text: [...langs].map(([l, list]) => langShort(l) + " " + list.length).join(" · ") }) : models.length ? el("span", { class: "faint mono", text: models.join(", ") }) : null, st.boardSort === "cost" ? el("span", { class: "row-cost", text: each == null ? "—" : t("costEach", { c: usd(each) }) }) : el("span", { class: "faint", text: t("scoredN", { n: g.scored }) })))),
+        parts.length ? el("button", { type: "button", class: "mix-mark", "aria-label": t("mixedRow", { t: tutorName(tutor), p: said }) + " " + t("toCompare"), "data-tip": t("toCompare"), onclick: () => setView("compare") }, t("mixedShort", { p: said })) : null),
       el("div", { class: "rate" + (g.passRate == null ? " none" : ""), "data-tip": (g.passRange ? t("rateMeans", { lo: pct(g.passRange.lo), hi: pct(g.passRange.hi) }) + "\n" : "") + summary },
         el("span", { class: "num" }, g.passRate == null ? t("noRate") : String(pct(g.passRate)), g.passRate == null ? null : el("small", { text: "%" })),
         ciBar(g)),
@@ -713,13 +715,12 @@ function overviewBed() {
 }
 let boardOf = null;
 
-// Plate II: which cards separate the tutors. One row per card on a 0–100% pass-rate scale. Each tutor is its
+// Plate III: which cards separate the tutors. One row per card on a 0–100% pass-rate scale. Each tutor is its
 // lettered key; a hairline spans the lowest to the highest tutor. Cards with the widest spread come first.
 // The bud that says that some of a mark's conversations still wait for review, as in the rows of Plate I.
 const bud = () => flowerMark("bud", "mk-bud", 26);
 function renderSpread(vs, rows, keys, latest) {
   const box = $("cards");
-  box.append(plateHead("II", "cards-title", t("chartCards"), null, t("spreadNote"), t("pk_cards")));
   const tutors = rows.map(r => r.tutor);
   const cards = cardsOf(vs).map(card => {
     const cells = tutors.map(tutor => { const runs = vs.filter(v => v.record.card.id === card && v.record.tutor.label === tutor); return { tutor, runs, s: M.summarize(runs) }; })
@@ -728,6 +729,7 @@ function renderSpread(vs, rows, keys, latest) {
     const rates = rated.map(c => c.s.passRate);
     return { card, cells, rated, lo: rates.length ? Math.min(...rates) : null, hi: rates.length ? Math.max(...rates) : null, spread: rates.length > 1 ? Math.max(...rates) - Math.min(...rates) : -1 };
   }).sort((a, b) => b.spread - a.spread || a.card.localeCompare(b.card));
+  box.append(plateHead("III", "cards-title", t(tutors.length === 1 ? "chartCardsOne" : "chartCards"), null, t("spreadNote"), t("pk_cards"), answerCards(cards)));
   if (!cards.length) { box.append(el("p", { class: "empty-note", text: t("noData") })); return; }
   const chart = el("div", { class: "spread", role: "table", "aria-labelledby": "cards-title" });
   chart.append(el("div", { class: "srow axis-row", role: "row" }, el("span", { role: "columnheader" }),
@@ -758,12 +760,12 @@ function renderSpread(vs, rows, keys, latest) {
     }
     const unrated = c.cells.filter(x => x.s.passRate == null);
     chart.append(el("div", { class: "srow", role: "row", "data-card": c.card, onpointerenter: e => { if (e.pointerType !== "touch") showCard(c.card); }, onpointerleave: () => showCard(null), onfocusin: e => { if (e.target.matches(":focus-visible")) showCard(c.card); }, onfocusout: () => showCard(null) },
-      el("span", { class: "card", role: "rowheader" }, c.card, unrated.length ? el("span", { class: "faint small", "data-tip": unrated.map(x => x.tutor).join("、") + " · " + t("cellNone") }, " · " + t("unratedN", { n: unrated.length })) : null),
+      el("span", { class: "card", role: "rowheader" }, cardName(c.card), unrated.length ? el("span", { class: "faint small", "data-tip": unrated.map(x => tutorName(x.tutor)).join(t("nameAnd")) + " · " + t("cellNone") }, " · " + t("unratedN", { n: unrated.length })) : null),
       track,
       el("span", { class: "delta num", role: "cell", text: c.spread >= 0 ? String(Math.round(c.spread * 100)) : "—" })));
   }
   // The letters, spelled out where they are read; one in hand picks out its tutor in every plate.
-  box.append(el("div", { class: "spread-box" }, chart, el("p", { class: "letters" }, [...tutors].sort((a, b) => (keys.get(a) || "?").localeCompare(keys.get(b) || "?")).map(x => el("span", { class: "letter", "data-key": keys.get(x) || "?" }, el("span", { class: "tkey", text: keys.get(x) || "?" }), x)),
+  box.append(el("div", { class: "spread-box" }, chart, el("p", { class: "letters" }, [...tutors].sort((a, b) => (keys.get(a) || "?").localeCompare(keys.get(b) || "?")).map(x => el("span", { class: "letter", "data-key": keys.get(x) || "?" }, el("span", { class: "tkey", text: keys.get(x) || "?" }), tutorName(x))),
     cards.some(c => c.rated.some(x => x.s.needsReview)) ? el("span", { class: "letter-note" }, flowerMark("bud", "note-bud", 30), t("keyPending")) : null)));
 }
 
@@ -778,7 +780,7 @@ function pickTutor(key) {
   for (const n of $("cards").querySelectorAll(".mkg")) n.classList.toggle("holds", !!key && !n.matches(":hover") && n.getAttribute("data-keys").split(" ").includes(key));
 }
 for (const [on, off] of [["pointerover", "pointerleave"], ["focusin", "focusout"]]) {
-  $("plates").addEventListener(on, e => { const n = e.target.closest("#cards [data-key], #value [data-key]"); pickTutor(n && (on === "pointerover" || n.matches(":focus-visible")) ? n.getAttribute("data-key") : null); });
+  $("plates").addEventListener(on, e => { const n = e.target.closest("#cards [data-key], #value [data-key], #turns [data-key]"); pickTutor(n && (on === "pointerover" || n.matches(":focus-visible")) ? n.getAttribute("data-key") : null); });
   $("plates").addEventListener(off, () => pickTutor(null));
 }
 
@@ -793,6 +795,7 @@ function relayout() {
   document.querySelectorAll(".vplot").forEach(placeValue);
   document.querySelectorAll(".trends").forEach(trendAxes);
   document.querySelectorAll(".tx").forEach(rowLabels);
+  layTurns();
 }
 function stackTracks(root) {
   for (const track of root.querySelectorAll(".track:not(.axis)")) {
@@ -801,6 +804,9 @@ function stackTracks(root) {
     const marks = [...track.querySelectorAll(":is(.mk, .mkg)[data-v]")].map(m => ({ m, x: Number(m.dataset.v) * w, d: m.offsetWidth || 23 })).sort((a, b) => a.x - b.x);
     const ends = []; // right edge of the last mark on each level
     for (const it of marks) {
+      // A mark that many tutors share is wide: at an end of the scale it moves in as far as the room there asks.
+      const out = w > 500 ? 44 : 15, x = Math.min(Math.max(it.x, it.d / 2 - out), Math.max(it.d / 2 - out, w - it.d / 2 + out));
+      it.m.style.marginLeft = it.d > 34 ? (x - it.x).toFixed(1) + "px" : ""; it.x = it.d > 34 ? x : it.x;
       let k = ends.findIndex(e => it.x - it.d / 2 >= e + 4);
       if (k < 0) { k = ends.length; ends.push(0); }
       ends[k] = it.x + it.d / 2;
@@ -817,8 +823,12 @@ function placeValue(plot) {
   // leave its true place in sight: a dot there, on the range, tied to the mark by a hairline.
   const stood = [];
   for (const p of [...pts].sort((a, b) => a.cx - b.cx)) {
-    const free = dx => p.cx + dx > p.r && p.cx + dx < W - p.r && stood.every(q => Math.hypot(q.cx + q.dx - p.cx - dx, q.cy - p.cy) >= p.r + q.r + 3);
-    for (let off = 0; off < W && !free(p.dx); off = off ? off + 2 : p.r + 7) p.dx = free(off) ? off : -off;
+    // Where the whole width is taken, the last ones may lie partly over each other rather than leave the plot.
+    for (const room of [1, .6, .3, 0]) {
+      const free = dx => p.cx + dx > p.r && p.cx + dx < W - p.r && stood.every(q => Math.hypot(q.cx + q.dx - p.cx - dx, q.cy - p.cy) >= (p.r + q.r + 3) * room);
+      p.dx = 0; for (let off = 0; off < W && !free(p.dx); off = off ? off + 2 : p.r + 7) p.dx = free(off) ? off : -off;
+      if (free(p.dx)) break;
+    }
     stood.push(p);
   }
   const box = (l, t, w, h) => ({ l, t, r: l + w, b: t + h });
@@ -856,8 +866,17 @@ function placeValue(plot) {
     return { sum, put, taken };
   };
   const ways = [nameThem(byPlace), nameThem([...byPlace].reverse())], named = ways[0].sum <= ways[1].sum ? ways[0] : ways[1];
-  for (const [n, b] of named.put) Object.assign(n.style, { left: b.l + "px", top: b.t + "px", bottom: "auto", transform: "none" });
-  plot.taken = named.taken;
+  // A name that finds no free place is not laid over something else: the mark keeps its letter, and a line under the plot
+  // says whose it is; so does a very long name, which would seem to belong to its neighbours. On a small screen that line
+  // holds every name.
+  const free = [...obstacles], left = pts.filter(p => !p.nm.offsetWidth);
+  for (const [n, b] of named.put) {
+    const fits = b.r - b.l <= 170 && b.l >= -2 && b.r <= W + 2 && free.every(o => hit(b, o) <= 12);
+    Object.assign(n.style, { left: b.l + "px", top: b.t + "px", bottom: "auto", transform: "none", visibility: fits ? "" : "hidden" });
+    if (fits) free.push(b); else left.push(pts.find(p => p.nm === n));
+  }
+  plot.taken = free;
+  if (plot.names) clear(plot.names).append(...left.sort((a, b) => a.mk.textContent.localeCompare(b.mk.textContent)).map(p => el("span", { "data-key": p.mk.textContent }, el("b", { text: p.mk.textContent }), " " + p.nm.textContent)));
   // Axis labels that would touch: keep the first, hide the next.
   let last = -Infinity;
   for (const b of plot.querySelectorAll(".vgx b")) {
@@ -866,7 +885,7 @@ function placeValue(plot) {
     if (r.left < last + 8) b.style.visibility = "hidden"; else last = r.right;
   }
 }
-// What a mark of Plate III says lies in the plot itself, in three lines, on the side where nothing stands: how many it
+// What a mark of Plate IV says lies in the plot itself, in three lines, on the side where nothing stands: how many it
 // passed, what one costs, how long a reply takes. It covers neither the two words that change the axis nor another mark.
 function valueSlip(plot, m) {
   const old = plot.querySelector(".value-slip"); if (old) old.remove();
@@ -897,7 +916,7 @@ function rowLabels(tx) {
 let relayoutFrame = 0;
 window.addEventListener("resize", () => { window.cancelAnimationFrame(relayoutFrame); relayoutFrame = window.requestAnimationFrame(relayout); });
 
-// Plate III: is it worth it. Pass rate (with its 95% range) against what the tutor itself costs per conversation, or
+// Plate IV: is it worth it. Pass rate (with its 95% range) against what the tutor itself costs per conversation, or
 // how long each reply takes, on a log scale, so up and to the left is better. Only the tutor's own calls count.
 const secs = ms => t("sec", { v: (ms / 1000).toFixed(ms < 10000 ? 1 : 0) });
 const tickText = (mode, v) => (mode === "cost" ? "$" + String(Number(v.toPrecision(1))) : secs(v));
@@ -906,12 +925,12 @@ function renderValue(vs, rows, keys, latest) {
   const mode = st.valueAxis === "time" ? "time" : "cost";
   const toggle = el("div", { class: "seg", role: "group", "aria-label": t("valueAxis") }, ["cost", "time"].map(k => el("button", { type: "button", class: "tab",
     "aria-pressed": mode === k ? "true" : "false", onclick: () => { st.valueAxis = k; clear(box); renderValue(vs, rows, keys, latest); relayout(); } }, t(k === "cost" ? "axisCost" : "axisTime"))));
-  box.append(plateHead("III", "value-title", t("chartValue"), toggle, t("valueNote"), t("pk_value")));
-  const pts = rows.filter(r => r.g.passRate != null).map(r => {
+    const pts = rows.filter(r => r.g.passRate != null).map(r => {
     const e = M.economyOf(r.group.filter(v => v.state === "scored"));
     return { tutor: r.tutor, g: r.g, e, x: mode === "cost" ? e.usdPerRun : e.latencyMs };
   });
   const shown = pts.filter(p => p.x != null && p.x > 0);
+  box.append(plateHead("IV", "value-title", t("chartValue"), toggle, t("valueNote"), t("pk_value"), answerValue(shown, mode)));
   if (!shown.length) { box.append(el("p", { class: "empty-note", text: t("valueNone") })); return; }
   const L = Math.log10, lo = Math.min(...shown.map(p => p.x)) / 1.8, hi = Math.max(...shown.map(p => p.x)) * 1.8;
   const xpos = x => ((L(x) - L(lo)) / (L(hi) - L(lo))) * 100;
@@ -924,30 +943,31 @@ function renderValue(vs, rows, keys, latest) {
   plot.append(el("span", { class: "vaxis", text: t("colRate"), "aria-hidden": "true" }), el("span", { class: "vcorner", text: t(mode === "cost" ? "cornerCost" : "cornerTime"), "aria-hidden": "true" }));
   plot.marks = [];
   for (const p of shown) {
-    const tip = [p.tutor, t("cellTip", { p: p.g.good + p.g.flawed, n: p.g.scored }), ciText(p.g),
+    const tip = [tutorName(p.tutor), t("cellTip", { p: p.g.good + p.g.flawed, n: p.g.scored }), ciText(p.g),
       t("valueTip", { c: usd(p.e.usdPerRun), n: p.e.priced, s: p.e.latencyMs == null ? "—" : secs(p.e.latencyMs) }) + (p.e.estimated ? t("valueEstimated", { k: p.e.estimated }) : "")].join(" · ");
     const wh = p.g.passRange ? el("i", { class: "whisker", "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRange.lo * 100}%;height:${(p.g.passRange.hi - p.g.passRange.lo) * 100}%`, "aria-hidden": "true" }) : null;
     const mk = el("button", { type: "button", class: "vmk", "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "aria-label": tip,
       onpointerenter: e => { if (e.pointerType !== "touch") valueSlip(plot, it); }, onpointerleave: () => valueSlip(plot, null), onfocus: e => { if (e.currentTarget.matches(":focus-visible")) valueSlip(plot, it); }, onblur: () => valueSlip(plot, null),
       onclick: () => showRuns({ focus: { tutor: p.tutor, version: latest.has(p.tutor) ? latest.get(p.tutor).key : null } }) }, keys.get(p.tutor) || "?");
     // Direct label beside the mark; placeValue moves it to a side where it covers nothing.
-    const nm = el("span", { class: "vname" + (xpos(p.x) > 72 ? " left" : ""), "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "aria-hidden": "true", text: p.tutor });
+    const nm = el("span", { class: "vname" + (xpos(p.x) > 72 ? " left" : ""), "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, "aria-hidden": "true", text: tutorName(p.tutor) });
     const tie = el("i", { class: "vtie", "data-key": keys.get(p.tutor) || "?", style: `left:${xpos(p.x)}%;bottom:${p.g.passRate * 100}%`, hidden: true, "aria-hidden": "true" });
     const it = { mk, wh, nm, tie, x: xpos(p.x), y: p.g.passRate * 100, says: [[t("slipPassed", { p: "\u0001", n: p.g.scored }), String(p.g.good + p.g.flawed)], [t(p.e.estimated ? "slipCostAbout" : "slipCost", { c: "\u0001" }), usd(p.e.usdPerRun)], [t("slipWait", { s: "\u0001" }), p.e.latencyMs == null ? "—" : secs(p.e.latencyMs)]] };
     plot.append(...[wh, tie, mk, nm].filter(Boolean));
     plot.marks.push(it);
   }
-  box.append(el("div", { class: "vbox", role: "img", "aria-labelledby": "value-title" }, plot));
+  plot.names = el("p", { class: "vplot-names", "aria-hidden": "true" });
+  box.append(el("div", { class: "vbox", role: "img", "aria-labelledby": "value-title" }, plot), plot.names);
   const missing = pts.length - shown.length;
   if (missing) box.append(el("p", { class: "plate-foot", text: t("valueMissing", { n: missing }) }));
 }
 
-// Plate IV: did the new version get better. One small panel per tutor with more than one version in view: the pass
+// Plate V: did the new version get better. One small panel per tutor with more than one version in view: the pass
 // rate of each version with its 95% range, compared only on the cards every version scored (see M.versionTrend).
 function renderTrend(vs, versions, keys) {
   const box = $("trends");
-  box.append(plateHead("IV", "trends-title", t("chartVersions"), null, t("versionsNote"), t("pk_trends")));
   const trend = M.versionTrend(vs, versions).sort((a, b) => (keys.get(a.tutor) || a.tutor).localeCompare(keys.get(b.tutor) || b.tutor));
+  box.append(plateHead("V", "trends-title", t("chartVersions"), null, t("versionsNote"), t("pk_trends"), answerTrends(trend)));
   if (!trend.length) { box.append(el("p", { class: "empty-note", text: t("versionsNone") })); return; }
   const grid = el("div", { class: "trends" });
   for (const tr of trend) {
@@ -985,7 +1005,7 @@ function renderTrend(vs, versions, keys) {
       const tip = [p.label, t("cellTip", { p: p.s.good + p.s.flawed, n: p.s.scored }), ciText(p.s), p.firstAt ? t("firstRun", { d: whenShort(p.firstAt) }) : null].filter(Boolean).join(" · ");
       plot.append(el("i", { class: "whisker", style: `left:${x(i)}%;bottom:${p.s.passRange.lo * 100}%;height:${(p.s.passRange.hi - p.s.passRange.lo) * 100}%`, "aria-hidden": "true" }));
       plot.append(el("button", { type: "button", class: "pt" + (i === n - 1 ? " last" : ""), "data-i": String(i), style: `left:${x(i)}%;bottom:${p.s.passRate * 100}%`,
-        "data-tip": tip, "aria-label": tr.tutor + " · " + tip, "aria-pressed": i === at ? "true" : "false", onclick: () => pick(i) }));
+        "data-tip": tip, "aria-label": tutorName(tr.tutor) + " · " + tip, "aria-pressed": i === at ? "true" : "false", onclick: () => pick(i) }));
     });
     const ticks = el("div", { class: "tx", "aria-hidden": "true" }, tr.points.map((p, i) => el("span", { class: i === 0 ? "first" : i === n - 1 ? "last" : "", style: `left:${x(i)}%`, text: p.label })));
     const d = tr.delta, sign = d == null ? "" : d > 0 ? "+" : d < 0 ? "−" : "±";
@@ -993,7 +1013,7 @@ function renderTrend(vs, versions, keys) {
       el("span", { class: "d" }, tr.clear ? trendMark(d) : null, d == null ? "—" : sign + Math.abs(Math.round(d * 100))),
       el("span", { class: "u" }, d == null ? t("versionsNoBasis") : t("pts") + " · " + t("vsPrev"), d == null ? null : el("br"), d == null ? null : (tr.clear ? t("sigClear") : t("sigNoise"))));
     grid.append(el("figure", { class: "trend" },
-      el("figcaption", null, el("span", { class: "tkey", text: keys.get(tr.tutor) || "?" }), el("strong", { text: tr.tutor })),
+      el("figcaption", null, el("span", { class: "tkey", text: keys.get(tr.tutor) || "?" }), el("strong", { text: tutorName(tr.tutor) })),
       deltaBox, plot, ticks,
       el("p", { class: "tbasis", text: tr.cells ? t("versionsBasis", { n: tr.cells }) : "" }), beds));
   }
@@ -1058,7 +1078,8 @@ function pairRow(sides, close) {
 function renderAttention(vs) {
   const box = $("attention");
   const pending = vs.filter(v => v.state === "needs_review").sort(byCard), spot = vs.filter(isSpot).sort((a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict] || byCard(a, b));
-  box.append(plateHead("V", "attention-title", t("attentionTitle"), null, null, t("pk_attention")));
+  box.append(plateHead("VI", "attention-title", t("attentionTitle"), null, null, t("pk_attention")));
+  box.classList.toggle("clear", !pending.length && !spot.length);   // nothing waits: one line, after the plates that have something to say
   if (!pending.length && !spot.length) { box.append(el("p", { class: "empty-note", text: t("nothingPending") })); return; }
   const list = el("div", { class: "asks glass", "data-plot": "attention", "data-fold": "", "data-full": "", "data-widest": "66", "data-most": "8" });
   for (const [found, label, go, why] of [[pending, "askPending", { state: "needs_review" }, whyText], [spot, "askSpot", { spot: true }, spotText]]) {

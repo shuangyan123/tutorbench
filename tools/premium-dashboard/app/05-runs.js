@@ -4,7 +4,7 @@
 "use strict";
 /* global WALL, plateNo, $, nextSort, slideRows, sortHead, topsOf, GLASS, M, calm, catWhen, clear, code, colon, el, flowerMark, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
   leadTitle, mark, openRun, openRunId, renderRail, render, saveFile, secs, specimen, specimenData, spotText, st, studentData, studentSpecimen,
-  syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField */
+  syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField, answerLine, answerRuns, cardName, renderTutorPage, tutorName */
 /* exported noteUi, textBox, timelineSection */
 
 // ---------- notes ----------
@@ -162,7 +162,7 @@ const endOf = v => (v.state === "scored" || v.state === "needs_review" ? kindOf(
 const ODD = [["disagree", "onlyDisagree", v => v.disagreements.length > 0], ["spot", "onlySpot", v => isSpot(v)], ["transport", "onlyTransport", v => hasTransport(v)]];
 const langWord = l => (l === "zh-CN" ? t("langIs_zh") : l === "en" ? t("langIs_en") : l);
 const stateWord = k => t(k === "scored" ? "scored_state" : k);
-const focusWord = f => [f.tutor, f.version, f.card ? f.card + (f.cardVersion ? " v" + f.cardVersion : "") : null].filter(Boolean).join(" · ");
+const focusWord = f => [f.tutor ? tutorName(f.tutor) : null, f.version, f.card ? cardName(f.card) + (f.cardVersion ? " v" + f.cardVersion : "") : null].filter(Boolean).join(" · ");
 const inFocus = (v, f) => !f || ((!f.tutor || v.record.tutor.label === f.tutor) && (!f.card || v.record.card.id === f.card) && (!f.cardVersion || v.record.card.version === f.cardVersion) && (!f.version || M.versionKey(v.record) === f.version));
 // What the questions leave of vs. The words of the search also find where they were said (hits); found is what the words and
 // the chosen tutor or card leave, before any other question.
@@ -530,11 +530,12 @@ const RUNS = { order: [] };
 const RUN_WORTH = [v => { const i = ["good", "flawed", "fail", "needs_review"].indexOf(kindOf(v)); return i < 0 ? 9 : i; }, v => (v.record.end && v.record.end.tutorTurns) || 0, v => whoOf(v.record), v => v.record.card.id,
   v => langShort(v.record.card.lang) + " #" + v.record.repeat.index, v => code(v.record.end.reason), v => v.record.createdAt];
 function renderRuns(vs) {
+  renderTutorPage(vs);
   const box = $("runs"), rf = st.runFilter;
   // The search box narrows everything below it, the numbers in the line of questions included.
   const answer = askRuns(vs, rf), { query, hits } = answer;
   let list = answer.list;
-  box.append(el("header", { class: "mast" }, el("div", { class: "title" }, st.view === "runs" ? plateNo("I", t("pk_runs")) : null, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length)), notesBar()));
+  box.append(el("header", { class: "mast" }, el("div", { class: "title" }, st.view === "runs" ? plateNo("I", t("pk_runs")) : null, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length), st.view === "runs" && $("tutor").hidden ? answerLine(answerRuns(list)) : null), notesBar()));
   const ways = el("div", { class: "seg runs-as", role: "group", "aria-label": t("runsAs") }, ["list", "wall"].map(k => el("button", { type: "button", class: "tab", "data-as": k, "aria-pressed": (st.wall ? "wall" : "list") === k ? "true" : "false",
     onclick: () => { if (!!st.wall === (k === "wall")) return; st.wall = k === "wall"; renderRunsOnly(); syncHash(); const b = box.querySelector(`.runs-as [data-as="${k}"]`); if (b) b.focus({ preventScroll: true }); } }, t("runsAs_" + k))));
   box.append(el("div", { class: "search-row" }, searchBar(rf), st.wall && list.length ? wallSize() : null, ways), pickLine(box, vs, rf, answer));
@@ -588,7 +589,7 @@ function renderRuns(vs) {
         isPicked(r.batchId, r.runId) ? el("div", { class: "note-count case-mark", text: "✓ " + t("caseMark") }) : null),
       el("td", { class: "course" }, layPlant(v, beds)),
       el("td", { class: "who", text: whoOf(r) }),
-      el("td", { class: "card" }, el("span", { text: r.card.id }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
+      el("td", { class: "card" }, el("span", { text: cardName(r.card.id) }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
       el("td", { class: "lang" }, again && nth ? null : el("span", null, langWord(r.card.lang), nth ? el("span", { class: "lang-sep", text: t("listComma") }) : null), nth ? el("span", { class: "nth", text: nth }) : null),
       el("td", { class: "muted end", text: code(r.end.reason) }),
       el("td", { class: "muted when", "data-tip": sameDay ? catWhen(r.createdAt) : null }, sameDay ? null : el("span", { class: "when-day", text: today + " " }), runClock(r.createdAt))));
