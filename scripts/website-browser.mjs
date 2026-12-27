@@ -89,9 +89,10 @@ export async function launchBrowser(executable, {
     try {
       if (child && !exited) {
         if (socket?.readyState === 1 && !failure) {
-          // Browser.close may close the transport before acknowledging the command.
+          // Browser.close may close the transport before acknowledging the command. Node 24 reports such a loss as an
+          // "error" first and a "close" after it, Node 22 as a "close" only. The exit awaited below is what counts.
           void send("Browser.close").catch((error) => {
-            if (!exited && !/WebSocket closed/.test(error.message)) cleanupErrors.push(error);
+            if (!exited && !/WebSocket (?:closed|error)/.test(error.message)) cleanupErrors.push(error);
           });
         } else await terminate();
         await exit;

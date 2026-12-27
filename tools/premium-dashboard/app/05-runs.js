@@ -180,9 +180,9 @@ function askRuns(vs, rf) {
 function pickLine(box, vs, rf, { asked, found, list }) {
   const odd = (v, but) => ODD.every(([k, , has]) => k === but || !rf[k] || has(v)), chosen = [], rest = [];
   const press = change => {
-    const was = new Map([...box.querySelectorAll(".pick")].map(b => [b.dataset.pick, b.getBoundingClientRect()])), key = document.activeElement && document.activeElement.dataset.pick, focus = rf.focus;
+    const was = new Map([...box.querySelectorAll(".sift")].map(b => [b.dataset.pick, b.getBoundingClientRect()])), key = document.activeElement && document.activeElement.dataset.pick, focus = rf.focus;
     change(); st.limit = 100; renderRunsOnly(); if (focus && !rf.focus) renderRail(views()); syncHash();
-    const line = box.querySelector(".picks"), now = [...line.querySelectorAll(".pick")];
+    const line = box.querySelector(".picks"), now = [...line.querySelectorAll(".sift")];
     line.scrollLeft = 0;
     if (!calm()) for (const b of now) {
       const a = was.get(b.dataset.pick), q = b.getBoundingClientRect(), dx = a ? a.left - q.left : 0, dy = a ? a.top - q.top : 0;
@@ -193,7 +193,7 @@ function pickLine(box, vs, rf, { asked, found, list }) {
     if (key && to) to.focus({ preventScroll: true });
   };
   const pick = (key, word, n, on, change, more) => {
-    const b = el("button", { type: "button", class: "pick" + (more && more.cls ? " " + more.cls : ""), "data-pick": key, disabled: !n && !on, "aria-pressed": on ? "true" : "false", onclick: () => press(change) }, more && more.mark ? more.mark : null,
+    const b = el("button", { type: "button", class: "sift" + (more && more.cls ? " " + more.cls : ""), "data-pick": key, disabled: !n && !on, "aria-pressed": on ? "true" : "false", onclick: () => press(change) }, more && more.mark ? more.mark : null,
       el("span", { class: "pick-t", text: word }), n == null ? null : el("span", { class: "n", text: fmtInt(n) }), on && key !== "all" ? el("span", { class: "pick-x", "aria-hidden": "true", text: "×" }) : null);
     (on && key !== "all" ? chosen : rest).push(b);
   };
@@ -230,7 +230,7 @@ function emptyRuns(rf) {
     if (st.f.batch !== "all") add(t("fBatch"), st.f.batch, {}, { batch: "all" });
     if (st.f.lang !== "all") add(t("fLang"), langWord(st.f.lang), {}, { lang: "all" });
   }
-  const go = fn => () => { fn(); st.limit = 100; render(); syncHash(); const all = document.querySelector('#runs .pick[data-pick="all"]'); if (all) all.focus({ preventScroll: true }); };
+  const go = fn => () => { fn(); st.limit = 100; render(); syncHash(); const all = document.querySelector('#runs .sift[data-pick="all"]'); if (all) all.focus({ preventScroll: true }); };
   // What was typed can be a name nobody said in a conversation: then the names stand first, one press away.
   const typed = asked.rest.trim(), names = typed && !/["\s:]/u.test(typed) ? namesWith(typed.toLowerCase()) : [];
   const c = el("canvas", { class: "none-bud", "aria-hidden": "true" });
