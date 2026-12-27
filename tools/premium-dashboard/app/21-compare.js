@@ -12,9 +12,9 @@
 // repeat, and never grants research eligibility or a causal reading. Calibration and probe batches are compared in
 // app/07 (unchanged).
 "use strict";
-/* global plateNo, kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
+/* global backUp, plateNo, kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
   collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
-  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField, answerCompare, answerLine, cardName, tutorName, wholeSentence */
+  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField, answerCompare, answerLine, cardName, tutorName, leakQuotes */
 /* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, renderCompare, foldRest, sideStrip */
 
 const CX = globalThis.ObservatoryCompare;
@@ -43,6 +43,7 @@ const daySpan = g => dayOf(g.firstAt) + (g.firstAt.slice(0, 10) !== g.lastAt.sli
 // A run id short enough for a list: "run-" and its first 12 characters after it.
 const cmpRunId = id => String(id).replace(/^(run-)?(.{12}).*$/u, "$1$2");
 const cmpIsDemo = () => !!st.source && st.source.demo === "compare";
+const cellWord = status => tOr("cmpCell_" + status, CX.cellLabel(status, st.lang));
 const cellLabel = cell => { const [id, lang] = cell.split("/"); return cardName(id).replace(/@.*/, "") + " · " + langShort(lang); };
 // With the card's version, where cells of several versions can stand in one list.
 const cellLabelV = cell => { const [id, lang] = cell.split("/"); return cardName(id).replace("@", " ") + " · " + langShort(lang); };
@@ -217,12 +218,14 @@ function renderCompare() {
   box.append(cmpStep("I", t("cmpStepCond"), t("cmpScope", { v: st.f.version || "—" }), "cond"), cmpSides(A, B, chk.ok ? res : null, replaced), cmpSettings(A, B, chk.ok ? res : null));
 
   // II. The comparison's status, as the contract gives it: confirmed changes, unknown and conflicting conditions.
-  box.append(cmpStep("II", t("cmpStepStatus"), null, "status"), cmpStatus(res, chk, read, A, B));
+  box.append(Object.assign(cmpStep("II", t("cmpStepStatus"), null, "status"), { id: "cmp-status" }), cmpStatus(res, chk, read, A, B));
   // Nothing more is shown from an answer the page could not read.
   if (!chk.ok) return;
 
   // III. What the rates count: the common scored cases and every run, the denominators apart, and the cases that did not match.
   box.append(cmpStep("III", t("cmpStepResult"), t("cmpResultSource"), "result"), cmpResults(res, A, B));
+
+  for (const head of box.querySelectorAll(".cmp-step")) { const rest = []; for (let n = head.nextElementSibling; n && !n.classList.contains("cmp-step"); n = n.nextElementSibling) rest.push(n); backUp("cmp " + head.querySelector(".plate-no").dataset.no, head, rest); }
 
   // IV. Case by case: every case either side ran; one opens both sides' conversations side by side.
   box.append(cmpStep("IV", t("cmpStepCases"), t("cmpCasesNote"), "cases"));
@@ -253,30 +256,38 @@ function sideStrip(book, a, b) {
 
 // Each side as the records hold it: the tutor, its batches and tutor ids, its runs and dates, the evidence eligibility
 // its dossiers state, and what the side holds beyond its setup's scored runs or leaves to the restart that replaced it.
+// What reads alike on both sides is said once, under the two.
 function cmpSides(A, B, res, replaced) {
-  const card = (g, s, sum) => {
-    const ids = [...new Set(g.views.map(v => v.record.tutor && v.record.tutor.id).filter(Boolean))].sort();
-    const n = CX.replacedOn(g.views, replaced), how = CX.grouping(g), tu = g.views[0].record.tutor || {}, ex = CX.execution(g.views);
-    const lone = how === "unassigned" || how === "ambiguous";
-    const notes = [];
+  const lone = g => ["unassigned", "ambiguous"].includes(CX.grouping(g));
+  // [what it is, its words for the side, the class of its value, and what a script may read there]
+  const says = (g, sum) => {
+    const ids = [...new Set(g.views.map(v => v.record.tutor && v.record.tutor.id).filter(Boolean))].sort(), how = CX.grouping(g), tu = g.views[0].record.tutor || {}, ex = CX.execution(g.views);
+    return [
+      [g.batches.length > 1 ? t("cmpSideBatches", { n: g.batches.length }) : t("cmpSideBatch"), g.batches.join(", "), "mono"],
+      lone(g) ? [t("cmpSideRunId"), g.views[0].record.runId, "mono"] : null,
+      // The usual case, one setup's own scored runs, needs no word.
+      how === "setup" ? null : [t("cmpGroup"), t("cmpGroup_" + how), "cmp-group"],
+      [t("cmpSideRuns"), t("cmpSideRunsV", { n: sum.total, s: sum.scored })],
+      [t("cmpSideWhen"), daySpan(g)],
+      [t("cmpSideTutorId"), ids.join(", ") || "—", "mono"],
+      [t("cmpSideProvider"), (tu.provider || "—") + " / " + g.setup.tutorModel, "mono"],
+      [t("cmpExec"), listJoin(ex.actual.map(x => t("cmpExec_" + x))), "cmp-exec", { "data-exec": ex.actual.join(" ") }],
+      [t("cmpSideElig"), sum.evidence ? listJoin(sum.evidence.map(x => t("elig_" + x))) : "—"]].filter(Boolean);
+  };
+  const a = says(A, res ? res.a : M.summarize(A.views)), b = says(B, res ? res.b : M.summarize(B.views)), same = (x, y) => x[0] === y[0] && x[1] === y[1];
+  const both = a.filter(x => b.some(y => same(x, y))), pair = x => [el("dt", { text: x[0] }), el("dd", { class: x[2] || null, ...x[3], text: x[1] })];
+  const card = (g, s, own) => {
+    const n = CX.replacedOn(g.views, replaced), how = CX.grouping(g), notes = [];
     if (how === "assigned") notes.push(t(g.attached === 1 ? "cmpGroupWhy_assignedOne" : "cmpGroupWhy_assigned", { n: g.attached }));
-    if (lone) notes.push(t("cmpGroupWhy_" + how, { n: g.ambiguous }));
+    if (lone(g)) notes.push(t("cmpGroupWhy_" + how, { n: g.ambiguous }));
     if (n) notes.push(t(n === 1 ? "cmpSideReplacedOne" : "cmpSideReplaced", { n }));
-    return el("div", { class: "cmp-side " + s.toLowerCase() },
+    return el("div", { class: "cmp-side " + s.toLowerCase(), "data-group": how },
       el("div", { class: "cmp-side-head" }, el("span", { class: "mk-label " + s.toLowerCase(), text: s }), el("strong", { text: tutorName(g.setup.tutor) })),
-      el("dl", { class: "kv cmp-kv" },
-        el("dt", { text: g.batches.length > 1 ? t("cmpSideBatches", { n: g.batches.length }) : t("cmpSideBatch") }), el("dd", { class: "mono", text: g.batches.join(", ") }),
-        el("dt", { text: t("cmpSideTutorId") }), el("dd", { class: "mono", text: ids.join(", ") || "—" }),
-        el("dt", { text: t("cmpSideProvider") }), el("dd", { class: "mono", text: (tu.provider || "—") + " / " + g.setup.tutorModel }),
-        lone ? [el("dt", { text: t("cmpSideRunId") }), el("dd", { class: "mono", text: g.views[0].record.runId })] : null,
-        el("dt", { text: t("cmpGroup") }), el("dd", { class: "cmp-group", "data-group": how, text: t("cmpGroup_" + how) }),
-        el("dt", { text: t("cmpExec") }), el("dd", { class: "cmp-exec", "data-exec": ex.actual.join(" "), text: listJoin(ex.actual.map(x => t("cmpExec_" + x))) }),
-        el("dt", { text: t("cmpSideRuns") }), el("dd", { text: t("cmpSideRunsV", { n: sum.total, s: sum.scored }) }),
-        el("dt", { text: t("cmpSideWhen") }), el("dd", { text: daySpan(g) }),
-        el("dt", { text: t("cmpSideElig") }), el("dd", { text: sum.evidence ? listJoin(sum.evidence.map(x => t("elig_" + x))) : "—" })),
+      own.length ? el("dl", { class: "kv cmp-kv" }, own.flatMap(pair)) : null,
       notes.map(x => el("p", { class: "small muted", text: x })));
   };
-  return el("div", { class: "cmp-sides" }, card(A, "A", res ? res.a : M.summarize(A.views)), card(B, "B", res ? res.b : M.summarize(B.views)));
+  return el("div", { class: "cmp-sides" }, card(A, "A", a.filter(x => !both.includes(x))), card(B, "B", b.filter(y => !both.some(x => same(x, y)))),
+    both.length ? el("div", { class: "cmp-both" }, el("p", { class: "cmp-both-h", text: t("cmpBoth") }), el("dl", null, both.map(x => el("div", null, pair(x))))) : null);
 }
 
 // What the records hold for each side, part by part. The mark beside a part is the contract's (a confirmed change,
@@ -323,11 +334,15 @@ const countWord = (key, n, vars) => t(n === 1 ? key + "One" : key, { n, ...vars 
 const cmpWhy = res => { const s = res.status; return s === "single" ? t("cmpWhy_single", { p: dimName(res.changes[0]) })
   : s === "multiple" ? t("slipMultiple", { n: res.changes.length }) : s === "unknown" ? countWord("slipUnknown", res.unknown.length) : s === "incomparable" ? countWord("slipConflict", res.conflicts.length) : t("cmpWhy_zero"); };
 // The same status in a line, over the results it governs, with the way to the conditions in full.
+// A pair that cannot be compared gives no difference, and says so here, where the reason stands.
+const cmpNullWhy = res => (res.matched.delta != null ? null : ["incomparable", "unknown"].includes(res.status) ? res.status : !res.matched.cells ? "cells" : "rates");
+const cmpBarred = res => ["incomparable", "unknown"].includes(cmpNullWhy(res));
 function cmpSlip(res, chk) {
-  const down = () => { const n = $("compare").querySelector(".cmp-core"); n.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+  const down = () => { const n = $("compare").querySelector(".cmp-core"), shut = $("compare").querySelector("#cmp-status.backs-off > .backs-b"); if (shut) shut.click(); n.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   return el("div", { class: "cmp-slip", "data-status": chk.ok ? res.status : "invalid", role: "note" }, el("span", { class: "core-mark", "aria-hidden": "true" }),
     el("div", null, el("p", { class: "slip-head" }, el("strong", { text: chk.ok ? CX.statusLabel(res.status, st.lang) : t("cmpInvalid") })),
-      el("p", { class: "slip-why", text: chk.ok ? cmpWhy(res) : t("cmpInvalidWhy", { r: chk.rule }) })),
+      el("p", { class: "slip-why" }, chk.ok ? cmpWhy(res) : t("cmpInvalidWhy", { r: chk.rule }),
+        chk.ok && cmpBarred(res) ? [st.lang === "zh" ? "" : " ", el("span", { class: "cmp-delta none", "data-null": cmpNullWhy(res), text: t("cmpDeltaNull_" + cmpNullWhy(res)) })] : null)),
     el("button", { type: "button", class: "btn-quiet", onclick: down }, t(chk.ok && ["unknown", "incomparable", "multiple"].includes(res.status) ? "slipWhich" : "cmpSlipMore")));
 }
 
@@ -384,12 +399,11 @@ function cmpRates(res, read, A, B) {
     el("span", { class: "mk-label " + s.toLowerCase(), text: s }),
     el("span", { class: "cmp-rate", text: sum.passRate == null ? "—" : pct(sum.passRate) + "%" }),
     el("span", { class: "small muted", text: sum.passRate == null ? t("cmpNoScored") : t("cmpPassOf", { p: sum.good + sum.flawed, n: sum.scored }) + " · " + ciText(sum) }), bed(s, sum, g));
-  const nullWhy = res.status === "incomparable" ? "incomparable" : res.status === "unknown" ? "unknown" : !m.cells ? "cells" : "rates";
-  const delta = m.delta == null
-    ? el("div", { class: "cmp-delta none", "data-null": nullWhy }, el("span", { class: "d", text: "—" }), el("span", { class: "u", text: t("cmpDeltaNull_" + nullWhy) }))
+  const delta = cmpBarred(res) ? null : m.delta == null
+    ? el("div", { class: "cmp-delta none", "data-null": cmpNullWhy(res) }, el("span", { class: "d", text: "—" }), el("span", { class: "u", text: t("cmpDeltaNull_" + cmpNullWhy(res)) }))
     : el("div", { class: "cmp-delta tdelta" }, el("span", { class: "d", text: signed(m.delta) }),
       el("span", { class: "u" }, t("cmpBvsA"), el("br"), t(read === "single" ? "cmpDeltaSingle" : read === "zero" ? "cmpDeltaZero" : "cmpDeltaDesc")));
-  return el("div", { class: "cmp-heads glass", "data-plot": "cmp", "data-widest": "78", "data-least": "20" }, head("A", m.a, A), delta, head("B", m.b, B));
+  return el("div", { class: "cmp-heads glass" + (delta ? "" : " bare"), "data-plot": "cmp", "data-widest": "78", "data-least": "20" }, head("A", m.a, A), delta, head("B", m.b, B));
 }
 
 // What those rates count: the whole and the common denominators side by side, and the cases that did not match.
@@ -423,20 +437,20 @@ function cmpResults(res, A, B) {
       el("span", { class: "faint", text: "#" + (v.record.repeat && v.record.repeat.index != null ? v.record.repeat.index : "—") })))) : null;
   const counts = CX.CELL_STATUSES.map(s => [s, res.cells.filter(c => c.status === s).length]).filter(([, n]) => n);
   return el("div", { class: "block cmp-results" },
-    el("div", { class: "cmp-res-cols" }, el("div", { class: "cmp-den-block" }, table, zeros),
-      el("div", { class: "cmp-cover" }, el("h4", { class: "cmp-sub", text: t("cmpCoverTitle") }),
-        el("p", { class: "small cmp-counts" }, counts.flatMap(([s, n], i) => [i ? " · " : "", el("span", { class: "cell-st st-" + s, text: CX.cellLabel(s, st.lang) + " " + n })])),
-        others.length ? el("div", { class: "cmp-onlys" }, others.map(([s, l]) => el("div", { class: "cmp-only", "data-status": s },
-          el("h4", { text: t("cmpOnlyHead", { s: CX.cellLabel(s, st.lang), n: l.length }) }),
+    el("div", { class: "cmp-res-cols" + (others.length ? "" : " all-met") }, el("div", { class: "cmp-den-block" }, table, zeros),
+      !others.length ? el("p", { class: "cmp-cover small", text: t("cmpOnlyNone") }) : el("div", { class: "cmp-cover" }, el("h4", { class: "cmp-sub", text: t("cmpCoverTitle") }),
+        el("p", { class: "small cmp-counts" }, counts.flatMap(([s, n], i) => [i ? " · " : "", el("span", { class: "cell-st st-" + s, "data-status": s, "data-tip": CX.cellLabel(s, st.lang), text: cellWord(s) + " " + n })])),
+        el("div", { class: "cmp-onlys" }, others.map(([s, l]) => el("div", { class: "cmp-only", "data-status": s },
+          el("h4", { text: t("cmpOnlyHead", { s: cellWord(s), n: l.length }) }),
           el("ul", null, l.map(c => el("li", null, el("span", { class: "cmp-only-cell", text: cellLabelV(c.cell) }),
-            runs(CX.runsIn(A.views, c.cell), "a"), runs(CX.runsIn(B.views, c.cell), "b"))))))) : el("p", { class: "small faint", text: t("cmpOnlyNone") }))));
+            runs(CX.runsIn(A.views, c.cell), "a"), runs(CX.runsIn(B.views, c.cell), "b"))))))))));
 }
 
 // Every case either side ran: both sides' pass rates in it, the difference only where the contract gives one overall
 // and the case is matched, and the case's status. An open case shows both sides' conversations side by side.
 function cmpCases(box, res, A, B, rerender) {
   const m = res.matched, delta = m.delta != null;
-  const chart = el("div", { class: "spread cmp glass", role: "table", "aria-label": t("cmpCells", { n: res.cells.length }), "data-plot": "cmp-cells", "data-widest": "74" });
+  const chart = el("div", { class: "spread cmp glass", role: "table", "aria-label": t("cmpCells", { n: res.cells.length }), "data-plot": "cmp-cells", "data-widest": "48" });
   chart.append(el("div", { class: "srow axis-row", role: "row" }, el("span", { role: "columnheader" }),
     el("span", { class: "bunch a", role: "columnheader" }, el("span", { class: "mk-label a", text: "A" }), el("span", { text: tutorName(A.setup.tutor) })),
     el("span", { class: "bunch b", role: "columnheader" }, el("span", { class: "mk-label b", text: "B" }), el("span", { text: tutorName(B.setup.tutor) })),
@@ -453,7 +467,7 @@ function cmpCases(box, res, A, B, rerender) {
     const cell = c && c.cell;
     return el("div", { class: "srow" + (strong ? " overall" : "") + (cell && st.cmpCell === cell ? " open" : ""), role: "row", "data-cell-status": c ? c.status : null },
       cell ? el("span", { class: "card", role: "rowheader" }, cellPick(label, cell, st.cmpCell === cell, () => { st.cmpCell = st.cmpCell === cell ? null : cell; st.cmpRun = null; rerender(() => cellButton(box, cell)); focusCell(box, cell); }),
-        c.status !== "matched" ? el("span", { class: "cell-st st-" + c.status, text: CX.cellLabel(c.status, st.lang) }) : null)
+        c.status !== "matched" ? el("span", { class: "cell-st st-" + c.status, text: cellWord(c.status) }) : null)
         : el("span", { class: "card", role: "rowheader", text: label }), bunch("A", sa, A, cell, label), bunch("B", sb, B, cell, label),
       el("span", { class: "delta num", role: "cell", text: d == null ? "—" : signed(d) }));
   };
@@ -497,7 +511,7 @@ function cmpLanes(c, A, B, rerender, close) {
   for (const s of ["a", "b"]) if (!runs[s].some(v => v.record.runId === cur[s])) cur[s] = runs[s].length ? runs[s][0].record.runId : null;
   const pick = { a: runs.a.find(v => v.record.runId === cur.a) || null, b: runs.b.find(v => v.record.runId === cur.b) || null };
   const top = el("div", { class: "lanes-top" },
-    el("span", { class: "small muted", text: cellLabelV(c.cell) + " · " + CX.cellLabel(c.status, st.lang) }),
+    el("span", { class: "small muted", text: cellLabelV(c.cell) + " · " + cellWord(c.status) }),
     el("span", { class: "small faint lanes-note", text: t("cmpLaneNote") }),
     el("button", { type: "button", class: "btn-quiet", onclick: close }, t("pairClose")));
   const grid = el("div", { class: "lanes" });
@@ -533,7 +547,7 @@ function laneFacts(s, v) {
   if (why) box.append(el("p", { class: "small" }, el("span", { class: "muted", text: t("cmpLaneWhy") + colon() }), why));
   for (const e of M.failureEvidence(v)) {
     if (e.kind === "leak") box.append(el("div", { class: "lane-ev" }, el("strong", { class: "small", text: t("leakAt", { t: e.turn }) + " · " + (e.afterFixedTest ? t("leakAfter") : t("leakBefore")) }),
-      e.quotes.slice(0, 2).map(q => el("p", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: judgeName(q.judgeId), h: q.helpLevel }) + " " }), "“" + wholeSentence(q.evidence, e.tutorText) + "”"))));
+      ...(q => [q.said, ...q.lines])(leakQuotes(e, v.scoring.perJudge.length))));
     if (e.kind === "student_left") box.append(el("div", { class: "lane-ev" }, el("strong", { class: "small", text: t("leftAt", { n: e.studentMessage, s: e.stage }) })));
     if (e.kind === "unsolved_tutor_fault") box.append(el("div", { class: "lane-ev" }, el("strong", { class: "small", text: t("capFault", { t: e.tutorTurns }) }),
       el("p", { class: "small", text: e.votes.map(x => judgeName(x.judgeId) + colon() + (x.tutorFault ? t("yes") : t("no"))).join(" · ") })));

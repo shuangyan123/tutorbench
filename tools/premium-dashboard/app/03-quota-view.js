@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global barSlip, foldRest, $, sortable, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
+/* global barSlip, foldRest, $, sortable, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort, fmtInt, railMark */
 /* exported quotaChip, renderQuota */
 
 // ---------- Quota ----------
@@ -33,7 +33,7 @@ function quotaChip() {
   const words = q.alerts.map(say), n = words.length, go = a => { st.qPick = a.provider; setView("quota"); window.scrollTo({ top: 0 }); };
   const chip = el("button", { type: "button", class: "st-chip stays quota" + (q.alerts.some(a => a.kind === "red") ? " red" : ""),
     "aria-label": [t("qaLead") + colon() + words[0], ...words.slice(1), t("qaOpen")].join(". "), onclick: n > 1 ? null : () => go(q.alerts[0]) },
-  el("span", { class: "chip-l", text: words[0] + (n > 1 ? t("qaMore", { n: n - 1 }) : "") }), el("span", { class: "chip-m", text: words[0].replace(/\s*[（(].*$/u, "") }), el("span", { class: "chip-s", text: t("qaShort", { n }) }));
+  el("span", { class: "chip-l", text: words[0] + (n > 1 ? t("qaMore", { n: n - 1 }) : "") }), el("span", { class: "chip-m", text: words[0].replace(/\s*[（(].*$/u, "") }), el("span", { class: "chip-s", text: t("qaShort", { n }) }), el("span", { class: "chip-x" }, railMark("quota"), fmtInt(n)));
   // More than one: a press lays them out, a line each, and each line goes to its own account.
   if (n > 1) barSlip(chip, () => q.alerts.map((a, i) => el("button", { type: "button", class: "slip-item slip-line" + (a.kind === "red" ? " red" : ""), onclick: () => go(a) }, el("span", { text: words[i] }), el("span", { class: "slip-way", text: t("qaSee") }))));
   return chip;

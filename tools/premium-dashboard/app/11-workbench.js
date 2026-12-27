@@ -6,7 +6,7 @@
 /* global T, plateNo, $, CODES, GLASS, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
   leadTitle, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive,
   renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, teActive, techDetails, verAfterHello, verSync,
-  whenShort */
+  whenShort, colon, judgeName, judgeShort, langsOf */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
@@ -334,7 +334,9 @@ function wbCmd(label, text, opts) {
   return el("div", { class: "wb-cmd" + (o.cls ? " " + o.cls : "") },
     el("span", { class: "wb-cmd-k", text: label, "data-tip": o.tip || null }),
     typed(text),
-    el("button", { type: "button", class: "btn-quiet wb-copy", onclick: e => wbCopy(e.currentTarget, text) }, t("wbCopy")));
+    el("button", { type: "button", class: "btn-quiet wb-copy", onclick: e => wbCopy(e.currentTarget, text) }, t("wbCopy")),
+    // Where there is room beside the paper, what the command does stands there in words (look.css); it is the label's tip too.
+    o.tip ? el("p", { class: "wb-cmd-why small", "aria-hidden": "true", text: o.tip }) : null);
 }
 // Typed on a strip of paper, an option to a line; pointed at, it says what the option is for. A press anywhere copies it all.
 function typed(text) {
@@ -489,8 +491,10 @@ function wbVariables(base) {
     el("div", { class: "wb-checks col" }, ...c.tutors.map(m => el("label", { class: "wb-check" },
       el("input", { type: "checkbox", checked: chosen.includes(m.id), onchange: ev => { const cur = e.tutors ?? allIds, next = ev.target.checked ? allIds.filter(x => cur.includes(x) || x === m.id) : cur.filter(x => x !== m.id); onEdit("tutors", JSON.stringify(next) === JSON.stringify(allIds) ? undefined : next); } }),
       el("span", { class: "mono", text: m.id }), el("span", { class: "faint small", text: [m.label, m.provider + "/" + m.model].filter(Boolean).join(wbDot) }))))));
+  const comma = st.lang === "zh" ? "、" : ", ";
   box.append(ident([[t("wbStudent"), c.student ? c.student.id + wbDot + c.student.model : "—", "mono"],
-    [t("wbJudges"), c.judges.map(j => j.id).join(", ") + (c.alternates.length ? " + " + c.alternates.map(j => j.id).join(", ") : ""), "mono"]]));
+    [t("wbJudges"), el("span", { "data-tip": [...c.judges, ...c.alternates].map(j => judgeName(j.id) + colon() + [j.id, j.model].filter(Boolean).join(wbDot)).join("\n") },
+      c.judges.map(j => judgeShort(j.id)).join(comma) + (c.alternates.length ? " + " + c.alternates.map(j => judgeShort(j.id)).join(comma) : ""))]]));
   return box;
 }
 // A key typed into a field of the form (before the field is left): the plans no longer stand for the form, and the
@@ -916,7 +920,7 @@ function wbPlanPlate(entry, opts) {
     [t("wbTarget"), t("wbTarget_" + plan.target)],
     [t("wbModeOf"), t("wbMode_" + plan.mode), plan.mode === "hybrid_calibration" ? "warn-v" : null],
     [t("wbCards"), cards || "—", "mono"],
-    [t("wbLanguages"), plan.languages.join(", ") || "—", "mono"],
+    [t("wbLanguages"), langsOf(plan.languages) || "—"],
     [t("wbRepeats"), plan.repeats == null ? "—" : String(plan.repeats)],
     [t("wbChecked"), verified, refused ? "warn-v" : null, t("wbCheckedTip")],
     // Whether this plan can still be confirmed here, in a word; the whole reason on hover, and with the run controls.
@@ -1291,13 +1295,13 @@ function wbInvocations(s, rows, ctx) {
     const inv = row.inv, end = inv ? inv.terminal : null, took = inv ? times[row.i - 1] : null, a = wbExecAttr(row.id), open = w.execSel === row.id;
     body.append(el("tr", { class: open ? "wb-inv-open" : null },
       el("td", { class: "num", text: row.i ? String(row.i) : "—" }),
-      el("td", { class: "mono small", "data-tip": row.id, text: row.id.slice(0, 8) }),
+      el("td", { class: "mono small", "data-k": t("wbInvId"), "data-tip": row.id, text: row.id.slice(0, 8) }),
       el("td", { class: "small wb-nowrap", "data-tip": inv && inv.first ? inv.first.at : null, text: inv && inv.first ? whenShort(inv.first.at) : "—" }),
       el("td", { class: "num small wb-nowrap", text: !took || took.ms == null ? "—" : took.open ? t("wbInvTookOpen", { d: wbClock(took.ms) }) : wbClock(took.ms) }),
       el("td", { class: "num", text: inv && inv.start ? String(inv.start.jobsDone) : "—" }),
       el("td", { class: "num", text: inv && inv.last ? String(inv.last.jobsDone) : "—" }),
       el("td", { class: "small wb-nowrap" }, !inv ? el("span", { class: "faint", text: t("wbInvNoProgress") }) : end ? (end.event === "batch_end" ? t("wbEndComplete") : code(end.reason)) : el("span", { class: "faint", text: t("wbEndOpen") })),
-      el("td", { class: "small wb-nowrap wb-attr wb-attr-" + a.key, "data-tip": wbExecTip(a) }, wbExecSaid(a)),
+      el("td", { class: "small wb-nowrap wb-attr wb-attr-" + a.key, "data-k": t("wbInvAttr"), "data-tip": wbExecTip(a) }, wbExecSaid(a)),
       el("td", { class: "small wb-err", text: inv ? inv.issues.map(code).join("、") : "" }),
       el("td", { class: "wb-inv-act" }, el("button", { type: "button", class: "btn-quiet wb-exec-view", "aria-expanded": String(open), "aria-controls": "wb-exec-" + ctx.n0,
         "aria-label": t(open ? "wbExecHideAria" : "wbExecViewAria", { i: row.i || "—", id: row.id.slice(0, 8) }),
@@ -1305,7 +1309,8 @@ function wbInvocations(s, rows, ctx) {
   });
   const line = wbCourse(rows, times, ctx);
   const head = ["#", "wbInvId", "wbInvStart", "wbInvTook", "wbInvFrom", "wbInvTo", "wbInvEnd", "wbInvAttr", "wbInvIssues", ""];
-  return el("div", { class: "wb-inv-box" }, line, el("table", { class: "wb-inv" },
+  // Of a single execution the line above says when, how long, how far and why it ended: the table keeps to the rest.
+  return el("div", { class: "wb-inv-box" + (line && rows.length === 1 ? " one" : "") }, line, el("table", { class: "wb-inv" },
     el("caption", { class: "wb-inv-cap small faint" }, el("span", { text: t("wbInvCaption") })),
     el("thead", null, el("tr", null, ...head.map(k => el("th", { scope: "col",
       class: k === "wbInvFrom" || k === "wbInvTo" || k === "wbInvTook" || k === "#" ? "num" : null, "data-tip": k === "wbInvTook" ? t("wbInvTookTip") : k === "wbInvAttr" ? t("wbInvAttrTip") : null },

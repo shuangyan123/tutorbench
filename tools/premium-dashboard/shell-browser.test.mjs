@@ -850,6 +850,9 @@ test("B1R-UX-08: undecided decision points sit on shared columns at every width"
     await withPage({ width, height: 1000, lang }, async h => {
       await h.sample();
       await h.click(railItem("instruments"));
+      // On a narrow page a file opens under its own line, where it is pressed.
+      await h.eval(`(() => { if (!document.querySelector(".unres-table")) document.querySelectorAll(".inst-item")[st.inst.order.findIndex(x => x.unresolved && x.unresolved.length)].click(); })()`);
+      await h.until(`!!document.querySelector(".unres-table")`, "the file's undecided points");
       const r = await h.eval(`(() => {
         const tb = document.querySelector(".unres-table"), rows = [...tb.querySelectorAll(":scope > tbody > tr")];
         // One reason for all of them stands once, in the heading, and takes no column.
@@ -868,13 +871,17 @@ test("B1R-UX-08: undecided decision points sit on shared columns at every width"
 });
 
 // Plate I and the versions' beds under it grow on the same page: each by its own count, so neither stops the other.
-test("the overview's plants begin to grow at once, in every plot of the page", async () => {
+test("the overview's plants begin to grow at once; a plot farther down is drawn before anyone gets there", async () => {
   await withPage({ width: 1440, height: 900 }, async h => {
     await h.sample();
-    const drawn = await h.eval(`(async () => { setView("overview"); await new Promise(r => setTimeout(r, 800));
-      return [...document.querySelectorAll("#main .glass .field")].filter(f => f.getClientRects().length && f.querySelector(".sp")).map(f => { const c = f.querySelector("canvas"); return !!c && c.style.width !== "" && c.width !== 300; }); })()`);
+    const rows = `[...document.querySelectorAll("#main .glass .field")].filter(f => f.getClientRects().length && f.querySelector(".sp")).map(f => { const c = f.querySelector("canvas"), r = f.getBoundingClientRect(); return { near: r.top < innerHeight && r.bottom > 0, drawn: !!c && c.style.width !== "" && c.width !== 300 }; })`;
+    const drawn = await h.eval(`(async () => { setView("overview"); await new Promise(r => setTimeout(r, 800)); return ${rows}; })()`);
     assert.ok(drawn.length >= 7, "the tutors' rows and the versions' beds: " + drawn.length);
-    assert.ok(drawn.every(Boolean), "every row is painted: " + JSON.stringify(drawn));
+    assert.ok(drawn.some(x => x.near) && drawn.every(x => x.drawn || !x.near), "every row on the screen is painted: " + JSON.stringify(drawn));
+    await h.until(`${rows}.every(x => x.drawn)`, "the others, without a scroll");
+    // A jump straight to the last plate finds it drawn in the very next frame.
+    const jumped = await h.eval(`(async () => { setView("desk"); st.lang = st.lang === "en" ? "zh" : "en"; setView("overview"); document.getElementById("attention").scrollIntoView(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return ${rows}; })()`);
+    assert.ok(jumped.some(x => x.near) && jumped.every(x => x.drawn || !x.near), "every row where one lands is painted: " + JSON.stringify(jumped));
   });
 });
 
@@ -1143,7 +1150,12 @@ test("the other language opens at the same place, and on a phone the bar's secon
   await withPage({ width: 390, height: 844 }, async h => {
     await h.sample(); await go(h, "overview");
     // How far down the bar is on top at its middle: its second line is cut away, not laid out anew.
-    const tall = () => h.eval("(() => { let y = 0; while (y < 200 && document.getElementById('bar').contains(document.elementFromPoint(195, y))) y++; return y; })()"), whole = await tall();
+    const tall = () => h.eval("(() => { let y = 0; while (y < 200 && document.getElementById('bar').contains(document.elementFromPoint(195, y))) y++; return y; })()"), one = await tall();
+    assert.ok(one < 64, `the data's name and the quota's reminder stand in the first line: ${one} px high`);
+    await h.eval("document.querySelector('#source .st-chip.quota').getBoundingClientRect().right < document.getElementById('find-open').getBoundingClientRect().left || (() => { throw new Error('the reminder is cut'); })()");
+    // With more to say, a filter here, there is a second one.
+    await h.eval("st.f.lang = 'zh-CN'; render(); true"); await h.page.drawn();
+    const whole = await tall();
     await h.eval("window.scrollTo(0, 700); true"); await sleep(1000);
     const less = await tall();
     assert.ok(less < whole - 20, `${whole} px high at the top, ${less} px while reading`);
@@ -1307,7 +1319,7 @@ for (const lang of ["en", "zh"]) test(`the list's columns hold their words apart
     await h.sample();
     for (const state of ["all", "needs_review", "other_version"]) {
       await h.eval(`st.view = "runs"; st.runFilter = { state: "${state}", q: "", disagree: false, spot: false, focus: null, transport: false }; render(); true`);
-      for (const width of [1024, 1280, 1440, 1600, 1707, 1899, 2560]) {
+      for (const width of [1024, 1280, 1440, 1600, 1707, 1899, 1920, 2048, 2299, 2300, 2560]) {
         await h.page.viewport(width, 900); await h.page.drawn();
         const over = await h.eval(`(() => {
           const boxes = c => { const r = document.createRange(); r.selectNodeContents(c); return [...r.getClientRects(), ...[...c.querySelectorAll("canvas")].map(x => x.getBoundingClientRect())].filter(q => q.width > 1 && q.height > 1); };
@@ -1318,6 +1330,8 @@ for (const lang of ["en", "zh"]) test(`the list's columns hold their words apart
           return "";
         })()`);
         assert.equal(over, "", `${state} at ${width} px`);
+        // Nor does the table reach over the ruler and the plant beside it.
+        assert.ok(await h.eval(`[...document.querySelectorAll("#runs .scroll-x")].every(x => x.scrollWidth <= x.clientWidth + 1)`), `the table keeps to its column: ${state} at ${width} px`);
       }
     }
   });
@@ -1345,8 +1359,9 @@ test("a plate's title asks and a sentence under it answers, from the plate's own
     // Every view that asks has its answer, whole: no empty place left in a sentence, none said twice.
     for (const [view, n] of [["overview", 5], ["checks", 3], ["compare", 1], ["calibration", 1], ["probes", 1], ["runs", 1], ["catalogue", 1]]) {
       await h.eval(`setView(${JSON.stringify(view)}); true`);
-      await h.until(`document.querySelectorAll("#plates .answer-line").length === ${n}`, n + " answers on " + view);
-      const said = await h.eval(`[...document.querySelectorAll("#plates .answer-line .answer-words")].map(x => x.textContent)`);
+      const lines = `[...document.querySelectorAll("#plates .answer-line")].filter(x => x.getClientRects().length)`;   // the overview's plates wait, unseen, behind another view
+      await h.until(`${lines}.length === ${n}`, n + " answers on " + view);
+      const said = await h.eval(`${lines}.map(x => x.querySelector(".answer-words").textContent)`);
       for (const s of said) { assert.ok(s.length > 12, view + ": " + s); assert.ok(!/[{}]|undefined|NaN|null|\\bansw?[A-Z]/u.test(s), view + ": " + s); }
       assert.equal(new Set(said).size, said.length, view + " says nothing twice");
     }
@@ -1390,8 +1405,9 @@ test("the plate of turns puts every wrong conversation at its turn, and a place 
     assert.equal(await h.eval("document.querySelector('.turn-lost')"), null);
     const lost = await h.eval(`(() => {
       const m = document.querySelector("#turns canvas.turn-marks").marks.concat(...[...document.querySelectorAll("#turns canvas.turn-marks")].map(c => c.marks)).find(x => x.w.kind === "other"), keep = m.v.scoring.merged.turns;
-      m.v.scoring.merged.turns = []; render(); const b = document.querySelector(".turn-lost"), drawn = [...document.querySelectorAll("#turns canvas.turn-marks")].reduce((n, c) => n + c.marks.length, 0);
-      m.v.scoring.merged.turns = keep; render(); return [b && b.textContent, drawn];
+      const again = () => { st.dataset = { ...st.dataset }; render(); };   // as a new reading of the files brings it
+      m.v.scoring.merged.turns = []; again(); const b = document.querySelector(".turn-lost"), drawn = [...document.querySelectorAll("#turns canvas.turn-marks")].reduce((n, c) => n + c.marks.length, 0);
+      m.v.scoring.merged.turns = keep; again(); return [b && b.textContent, drawn];
     })()`), all = r.want.reduce((n, x) => n + x[1], 0);
     assert.deepEqual(lost, ["1 more: the record names no turn", all - 1]);
     // The first place opens a conversation at that very turn, with the others of the place behind it.

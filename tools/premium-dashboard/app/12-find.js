@@ -209,7 +209,7 @@ function headsOf(x) {
 function headRow(kinds, size, across = kinds.length) {
   if (!kinds.length) return null;
   const pitch = size * .72, rows = Math.ceil(kinds.length / across), w = Math.ceil(pitch * Math.min(across, kinds.length) + size * .4), h = Math.ceil(size * (1.1 + (rows - 1) * .94)), z = size / 44;
-  const c = el("canvas", { class: "find-heads", "aria-hidden": "true" });
+  const c = GLASS.keep(el("canvas", { class: "find-heads", "aria-hidden": "true" }), w, h);
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, w, h); kinds.forEach((k, i) => { const kind = ["good", "flawed", "fail"].includes(k) ? k : "bud", x = (i % across) * pitch, y = Math.floor(i / across) * size * .94;
     GLASS.draw(g, { n: 0, levels: [], leaks: new Set(), left: false, kind }, { x: x + (kind === "fail" ? 14 : 20) * z, y: y + (kind === "fail" ? 26 : 34) * z, step: 1, k: (kind === "bud" ? 26 : kind === "good" ? 17.5 : 21) * z, dpr, seed: .5, face: i }); }); });
   return c;

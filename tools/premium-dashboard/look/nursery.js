@@ -119,7 +119,7 @@ const NURSERY = (() => {
   }
   // A place of its own beside a word, for the list of what the bed shows.
   function mark(state) {
-    const c = document.createElement("canvas"); c.className = "bed-mark"; c.setAttribute("aria-hidden", "true");
+    const c = document.createElement("canvas"); c.className = "bed-mark"; c.setAttribute("aria-hidden", "true"); GLASS.keep(c, 32, 60);
     whenReady(() => { const { g, dpr } = GLASS.fit(c, 32, 60); place(g, state, { x: 15, y: 55, k: 14, wide: 27, dpr, seed: .32, grow: state === "growing" ? .6 : 1 }); });
     return c;
   }

@@ -5,7 +5,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, MOTION, commonCut, shelfBook, openFromSpine, DOS, GLASS, M, SEEN, calm, renderRail, svg, catEntry, catWhen, catalogueNow, clear, code, colon, el, eligWord, fmtInt, goChapter,
+/* global $, DEMO, MOTION, commonCut, sampleOn, shelfBook, openFromSpine, DOS, GLASS, M, SEEN, calm, renderRail, svg, catEntry, catWhen, catalogueNow, clear, code, colon, el, eligWord, fmtInt, goChapter,
   goWarnings, leadTitle, openDossier, render, scaleWord, setView, st, statusWord, systemWord, t, tOr, when, capital */
 /* exported deskHour, deskLight, setDeskLight, tryDeskLight, deskNow, deskWaiting, renderDesk */
 
@@ -59,15 +59,16 @@ function deskSpot(nth) {
 function needWords(x, e) {
   switch (x.kind) {
     case "stopped": {
-      // What stopped it, in the page's words, and where that was read (hover).
-      const s = x.from === "progress" ? (x.reason ? code(x.reason) : t("stProgressShort_stopped")) : e.system === "p1-audit" ? tOr("p1s_" + x.value, x.value) : statusWord(e);
-      // In English the reason follows a colon in lower case, as the other reasons are written.
-      return { why: s, text: t("needStopped", { s: st.lang === "en" ? s.charAt(0).toLowerCase() + s.slice(1) : s }), tip: t("from_" + (x.from || "none")) + (e.system === "p1-audit" ? " · " + x.value : "") };
+      // What happened and how far it had come. The files' own word for it, and where that was read, are the hover's.
+      const own = x.from === "progress" ? x.reason : x.value, s = x.from === "progress" ? (x.reason ? code(x.reason) : t("stProgressShort_stopped")) : e.system === "p1-audit" ? tOr("p1s_" + x.value, x.value) : statusWord(e);
+      const n = e.progress && e.progress.done != null ? e.progress.done : e.scale.n, m = e.progress && e.progress.total != null ? e.progress.total : e.scale.planned;
+      const far = m && n < m ? t("stopFar_" + e.scale.unit, { n: fmtInt(n), m: fmtInt(m) }) : null;
+      return { text: tOr("stopSay_" + own, s), more: far, tip: s + (own && own !== s ? " · " + own : "") + "\n" + t("from_" + (x.from || "none")) };
     }
-    case "review": return { text: t(x.n === 1 ? "needReviewOne" : "needReview", { n: fmtInt(x.n) }) };
+    case "review": return { text: t(x.n === 1 ? "needReviewOne" : "needReview", { n: fmtInt(x.n) }), more: t("needReviewMore") };
     case "calib-review": return { text: t(x.state === "open" && !x.n ? "needCalib_openDone" : "needCalib_" + x.state, { n: x.n == null ? "" : fmtInt(x.n) }) };
     case "planned": return { text: t("needPlanned") };
-    case "errors": return { text: t("needErrors", { n: fmtInt(x.n), m: fmtInt(x.of) }) };
+    case "errors": return { text: t(x.n === x.of ? "needErrorsAll" : "needErrors", { n: fmtInt(x.n), m: fmtInt(x.of) }) };
     case "problems": return { text: t(x.n === 1 ? "needProblemsOne" : "needProblems", { n: fmtInt(x.n) }), tip: x.codes.map(code).join(" · ") };
     default: return { text: x.kind };
   }
@@ -251,9 +252,9 @@ function lineSeen(li, on) {
 function deskLine(x, words, onOpen, chapter) {
   const e = x.id ? catEntry(x.id) : null;
   const li = el("li", { class: "desk-line lv-" + x.level, "data-id": x.id, "data-kind": x.kind || null },
-    el("div", { class: "desk-say" }, el("button", { type: "button", class: "desk-what cat-open", "data-tip": words.tip || null, onclick: () => onOpen(li) }, capital(words.text)), words.which ? el("span", { class: "desk-which", text: words.which }) : null, x.kind === "errors" ? errorDots(x.n, x.of) : null),
-    el("span", { class: "desk-ch" }, el("span", { class: "desk-go", "aria-hidden": "true" }), chapter),
-    el("span", { class: "desk-when num", "data-tip": x.at ? when(x.at) : null, text: x.at ? catWhen(x.at) : "" }),
+    el("div", { class: "desk-say" }, el("button", { type: "button", class: "desk-what cat-open", "aria-label": words.which ? capital(words.text) + colon() + words.which : null, "data-tip": words.tip || null, onclick: () => onOpen(li) }, capital(words.text)), words.more ? el("span", { class: "desk-more", text: words.more }) : null, x.kind === "errors" ? errorDots(x.n, x.of) : null),
+    el("span", { class: "desk-ch", text: chapter }),
+    el("span", { class: "desk-when num", "data-tip": x.at ? when(x.at) : null }, x.at ? dayHour(x.at) : null, el("span", { class: "desk-go", "aria-hidden": "true" })),
     // Which evaluation it is stands last and small: a person looks for what happened, and only then for its number.
     el("span", { class: "desk-who" }, e ? el("span", { class: "desk-sys", text: systemWord(e) }) : null, el("span", { class: "mono", text: e ? e.title : t("deskWholeData") })),
     el("button", { type: "button", class: "desk-seen", "aria-label": t("deskSee") + colon() + words.text, onclick: () => deskSeen(x, li) }, tick()));
@@ -264,6 +265,11 @@ function deskLine(x, words, onOpen, chapter) {
   li.addEventListener("focusin", ev => { if (ev.target.matches(":focus-visible")) pullOut(mine()); }); li.addEventListener("focusout", () => pullOut(null));
   li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; onOpen(li); });
   return li;
+}
+// A day with its hour; a narrow line keeps the day alone, but for today and yesterday.
+function dayHour(iso) {
+  const s = catWhen(iso), cut = s.search(/[, ]+\d\d:\d\d$/u);
+  return cut > 0 && /\d/u.test(s.slice(0, cut)) ? [s.slice(0, cut), el("span", { class: "desk-hour", text: s.slice(cut) })] : s;
 }
 // One dot for a case that was run, black where it ended in an error: thirteen of thirteen looks like what it is.
 function errorDots(n, of) {
@@ -280,12 +286,11 @@ function needsSection(D, c) {
   const gone = x => SEEN.has(seenKey(x)), open = items.filter(x => !gone(x)), shown = c.all ? open : open.slice(0, DESK_SHOWN), lost = D.unplaced ? unplacedItem(D) : null;
   // Lines that would read the same say in a word which evaluation each is.
   const cut = commonCut(catalogueNow().entries.map(e => e.title)), says = new Map();
-  for (const x of items) if (x.kind !== "stopped") { const s = needWords(x, catEntry(x.id)).text; says.set(s, (says.get(s) || 0) + 1); }
+  for (const x of items) { const s = needWords(x, catEntry(x.id)).text; says.set(s, (says.get(s) || 0) + 1); }
   const line = x => {
     if (x === lost) return deskLine(x, { text: t(D.unplaced === 1 ? "needUnplacedOne" : "needUnplaced", { n: fmtInt(D.unplaced) }) }, () => goWarnings(), t("deskSeeProblems"));
     const e = catEntry(x.id), w = needWords(x, e);
-    // Under "Stopped" the line says why: the group has already said that it stopped.
-    return deskLine(x, x.kind === "stopped" ? { text: w.why, tip: w.tip } : says.get(w.text) > 1 && e ? { ...w, which: e.title.slice(cut) } : w, li => deskOpen(x, li), t("deskGoTo", { c: t("ch_" + x.ch) }));
+    return deskLine(x, says.get(w.text) > 1 && e ? { ...w, which: e.title.slice(cut) } : w, li => deskOpen(x, li), t("deskGoTo", { c: t("ch_" + x.ch) }));
   };
   for (const level of ["crit", "warn", "info"]) {
     const rows = shown.filter(x => x.level === level).map(line), extra = level === "warn" && lost && !gone(lost);
@@ -332,8 +337,8 @@ function recentSection(D) {
   // Their backs on a narrow shelf, and beside it a line for each, in the same order: pointed at, either answers with the other.
   const list = D.recent, cut = commonCut(catalogueNow().entries.map(e => e.title)), books = list.map(e => shelfBook(e, cut));
   const rows = list.map((e, i) => {
-    const s = statusWord(e), li = el("li", { "data-id": e.id }, el("button", { type: "button", class: "cat-open", "aria-label": e.title, onclick: () => openFromSpine(e, books[i]) }, el("span", { class: "faint", text: e.title.slice(0, cut) }), e.title.slice(cut)),
-      el("span", { class: "desk-sub", text: [systemWord(e), scaleWord(e), s && s !== "—" ? s : null, eligWord(e)].filter(Boolean).join(" · ") }),
+    const s = statusWord(e), li = el("li", { "data-id": e.id }, el("button", { type: "button", class: "cat-open", "aria-label": e.title, onclick: () => openFromSpine(e, books[i]) }, sampleOn() ? null : el("span", { class: "faint", text: e.title.slice(0, cut) }), e.title.slice(cut)),
+      el("span", { class: "desk-sub", text: [systemWord(e), scaleWord(e), s && s !== "—" ? s : null, sampleOn() ? null : eligWord(e)].filter(Boolean).join(" · ") }),
       el("span", { class: "desk-when num", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" }));
     li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; openFromSpine(e, books[i]); });
     return li;

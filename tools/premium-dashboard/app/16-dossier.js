@@ -14,8 +14,8 @@
   contextPlate, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList,
   flowerMark, fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
   purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
-  spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, whenShort, cardName, tutorName */
-/* exported DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
+  spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, whenShort, cardName, tutorName, catalogueNow, catWhen, langWord, whenSpan */
+/* exported gloss, DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, turnChapter, useScope */
 
 // The existing plates a dossier can show. renderPage (app/02-core.js) draws each one only when its chapter shows it.
@@ -298,6 +298,15 @@ function awayEvidence(batchId) {
   const all = [reviewAway, ...rows.map(x => x.away)].filter(Boolean);
   return { review, reviewAway, gates: rows, n: all.length, folders: [...new Set(all.flat())] };
 }
+const langsOf = xs => (xs && xs.length ? xs.map(langWord).join(st.lang === "zh" ? "、" : ", ") : null);
+// Notes on how a plate checks what it shows: what they come to in one line, and all of them on a press. A limit on the
+// figures is never put in here (dossierLimits). On paper they are all laid out.
+function gloss(key, lead, items) {
+  const d = el("details", { class: "gloss", open: GLOSS_OPEN.has(key) }, el("summary", null, el("span", { class: "gloss-lead", text: lead }), " ", el("span", { class: "gloss-more", text: t("glossMore", { n: items.length }) })), limitsList(items.map(text => ({ level: "note", text }))));
+  d.addEventListener("toggle", () => { if (d.open) GLOSS_OPEN.add(key); else GLOSS_OPEN.delete(key); });
+  return d;
+}
+const GLOSS_OPEN = new Set();
 const limitsList = items => (items.length ? el("ul", { class: "dos-limits" }, items.map(x => el("li", { class: "lim-" + x.level + (x.key === "limSynthetic" ? " lim-stamp" : ""), text: x.text }))) : null);
 // The paper's lower right corner lifts off the next chapter: its name and, where the records say it in a line, what it
 // found. The whole corner turns the page; the way back stays small, at the left.
@@ -306,7 +315,15 @@ function renderFoot(e, vs) {
   $("dossier-foot").append(el("nav", { class: "dos-foot", "aria-label": t("dosChapters", { e: e.title }) },
     prev ? el("button", { type: "button", class: "dos-step prev", onclick: () => turnChapter(prev) }, "← ", el("span", { class: "dos-step-k", text: t("dosPrev") + " " }), chapterName(prev)) : el("span"),
     next ? el("button", { type: "button", class: "dos-step next", onclick: () => turnChapter(next) }, el("span", { class: "dos-curl", "aria-hidden": "true" }),
-      el("span", { class: "dos-step-k", text: t("dosNext") + " " }), el("span", { class: "dos-step-t", text: chapterName(next) }), gist ? el("span", { class: "dos-step-g", text: gist }) : null) : null));
+      el("span", { class: "dos-step-k", text: t("dosNext") + " " }), el("span", { class: "dos-step-t", text: chapterName(next) }), gist ? el("span", { class: "dos-step-g", text: gist }) : null) : onwardStep(e)));
+}
+// After the last chapter the corner turns to the next dossier of the catalogue, the one before this in time; behind the oldest
+// it leads back to the catalogue.
+function onwardStep(e) {
+  const list = catalogueNow().entries, on = list[list.findIndex(x => x.id === e.id) + 1] || null;
+  return el("button", { type: "button", class: "dos-step onward", onclick: () => { if (on) { openDossier(on.id, "conclusion"); return; } st.view = "catalogue"; render(); } }, el("span", { class: "dos-curl", "aria-hidden": "true" }),
+    el("span", { class: "dos-step-k", text: t(on ? "dosOnward" : "dosOnwardLast") + " " }), el("span", { class: "dos-step-t", text: on ? cardName(on.title) : t("dosBack") }),
+    on ? el("span", { class: "dos-step-g", text: [systemWord(on), purposeWord(on), on.at ? catWhen(on.at).replace(/[,\s]*\d\d:\d\d$/u, "") : null].filter(Boolean).join(" · ") }) : null);
 }
 // One line on what a chapter holds, from the same rows the chapter itself draws; nothing where no such line exists.
 function chapterGist(ch, e, vs) {
@@ -345,17 +362,17 @@ function conclusionPlate(e, vs) {
   // The reach: what the counted runs cover. Each number is the records', under one judge configuration.
   sec.append(el("dl", { class: "dc-reach" },
     reach(t("dcTutors"), String(C.tutors.length)), reach(t("dcCards"), String(C.cards.length), dosList(C.cards)),
-    reach(t("dcLangs"), C.langs.length ? C.langs.join(", ") : "—"), reach(t("dcRepeats"), C.repeats == null ? "—" : String(C.repeats)),
-    reach(t("dcJudges"), st.f.version || "—", C.judgeVersions.length > 1 ? t("dcJudgesOther", { n: C.judgeVersions.length - 1 }) : null)));
+    reach(t("dcLangs"), C.langs.length ? langsOf(C.langs) : "—"), reach(t("dcRepeats"), C.repeats == null ? "—" : String(C.repeats)),
+    // Of several judge configurations the one in use is picked over the plate, on the dossier's front: not said twice.
+    C.judgeVersions.length > 1 ? null : reach(t("dcJudges"), st.f.version || "—")));
   if (cal) {
     sec.append(el("p", { class: "dc-lead", text: t("dcCalibration") }));
   } else if (e.purpose.cls === "unknown") {
     sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("dcPurposeUnknown")));
   } else if (C.undecidable) {
     sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("dcNoScored", { n: a.total })));
-  } else {
-    sec.append(el("p", { class: "dc-lead", text: t("dcLead", { s: a.scored, n: a.total }) }));
   }
+  // What came out of the counted ones stands on the dossier's front, right above; here is only what the front does not say.
   // The denominator, whole: what counted and why the rest did not. Each line opens those very conversations.
   const ev = vs.filter(v => !M.NOT_EVALUATION.includes(v.state));
   const lines = [
@@ -367,12 +384,12 @@ function conclusionPlate(e, vs) {
       el("table", { class: "aligned dc-table" }, el("tbody", null, lines.map(([state, n, label]) => el("tr", null,
         el("th", { scope: "row", text: label }), el("td", { class: "num", text: fmtInt(n) }),
         el("td", null, n ? toEvidence(t("dcSee"), { state }) : null)))))),
-    findingsBlock(ev)));
-  sec.append(limitsList([
-    { level: "note", text: t("dcNotLearning") },
-    { level: "note", text: t("dcOnlyBatch") },
-    C.cards.length > new Set(C.cards.map(c => c.split("@")[0])).size ? { level: "warn", text: t("dcCardVersions") } : null,
-  ].filter(Boolean)));
+    findingsBlock(ev),
+    el("div", { class: "dc-block dc-not" }, el("h3", { text: t("dcNotTitle") }), limitsList([
+      { level: "note", text: t("dcNotLearning") },
+      { level: "note", text: t("dcOnlyBatch") },
+      C.cards.length > new Set(C.cards.map(c => c.split("@")[0])).size ? { level: "warn", text: t("dcCardVersions") } : null,
+    ].filter(Boolean)))));
   return sec;
 }
 // The whole line of such a table opens its conversations; the word comes up with the hand on it.
@@ -424,20 +441,20 @@ function protocolRows(e, vs) {
   const p = plans.length ? plans[plans.length - 1].plan : null;
   const recs = vs.map(v => v.record);
   const uniq = xs => [...new Set(xs.filter(x => x != null && x !== ""))];
-  const model = x => (x ? [x.label || x.id, x.pinnedVersion || x.requestedModel].filter(Boolean).join(" · ") : null);
-  const cardsOf = list => uniq((list || []).map(c => c && c.id + "@" + c.version));
+  const model = x => (x ? [tutorName(x.label || x.id), x.pinnedVersion || x.requestedModel].filter(Boolean).join(" · ") : null);
+  const cardsOf = list => uniq((list || []).map(c => c && c.id + "@" + c.version)), named = xs => dosList(xs.map(cardName));
   const modeText = m => (m ? (t("mode_" + m) === "mode_" + m ? m : t("mode_" + m)) : null);
   const rows = [
     // Each row: what is shown in each column, then what is compared (the same kind of value on both sides: a model's
     // pinned version against the version the provider reported, a judge configuration's version against the versions
     // the scorings name). Only a real difference in the compared values is marked.
     ["dpMode", modeText(p && p.mode), modeText(b && b.mode), null, "dpModeTip"],
-    ["dpCards", dosList(cardsOf(p && p.cards)), dosList(cardsOf(b && b.cards)), dosList(uniq(recs.map(r => r.card.id + "@" + r.card.version))), null,
+    ["dpCards", named(cardsOf(p && p.cards)), named(cardsOf(b && b.cards)), named(uniq(recs.map(r => r.card.id + "@" + r.card.version))), null,
       cardsOf(b && b.cards), uniq(recs.map(r => r.card.id + "@" + r.card.version))],
-    ["dpLangs", dosList(p && p.languages), dosList(b && b.languages), dosList(uniq(recs.map(r => r.card.lang))), null, b && b.languages, uniq(recs.map(r => r.card.lang))],
+    ["dpLangs", langsOf(p && p.languages), langsOf(b && b.languages), langsOf(uniq(recs.map(r => r.card.lang))), null, b && b.languages, uniq(recs.map(r => r.card.lang))],
     ["dpRepeats", p && p.repeats, b && b.repeats, recs.length ? Math.max(...recs.map(r => (r.repeat && Number.isInteger(r.repeat.index) ? r.repeat.index : 0))) : null, "dpRepeatsTip"],
     ["dpTutors", dosList((p && p.tutors || []).map(model)), dosList((b && b.tutors || []).map(model)),
-      dosList(uniq(recs.map(r => [r.tutor.label || r.tutor.id, r.tutor.resolvedModel || r.tutor.pinnedVersion].filter(Boolean).join(" · ")))), null,
+      dosList(uniq(recs.map(r => [tutorName(r.tutor.label || r.tutor.id), r.tutor.resolvedModel || r.tutor.pinnedVersion].filter(Boolean).join(" · ")))), null,
       (b && b.tutors || []).map(x => x && (x.label || x.id)), uniq(recs.map(r => r.tutor.label || r.tutor.id))],
     ["dpStudent", p && p.student ? model(p.student) : null, b && b.student ? model(b.student) : null, dosList(uniq(recs.map(r => r.student && (r.student.resolvedModel || r.student.requestedModel)))), null,
       b && b.student ? [b.student.pinnedVersion || b.student.requestedModel] : null, uniq(recs.map(r => r.student && (r.student.resolvedModel || r.student.pinnedVersion || r.student.requestedModel)))],
@@ -452,7 +469,7 @@ function protocolRows(e, vs) {
       bi && typeof bi.spentUsd === "number" ? usd(bi.spentUsd) + (bi.reconciled.length ? " · " + t("dpReconciled", { u: bi.reconciled.map(r => r.provider + " " + usd(r.actualUsd)).join(", ") }) : "") : null, "dpBudgetTip"],
     ["dpRuns", p && p.counts && Number.isSafeInteger(p.counts.jobs) ? p.counts.jobs : null, bi ? bi.planned : null, recs.length ? recs.length : null, null,
       bi && bi.planned != null ? [String(bi.planned)] : null, recs.length ? [String(recs.length - recs.filter(r => (d.supersededBy || {})[r.runId]).length)] : null],
-    ["dpWhen", null, b && b.createdAt ? whenShort(b.createdAt) : null, recs.length ? whenShort(recs.map(r => r.createdAt).sort()[0]) + " – " + whenShort(recs.map(r => r.createdAt).sort().at(-1)) : null],
+    ["dpWhen", null, b && b.createdAt ? whenShort(b.createdAt) : null, recs.length ? whenSpan(...(all => [all[0], all.at(-1)])(recs.map(r => r.createdAt).sort())) : null],
   ];
   return { rows, p, b, recs, plans };
 }
@@ -463,10 +480,10 @@ function protocolPlate(e, vs) {
   const cols = [p ? "dpColPlan" : null, "dpColBatch", "dpColRecords"].filter(Boolean);
   const cell = (v, diff) => el("td", { class: diff ? "dp-diff" : null }, v == null || v === "" ? faintDash() : el("span", { text: String(v) }),
     diff ? el("span", { class: "dp-mark", "data-tip": t("dpDiffers"), tabindex: "0", "aria-label": t("dpDiffers"), text: " ≠" }) : null);
-  // What differs stands open, large; what was carried out as planned is one sentence, and a press lays out all of it: a
-  // value that is the same on every side is written once, across the columns.
+  // What differs stands first, large; what was carried out as planned is one sentence and, beside the tag, where there is
+  // room, a table under it (a press folds it away, or on a narrow window lays it out): a value that is the same on every side is written once, across the columns.
   const line = ([k, pv, bv, rv, tip, bc, rc]) => {
-    const th = el("th", { scope: "row", text: t(k) }), one = !!bc && !!rc && !differs(bc, rc) && uniq(bc).length > 0 && uniq(rc).length > 0;
+    const th = el("th", { scope: "row", text: t(k) }), one = (!!bc && !!rc && !differs(bc, rc) && uniq(bc).length > 0 && uniq(rc).length > 0) || (bv != null && rv != null && String(bv) === String(rv));
     return el("tr", { class: one ? "dp-one" : null }, tip ? hint(th, t(tip)) : th, one ? el("td", { colspan: String(cols.length) }, el("span", { text: String(rv ?? bv) }), p && pv != null && pv !== "" && String(pv) !== String(bv) && String(pv) !== String(rv) ? el("span", { class: "faint", text: " · " + t("dpInPlan", { v: pv }) }) : null)
       : [p ? cell(pv) : null, cell(bv), cell(rv, differs(bc, rc))]);
   };
@@ -477,7 +494,7 @@ function protocolPlate(e, vs) {
   if (slipOf) sec.append(slipOf);
   if (b && recs.length) sec.append(el("p", { class: "dc-lead dp-lead", text: other.length ? t(other.length === 1 ? "dpLeadOne" : "dpLead", { n: other.length }) : t("dpLeadSame") }));
   if (other.length) sec.append(table(other, " dp-other"));
-  if (b && recs.length) sec.append(el("details", { class: "dp-rest", open: st.dpOpen ? true : null, ontoggle: e2 => { st.dpOpen = e2.currentTarget.open; } }, el("summary", null, el("span", { text: t("dpRest", { n: same.length }) }), " ",
+  if (b && recs.length) sec.append(el("details", { class: "dp-rest", open: (st.dpOpen ?? window.innerWidth >= 1200) ? true : null }, el("summary", { onclick: e2 => { st.dpOpen = !e2.currentTarget.parentNode.open; } }, el("span", { text: t("dpRest", { n: same.length }) }), " ",
     el("span", { class: "faint", text: same.map(r => t(r[0])).join(st.lang === "zh" ? "、" : ", ") })), table(rest, "")));
   else sec.append(table(rest, ""));
   if (!b) sec.append(el("p", { class: "plate-warn", text: t("dpNoBatch") }));
@@ -497,7 +514,7 @@ function routeSlip(e, vs, b, rows) {
   const uniq = xs => [...new Set(xs.filter(x => x != null && x !== ""))], off = k => { const r = rows.find(x => x[0] === k); return !!r && differs(r[5], r[6]); };
   const cards = uniq(recs.map(r => r.card.id)).map(cardName), langs = uniq(recs.map(r => r.card.lang)), tutors = uniq(recs.map(r => r.tutor.label || r.tutor.id)).map(tutorName), student = uniq(recs.map(r => r.student && (r.student.resolvedModel || r.student.requestedModel)));
   const judges = b && b.judges ? b.judges.length : 0, reps = Math.max(0, ...recs.map(r => (r.repeat && Number.isInteger(r.repeat.index) ? r.repeat.index : 0))), versions = uniq(vs.map(v => v.judgeVersion)), few = xs => xs.slice(0, 4).join(st.lang === "zh" ? "、" : ", ") + (xs.length > 4 ? " +" + (xs.length - 4) : "");
-  const stops = [["dpCards", cards.length, few(cards)], ["rsTimes", null, t(reps > 1 ? "rsTimesN" : "rsTimes1", { l: langs.join(st.lang === "zh" ? "、" : ", "), n: reps })], ["dpStudent", null, few(student)], ["dpTutors", tutors.length, few(tutors)], ["dpJudges", judges || null, few(versions)], ["rsOut", recs.length, t("rsOutIs")]];
+  const stops = [["dpCards", cards.length, few(cards)], ["rsTimes", null, t(reps > 1 ? "rsTimesN" : "rsTimes1", { l: langsOf(langs), n: reps })], ["dpStudent", null, few(student)], ["dpTutors", tutors.length, few(tutors)], ["dpJudges", judges || null, few(versions)], ["rsOut", recs.length, t("rsOutIs")]];
   return el("figure", { class: "route", "aria-label": t("rsTitle") }, el("figcaption", null, el("span", { text: t("rsTitle") }), el("b", { class: "mono", text: e.batchId })),
     el("ol", null, stops.filter(([, n, said]) => n != null || said).map(([k, n, said]) => el("li", { class: (off(k) ? "off" : "") + (k === "rsOut" ? " out" : "") }, el("span", { class: "rs-k", text: t(k) }), n == null ? null : el("b", { class: "num", text: fmtInt(n) }), el("span", { class: "rs-said", text: said }), off(k) ? el("em", { text: t("rsOff") }) : null))));
 }

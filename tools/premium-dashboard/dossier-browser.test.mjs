@@ -23,6 +23,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inflateSync } from "node:zlib";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = pathToFileURL(join(here, "index.html")).href;
@@ -71,22 +72,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, p
       },
       type: async text => { await page.send("Input.insertText", { text }); await sleep(150); },
       // Clicks the middle of the element with the mouse, scrolled into view first, as a person would.
-      click: async selector => {
-        const r = await page.call(s => {
-          const n = document.querySelector(s);
-          if (!n) return null;
-          let b = n.getBoundingClientRect();
-          // Only what is off screen or behind the bar is scrolled to; the rail and the bar are always on screen.
-          const top = n.closest("#rail, #bar") ? 0 : document.getElementById("bar").getBoundingClientRect().bottom;
-          if (b.top < top || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, selector);
-        assert.ok(r, "on the page: " + selector);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      click: selector => pressOn(page, selector),
       sample: async () => {
         await page.evaluate("document.getElementById('load-sample').click(); true");
         for (let i = 0; i < 100 && !(await page.evaluate("!!st.dataset && st.source.kind === 'sample'")); i++) await sleep(100);
@@ -764,7 +750,7 @@ test("the desk says running only as the files do: a batch file that says so, a p
     assert.equal(of("fx-open")[1], "no end in the progress file");
     assert.match(of("fx-open")[2], /^\d+ \/ 48$/u, "how far the progress file's last line says");
     assert.match(await h.eval("document.querySelector('#desk-running .desk-sub[data-tip]').getAttribute('data-tip')"), /cut off/u, "and that it may have been cut off");
-    assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^Read (?:just now|\d+ minutes ago)$/u, "as of when the files were read");
+    assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^The files were read (?:just now|\d+ minutes ago)$/u, "as of when the files were read");
     await h.click("#desk-running .desk-run:first-of-type .cat-open");
     assert.equal(await h.eval("st.dossier.ch"), "execution");
     // Records without a batch file: no state can be read, and the catalogue's state column says why.

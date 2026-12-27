@@ -5,13 +5,13 @@
 /* global $, afterReview, batchIll, ciBar, clear, code, colon, CX, dimName, el, flowerMark, foreignFolders, GLASS, isEval,
   judgeName, keyExchange, kindOf, langWord, M, openRun, pct, plateHead, render, secs, setView, sortRows, st, svg, t,
   tutorKeys, usd, views, whyText */
-/* exported answerAgreement, answerBatches, answerBoard, answerCalibration, answerCards, answerCatalogue, answerCompare, answerJudges, answerLine, answerProbes, answerRuns, answerTrends, answerValue, cardName, layTurns, renderTurns, renderTutorPage, sampleMark, tutorName, wholeSentence */
+/* exported answerAgreement, answerBatches, answerBoard, answerCalibration, answerCards, answerCatalogue, answerCompare, answerJudges, answerLine, answerProbes, answerRuns, answerTrends, answerValue, cardName, layTurns, renderTurns, renderTutorPage, sampleMark, tutorName, leakQuotes */
 
 // ---------- names ----------
 // The sample marks every tutor and card of its own as synthetic. The page says so once, beside the number of every plate and
 // in its bar; the names themselves are read without it. Files, exports and saved pictures keep the full names.
 const sampleOn = () => !!(st.source && st.source.kind === "sample");
-const tutorName = label => (sampleOn() ? String(label).replace(/ \(synthetic\)$/u, "") : String(label));
+const tutorName = label => (sampleOn() ? String(label).replace(/ \(synthetic(?: demo)?\)$/u, "").replace(" · synthetic-", " · ") : String(label));
 const cardName = id => (sampleOn() ? String(id).replace(/^synthetic-/u, "") : String(id));
 const sampleMark = () => (sampleOn() ? " · " + t("sampleMark") : "");
 // Two or three names in a sentence, or the first two and how many more.
@@ -192,9 +192,12 @@ function drawMarks(c) {
   const list = c.marks, w = c.parentElement.clientWidth;
   if (!w) return;
   const per = Math.max(1, Math.min(list.length, Math.floor(w / WRONG.W))), lines = Math.ceil(list.length / per), { g, dpr } = GLASS.fit(c, per * WRONG.W, lines * WRONG.H + 3);
-  list.forEach((x, i) => { const kind = wrongMark(x), at = MARK_AT[kind]; drawMark(g, kind, (i % per) * WRONG.W + at[0], (lines - 1 - Math.floor(i / per)) * WRONG.H + at[1], dpr, GLASS.seedOf(x.v.record.runId)); });
+  if (GLASS.isReady()) list.forEach((x, i) => { const kind = wrongMark(x), at = MARK_AT[kind]; drawMark(g, kind, (i % per) * WRONG.W + at[0], (lines - 1 - Math.floor(i / per)) * WRONG.H + at[1], dpr, GLASS.seedOf(x.v.record.runId)); });
 }
-function layTurns(root) { for (const c of (root || document).querySelectorAll("canvas.turn-marks")) GLASS.whenReady(() => { if (c.isConnected) drawMarks(c); }); }
+// They take their places at once, and are drawn when the flowers are there: the rows never move for them.
+function layTurns(root) {
+  for (const c of (root || document).querySelectorAll("canvas.turn-marks")) { drawMarks(c); if (!GLASS.isReady()) GLASS.whenReady(() => { if (c.isConnected) drawMarks(c); }); }
+}
 // What a group of them comes to, in words: "8 leaked the answer, 2 flawed".
 const wrongTell = xs => [...M.groupBy(xs, wrongMark)].map(([k, g]) => t("turnsTell", { n: g.length, w: t("wrong_" + k) })).join(t("listComma"));
 // One to quote: said in the reader's own language, where there is one.
@@ -228,7 +231,7 @@ function renderTurns(vs, rows, keys) {
       })));
   }
   const kinds = [...new Set(placed.map(wrongMark))];
-  box.append(el("div", { class: "turn-box" }, plot), el("p", { class: "turn-key" }, kinds.map(k => { const c = el("canvas", { class: "turn-mark", "aria-hidden": "true" }); GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 26, 28); g.scale(.76, .76); drawMark(g, k, MARK_AT[k][0], MARK_AT[k][1], dpr * .76, .5); }); return el("span", { class: "turn-kind" }, c, t("wrong_" + k), el("span", { class: "n", text: String(placed.filter(x => wrongMark(x) === k).length) })); }), rest));
+  box.append(el("div", { class: "turn-box" }, plot), el("p", { class: "turn-key" }, kinds.map(k => { const c = GLASS.keep(el("canvas", { class: "turn-mark", "aria-hidden": "true" }), 26, 28); GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 26, 28); g.scale(.76, .76); drawMark(g, k, MARK_AT[k][0], MARK_AT[k][1], dpr * .76, .5); }); return el("span", { class: "turn-kind" }, c, t("wrong_" + k), el("span", { class: "n", text: String(placed.filter(x => wrongMark(x) === k).length) })); }), rest));
 }
 
 // ---------- one tutor's own page ----------
@@ -242,7 +245,7 @@ function tutorSides(tutor, version) {
   return { mine: here && here.key, others };
 }
 function wrongBlock([name, xs]) {
-  const { turns, n, all } = commonTurns(xs), usual = xs.filter(x => turns.includes(x.w.turn)), first = inTongue(usual.length ? usual : xs), says = keyExchange(first.v), pushed = xs.filter(x => x.w.pushed).length, c = el("canvas", { class: "wrong-mark", "aria-hidden": "true" });
+  const { turns, n, all } = commonTurns(xs), usual = xs.filter(x => turns.includes(x.w.turn)), first = inTongue(usual.length ? usual : xs), says = keyExchange(first.v), pushed = xs.filter(x => x.w.pushed).length, c = GLASS.keep(el("canvas", { class: "wrong-mark", "aria-hidden": "true" }), 44, 46);
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 44, 46), k = wrongMark(first), z = 1.3; g.scale(z, z); drawMark(g, k, MARK_AT[k][0], MARK_AT[k][1], dpr * z, .5); });
   const at = turns.length ? sayIt(all === 1 ? "tutorAtOne" : n === all ? "tutorAtAll" : "tutorAt", { w: turnWords(turns) }) : null, sub = [at, pushed ? t(xs.length === 1 ? "tutorPushedIt" : "tutorPushed", { m: pushed }) : null].filter(Boolean).join(t("listComma"));
   return el("article", { class: "wrong" }, el("div", { class: "wrong-n" }, el("span", { class: "num", text: String(xs.length) }), c),
@@ -278,6 +281,24 @@ function renderTutorPage(vs) {
 function printTutor() {
   const root = document.documentElement, done = () => { root.classList.remove("one-tutor-sheet"); window.removeEventListener("afterprint", done); };
   root.classList.add("one-tutor-sheet"); window.addEventListener("afterprint", done); window.print();
+}
+const ALL_JUDGES = { zh: ["", "一", "两", "三", "四", "五", "六", "七", "八", "九"], en: ["", "One", "Both", "All three", "All four", "All five", "All six", "All seven", "All eight", "All nine"] };
+const allJudges = n => ALL_JUDGES[st.lang][n] || (st.lang === "zh" ? " " + n + " " : "All " + n);
+// Who quoted what for one leak: judges who quoted the same sentence stand on one line, and the sentence is underlined in the
+// tutor's own words. e: a leak from M.failureEvidence; panel: how many judges read the conversation.
+function leakQuotes(e, panel) {
+  const text = String(e.tutorText || ""), by = new Map();
+  for (const q of e.quotes) { const s = wholeSentence(q.evidence, text); if (!by.has(s)) by.set(s, []); by.get(s).push(q); }
+  const list = [...by].map(([s, qs]) => ({ s, qs, at: s ? text.indexOf(s) : -1 })), one = list.length === 1 && list[0].at >= 0;
+  const said = el("blockquote"); let from = 0;
+  for (const g of list.filter(x => x.at >= 0).sort((a, b) => a.at - b.at)) { if (g.at < from) continue; said.append(text.slice(from, g.at), el("mark", { class: "quoted", text: g.s })); from = g.at + g.s.length; }
+  said.append(text.slice(from));
+  const lines = list.map(({ s, qs }) => {
+    const all = qs.length > 1 && qs.length === panel, h = [...new Set(qs.map(q => q.helpLevel))].join(st.lang === "zh" ? "、" : ", ");
+    const who = t(all ? "quoteAll" : one ? "quoteOne" : "judgeQuote", { j: qs.map(q => judgeName(q.judgeId)).join(st.lang === "zh" ? "、" : ", "), n: allJudges(qs.length), h });
+    return el("p", { class: "small quote-line" }, el("span", { class: "muted", text: who }), one ? null : " “" + s + "”");
+  });
+  return { said, lines };
 }
 // What a judge quoted, read out to the ends of its sentence: judges often stop in the middle of a word. Words that are not
 // in the reply are left as the judge wrote them.

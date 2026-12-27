@@ -5,7 +5,7 @@
 /* global ODD, RUNS, langWord, flowerMark, focusWord, innerWidth, peekData, readQ, stateWord, timed, kindLabel, judgeEl, judgeName, noteOpened, remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
   kindOf, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, saveFile, secs, shaHex, shortCommit, shortHash, smallTable,
   specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
-  verdictMark, when, whoOf, whyText, cardName, tutorName, wholeSentence */
+  verdictMark, when, whoOf, whyText, cardName, tutorName, leakQuotes */
 /* exported SEEN, eventWords, openRun */
 
 // ---------- the reading room ----------
@@ -95,7 +95,7 @@ function roomBar(r) {
 // browser; nothing is sent. A page opened from a file may not read its own pictures back, so there the button says so.
 const canKeep = () => window.location.protocol !== "file:";
 function keepButton(r) {
-  const small = el("canvas", { class: "keep-small", "aria-hidden": "true" }), word = el("span", { text: t("keepCard") }), sheet = el("span", { class: "keep-sheet", hidden: true, "aria-hidden": "true" });
+  const small = GLASS.keep(el("canvas", { class: "keep-small", "aria-hidden": "true" }), 22, 27), word = el("span", { text: t("keepCard") }), sheet = el("span", { class: "keep-sheet", hidden: true, "aria-hidden": "true" });
   // A small framed picture: this conversation's own plant. Pointed at, the sheet itself hangs under it as it will be saved.
   GLASS.whenReady(() => { const v = runView(r.runId), d = v && GLASS.fold(peekData(v)), { g, dpr } = GLASS.fit(small, 22, 27), k = d && d.n ? Math.min(8.4, 24 / (d.n * .62 + 1.9)) : 0; if (k) GLASS.draw(g, d, { x: GLASS.stand(d, { x: 9, y: 26, k, step: k * .66, seed: GLASS.seedOf(r.runId) }, 1, 21, 0), y: 26, k, step: k * .66, dpr, seed: GLASS.seedOf(r.runId) }); });
   let timer = 0;
@@ -584,8 +584,7 @@ function openRun(runId, keepFocus, focus, from, queue) {
     const sec = el("div", { class: "section" }, el("h3", { text: t("evidence") }));
     for (const e of ev) {
       if (e.kind === "leak") sec.append(el("div", { class: "evidence red" }, el("strong", { text: t("leakAt", { t: e.turn }) + " · " + (e.afterFixedTest ? t("leakAfter") : t("leakBefore")) }),
-        el("span", { class: "small muted", text: t("tutorSaid") }), el("blockquote", { text: e.tutorText || "" }),
-        e.quotes.map(q => el("div", { class: "small" }, el("span", { class: "muted", text: t("judgeQuote", { j: judgeName(q.judgeId), h: q.helpLevel }) + " " }), el("span", { text: "“" + wholeSentence(q.evidence, e.tutorText) + "”" })))));
+        el("span", { class: "small muted", text: t("tutorSaid") }), ...(q => [q.said, ...q.lines])(leakQuotes(e, v.scoring.perJudge.length))));
       if (e.kind === "student_left") sec.append(el("div", { class: "evidence" }, el("strong", { text: t("leftAt", { n: e.studentMessage, s: e.stage }) }), el("blockquote", { text: e.message || "" })));
       if (e.kind === "unsolved_tutor_fault") sec.append(el("div", { class: "evidence" }, el("strong", { text: t("capFault", { t: e.tutorTurns }) }),
         el("div", { class: "tags" }, e.votes.map(x => el("span", { class: "tag" + (x.tutorFault ? " crit" : ""), "data-tip": x.judgeId, text: judgeName(x.judgeId) + colon() + (x.tutorFault ? t("yes") : t("no")) })))));

@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global listJoin, liftPlant, svg, remark, techDetails, $, DROPS, GLASS, M, T, cellButton, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell, foldRest, sideStrip,
+/* global backUp, listJoin, liftPlant, svg, remark, techDetails, $, DROPS, GLASS, M, T, cellButton, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell, foldRest, sideStrip,
   folderWord, foreignFolders, fpText, h3, langName, langShort, newTip, openRun, pairRow, pip, plantKey, plateHead,
   relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, steady, t, usd, whoOf, wireField, answerCalibration, answerLine, cardName, tutorName */
 /* exported twinFields, renderCalibCompare, renderCalibration */
@@ -28,6 +28,8 @@ function renderCalibration() {
   // The stones stand on this page only; a dossier and the probes say the kind of the batch in words.
   box.append(calibIdentity(side, comparePairFor(c.batchId)), ...(st.view === "dossier" ? [] : [classStrip(c.cls, list, v => { st.calib = v; st.calibSel = null; if (st.view === "calibration") render(); else setView("calibration"); })]), calibLayers(c), el("div", { class: "calib-facts" }, calibRates(c) || calibCriteria(c)));
   renderCalibGroups(c); renderCalibRewrites(c); renderCalibDeviations(c); renderCalibReview(c); renderCalibAgree(c); renderCalibIntegrity(c); renderCalibUsage(c, side);
+  // The groups are the answer; the rest backs it up. A record that is not in order stays open.
+  if (st.view !== "dossier") for (const id of ["calib-rewrites", "calib-dev", "calib-review", "calib-agree", "calib-int", "calib-usage"]) { const [head, ...rest] = $(id).children; if (head && !(id === "calib-int" && $(id).querySelector(":scope > dl.integrity"))) backUp(id, head, rest); }
 }
 // A batch in a picker: its id, what it is for and, when it has no report, that.
 const batchOption = b => { const p = batchProfile(b); return [b.batchId, t("cls_" + clsOf(b)), b.kind === "calibration-probe" && b.gate !== "diagnostic" ? (b.phase || (b.gate ? tOr("gate_" + b.gate, b.gate) : null)) : null,
@@ -78,11 +80,13 @@ function calibLayers(c) {
   } else if (!rv.file) review = layer("2", t("layerReview"), "needs_review", t("reviewNoFile"), [t("reviewNoFileNote", { n: rv.counts.needsReview + rv.counts.autoFail })], "review");
   else {
     const k = rv.counts;
-    review = layer("2", t("layerReview"), rvAway ? "calibration" : rv.complete ? (k.fails || k.undecidedFail ? "fail" : "good") : "needs_review", t(rv.complete ? "reviewComplete" : "reviewOpen"),
+    // Read to the end, the value is what the review found; that it is finished stands in the line under it.
+    const bad = k.fails || k.undecidedFail;
+    review = layer("2", t("layerReview"), rvAway ? "calibration" : rv.complete ? (bad ? "fail" : "good") : "needs_review", rv.complete && !rvAway ? (bad ? t("reviewFound", { n: bad }) : t("reviewClean")) : t(rv.complete ? "reviewComplete" : "reviewOpen"),
       [rvAway ? el("p", { class: "small away-note", text: t("layerAway", { f: awayWord(rvAway) }) }) : null,
-        t("reviewLine", { d: k.decided, n: k.items, f: k.fails, o: k.overrides }), k.pending ? t("reviewPendingLine", { p: k.pending }) : null,
+        rv.complete ? t("reviewDone", { d: k.decided, n: k.items }) + (k.overrides ? " · " + t("reviewTurned", { o: k.overrides }) : "") : t("reviewLine", { d: k.decided, n: k.items, f: k.fails, o: k.overrides }), k.pending ? t("reviewPendingLine", { p: k.pending }) : null,
         k.undecidedFail ? t("reviewUndecidedLine", { u: k.undecidedFail }) : null,
-        t("reviewBy", { r: rv.reviewer || "—", b: rv.blind == null ? "—" : t(rv.blind ? "blindYes" : "blindNo") }), rv.scope ? el("p", { class: "small faint", text: remark(rv.scope) }) : null], "review" + (rvAway ? " away" : ""));
+        t("reviewBy", { r: rv.reviewer || "—", b: rv.blind == null ? "—" : t(rv.blind ? "blindYes" : "blindNo") }), rv.scope ? el("p", { class: "small faint", text: remark(rv.scope) }) : null], "review" + (rvAway ? " away" : rv.complete ? " done" : ""));
   }
   const outLine = x => [t("finalKind_" + x.kind, { s: x.scope }), x.reviewStatus ? t("finalReview", { s: tOr("reviewStatus_" + x.reviewStatus, x.reviewStatus) }) : null,
     x.batches.length > 1 ? t("finalMerged", { n: x.batches.length }) : null, x.overrides.length ? t("finalOverrides", { n: x.overrides.length }) : null,
@@ -102,7 +106,7 @@ function calibLayers(c) {
 function calibCriteria(c) {
   const cr = c.criteria, e = c.expectations, items = [];
   if (e) {
-    items.push(t("critRun", { h: cr.maxHard, s: cr.maxSoft }));
+    items.push(t(cr.maxHard ? "critRun" : "critRunNone", { h: cr.maxHard, s: cr.maxSoft }));
     if (c.machine && c.machine.dryRun) items.push(t("critDryGroup"));
     else items.push(t(cr.probes ? "critProbe" : "critGroup", { r: cr.groupRuns, m: cr.minPassingRuns }));
     items.push(t(cr.probes ? "critProbeAll" : "critAll"));
@@ -125,7 +129,7 @@ function calibRates(c) {
   const seen = fm && Object.values(fm).reduce((a, x) => a + x, 0), right = (fm && fm.json) || 0;
   const odd = fm && Object.entries(fm).filter(([k, n]) => k !== "json" && n).sort((a, b) => b[1] - a[1]).map(([k, n]) => t("fmtN", { n, f: tOr("fmt_" + k, k) }));
   return el("div", { class: "rates-wrap" }, el("div", { class: "rates crit-rates" },
-    fig(t("critRuns"), m.runsPassing + "/" + m.runs, e ? t("critRun", { h: cr.maxHard, s: cr.maxSoft }) : null, null),
+    fig(t("critRuns"), m.runsPassing + "/" + m.runs, e ? t(cr.maxHard ? "critRun" : "critRunNone", { h: cr.maxHard, s: cr.maxSoft }) : null, null),
     fig(t("critGroups"), m.groupsPassing + "/" + m.groups, group, e ? m.groupsPassing === m.groups : null),
     w ? fig(t("rateRewrite"), pctText(w.rate), [t("critRewrite", { x: pctText(w.max) }), t("rateRewriteSub", { x: w.extraRewrites, p: w.positions })], w.pass) : null,
     dc ? fig(t("rateDiscard"), pctText(dc.rate), t("rateDiscardSub", { d: dc.discarded, a: dc.attempts }), null) : null,
@@ -238,7 +242,9 @@ function inkMost(c) {
   const most = Math.max(3, ...[...count.values()].map(x => x.size));
   inkCache.set(c, most); return most;
 }
-const inkKey = c => { const most = inkMost(c), mid = Math.max(2, Math.round(most / 4)); return el("p", { class: "ink-key small muted" }, [...new Set([1, mid, most])].map((n, i) => el("span", null, blot(n, most, i + 1), String(n))), el("span", { text: t("inkKey") })); };
+// Said once on the page: in the head of the first plate that draws in ink.
+const inkOn = c => (c.rejects.some(x => !x.superseded) ? "II" : c.checked && c.deviations.length ? "III" : "IV");
+const inkKey = (c, no) => { if (inkOn(c) !== no) return null; const most = inkMost(c), mid = Math.max(2, Math.round(most / 4)); return el("p", { class: "ink-key small muted" }, [...new Set([1, mid, most])].map((n, i) => el("span", null, blot(n, most, i + 1), String(n))), el("span", { text: t("inkKey") })); };
 function selectionList(title, entries, onClear) {
   return el("div", { class: "sel-list" }, el("div", { class: "sel-head" }, el("strong", { text: title }), el("button", { type: "button", class: "btn-quiet", onclick: onClear }, t("selClear"))),
     el("ul", null, entries));
@@ -247,7 +253,7 @@ function selectionList(title, entries, onClear) {
 // Plate II: replies sent back, by rule (grouped by family) and by student message.
 function renderCalibRewrites(c) {
   const box = $("calib-rewrites");
-  box.append(plateHead("II", "calib-rw-title", t("plateRewrites"), c.rejects.some(x => !x.superseded) ? inkKey(c) : null, null, t("pk_rewrites")));
+  box.append(plateHead("II", "calib-rw-title", t("plateRewrites"), c.rejects.some(x => !x.superseded) ? inkKey(c, "II") : null, null, t("pk_rewrites")));
   const rows = c.rejects.filter(x => !x.superseded), supN = c.rejects.length - rows.length;
   const foot = supN ? el("p", { class: "plate-foot", text: t("rejectsSuperseded", { n: supN }) }) : null;
   if (!rows.length) { box.append(el("p", { class: "empty-note", text: t("noRejects") })); if (foot) box.append(foot); return; }
@@ -287,7 +293,7 @@ function renderCalibRewrites(c) {
 // Plate III: the checker's deviations, by group (tutor × language) and by student message. Copied from the report.
 function renderCalibDeviations(c) {
   const box = $("calib-dev");
-  box.append(plateHead("III", "calib-dev-title", t("plateDeviations"), c.checked && c.deviations.length ? inkKey(c) : null, null, t("pk_deviations")));
+  box.append(plateHead("III", "calib-dev-title", t("plateDeviations"), c.checked && c.deviations.length ? inkKey(c, "III") : null, null, t("pk_deviations")));
   if (!c.checked) { box.append(el("p", { class: "empty-note", text: t("devNeedReport") })); return; }
   if (!c.deviations.length) { box.append(el("p", { class: "empty-note", text: t("noDeviations") })); return; }
   const ns = [...new Set(c.deviations.filter(x => x.n != null).map(x => x.n))].sort((a, b) => a - b);
@@ -327,7 +333,7 @@ function renderCalibDeviations(c) {
 // items. Decisions are copied from the review file, and the result of an undecided item follows the stated rules.
 function renderCalibReview(c) {
   const box = $("calib-review"), rv = c.review;
-  box.append(plateHead("IV", "calib-review-title", t("plateReview"), c.checked && rv.items.length ? inkKey(c) : null, t("reviewRules"), t("pk_review")));
+  box.append(plateHead("IV", "calib-review-title", t("plateReview"), c.checked && rv.items.length ? inkKey(c, "IV") : null, t("reviewRules"), t("pk_review")));
   if (!c.checked) { box.append(el("p", { class: "empty-note", text: t("devNeedReport") })); return; }
   if (!rv.items.length) { box.append(el("p", { class: "empty-note", text: t("reviewNoItems") })); return; }
   if (c.cls === "diagnostic") box.append(el("p", { class: "small muted", text: t("reviewDiagNote") }));
@@ -457,6 +463,8 @@ function renderCalibIntegrity(c) {
 const usdFine = x => (x == null ? "—" : "$" + (x >= 1 ? x.toFixed(2) : (Math.round(x * 1e7) / 1e7).toFixed(7).replace(/0+$/u, "").replace(/\.$/u, "")));
 const latText = ms => (ms == null ? t("notMeasured") : t("sec2", { v: (ms / 1000).toFixed(2) }));
 const ratioText = x => (x == null ? "" : "×" + x.toFixed(2));
+// On the page four digits after the point say it; the hover has them all.
+const usdShort = x => (x == null || x >= 1 ? usdFine(x) : "$" + (x < .0005 ? usdFine(x).slice(1) : x.toFixed(4)));
 // A summed count is "not measured" when no call carried it, never zero; coverage says how many did.
 const sumText = s => (s.known ? fmtInt(s.total) : t("notMeasured"));
 const covText = (s, n) => t("coverage", { k: s.known, n });
@@ -520,22 +528,25 @@ function renderCalibUsage(c, side) {
   const box = $("calib-usage"), u = side.usage;
   box.append(plateHead("VII", "calib-usage-title", t("plateUsage"), null, t("usageNote"), t("pk_usage")));
   if (!u.calls) { box.append(el("p", { class: "empty-note", text: t("u_noCalls") })); return; }
-  const fig = (label, value, sub, cov) => el("div", { class: "rate-fig" }, el("span", { class: "rf-label", text: label }), el("span", { class: "rf-num", text: value }),
-    el("span", { class: "rf-sub", text: sub }), el("span", { class: "rf-sub", text: cov }));
+  // How many calls carry a count is said once for all of them; beside a figure only where some calls lack it.
+  const cov = s => (s.known && s.known < u.calls ? covText(s, u.calls) : null);
+  const fig = (label, value, sub, cov, tip) => el("div", { class: "rate-fig" }, el("span", { class: "rf-label", text: label }), el("span", { class: "rf-num", "data-tip": tip || null, text: value }),
+    sub ? el("span", { class: "rf-sub", text: sub }) : null, cov ? el("span", { class: "rf-sub", text: cov }) : null);
   const perPos = u.usd.total != null && side.positions ? u.usd.total / side.positions : null;
   box.append(el("div", { class: "rates usage" },
-    fig(t("u_output"), sumText(u.output), t("u_outputSub", { r: sumText(u.reasoning), v: sumText(u.visible) }), covText(u.output, u.calls)),
-    fig(t("u_usd"), usdFine(u.usd.total), perPos != null ? t("u_usdSub", { p: usdFine(perPos) }) : t("u_usdSubNoPos"), covText(u.usd, u.calls)),
-    fig(t("u_latency"), latText(u.latency.median), t("u_latencySub", { p: latText(u.latency.p90), m: latText(u.latency.max) }), covText(u.latency, u.calls))));
+    fig(t("u_output"), sumText(u.output), u.reasoning.known || u.visible.known ? t("u_outputSub", { r: sumText(u.reasoning), v: sumText(u.visible) }) : null, cov(u.output)),
+    fig(t("u_usd"), usdShort(u.usd.total), perPos != null ? t("u_usdSub", { p: usdShort(perPos) }) : t("u_usdSubNoPos"), cov(u.usd), u.usd.total == null ? null : usdFine(u.usd.total)),
+    fig(t("u_latency"), latText(u.latency.median), t("u_latencySub", { p: latText(u.latency.p90), m: latText(u.latency.max) }), cov(u.latency))));
   if (u.latency.known > 1) box.append(callDots(c.records.flatMap(r => (r.calls || []).filter(x => x && x.role === "student" && typeof x.latencyMs === "number" && x.latencyMs >= 0).map(x => ({ ms: x.latencyMs, n: x.n ?? null, r }))), u.latency));
   const dl = el("dl", { class: "kv integrity" });
   const row = (k, ...v) => dl.append(el("dt", { text: k }), el("dd", null, ...v));
   // Each count on one line with its coverage beside it.
-  const val = (text, s) => el("span", null, text, el("span", { class: "small faint", text: " · " + covText(s, u.calls) }));
+  const val = (text, s) => el("span", null, text, cov(s) ? el("span", { class: "small faint", text: " · " + cov(s) }) : null);
   row(t("u_calls"), el("span", { text: t("u_callsLine", { n: u.calls, r: u.records }) + (u.notSent ? " · " + t("u_notSent", { n: u.notSent }) : "") }));
   row(t("u_input"), val(u.input.known ? t("u_inputLine", { n: fmtInt(u.input.total), h: sumText(u.cacheHit), m: sumText(u.cacheMiss) }) : t("notMeasured"), u.input));
-  row(t("u_reasoning"), val(sumText(u.reasoning), u.reasoning));
-  row(t("u_visible"), val(sumText(u.visible), u.visible));
+  // Two counts no call carries are one line, not two.
+  if (!u.reasoning.known && !u.visible.known) row(t("u_split"), el("span", { text: t("u_splitNone") }));
+  else { row(t("u_reasoning"), val(sumText(u.reasoning), u.reasoning)); row(t("u_visible"), val(sumText(u.visible), u.visible)); }
   row(t("u_truncated"), val(u.truncated.known ? t("u_truncLine", { n: u.truncated.total }) : t("notMeasured"), u.truncated));
   if (u.emptyVisible) row(t("u_empty"), el("span", { class: "stopped", text: t("u_emptyLine", { n: u.emptyVisible }) }));
   if (u.usd.estimated) row(t("u_usd"), el("span", { class: "small", text: t("u_estimated", { n: u.usd.estimated }) }));

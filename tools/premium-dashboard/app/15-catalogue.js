@@ -11,7 +11,7 @@
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
 
 const DOS = globalThis.ObservatoryDossier;
-const CAT_RECENT = 5, CAT_WORDS = 6;
+const CAT_RECENT = 5, CAT_WORDS = 5;
 // open: the entries whose second row (purpose as written, tutors, relations) is shown; closed by default (B2-UX-01).
 // wide: the lines of words shown whole. as: a list of lines, or a shelf of backs.
 const catFresh = () => ({ as: "list", q: "", system: "all", purpose: "all", model: "all", status: "all", from: "", to: "", by: "time", limit: 100, open: new Set(), wide: new Set() });
@@ -442,7 +442,7 @@ function catBloom(e) {
   const d = st.dataset, kinds = d.runs.filter(r => r.batchId === e.batchId).map(r => kindOf(M.runView(r, st.f.version, d.latestCard, d.supersededBy))).filter(k => BLOOM.includes(k)).sort((a, b) => BLOOM.indexOf(a) - BLOOM.indexOf(b));
   if (!kinds.length) return null;
   const W = Math.round(Math.max(340, Math.min(480, window.innerWidth * .19))), some = kinds.slice(0, 160), size = Math.min(66, Math.floor(Math.sqrt(W * 330 / some.length))), cols = Math.max(1, Math.floor(W / size)), H = Math.ceil(some.length / cols) * size + 10;
-  const c = el("canvas", { "aria-hidden": "true" });
+  const c = GLASS.keep(el("canvas", { "aria-hidden": "true" }), W, H);
   GLASS.whenReady(() => {
     const L = GLASS.fit(document.createElement("canvas"), W, H), z = size / 44;
     some.forEach((k, i) => GLASS.draw(L.g, { n: 0, levels: [], leaks: new Set(), left: false, kind: k === "needs_review" ? "bud" : k }, { x: (i % cols + .5) * size + (k === "fail" ? -8 : -2) * z, y: Math.floor(i / cols) * size + (k === "fail" ? 26 : 35) * z, step: 1, k: (k === "needs_review" ? 26 : k === "good" ? 17.5 : 21) * z, dpr: L.dpr, seed: GLASS.seedOf(e.id + i) }));
@@ -496,7 +496,7 @@ function catGrid(list, c, opt) {
     if (!group && i < list.length - 1 && DOS.dayOf(e.at) !== DOS.dayOf(list[i + 1].at)) row.classList.add("day-end");
     body.push(row);
   }
-  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") + (opt && opt.months ? " by-month" : "") + ["mode", "elig"].map(k => (same[k] && same[k].all ? " no-" + k : "")).join("") }, sortable(el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body), group ? "catalogue-system" : "catalogue", { units: () => body.filter(b => b.classList.contains("cat-row")), whole: opt && opt.whole }));
+  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") + (opt && opt.months ? " by-month" : "") + ["mode", "elig"].map(k => (same[k] && (k === "mode" || same[k].all) ? " no-" + k : "")).join("") }, sortable(el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body), group ? "catalogue-system" : "catalogue", { units: () => body.filter(b => b.classList.contains("cat-row")), whole: opt && opt.whole }));
 }
 // Every line whole while the paper has room for it. Else the table folds: the system's name goes under the identifier,
 // and purposes and eligibility may take two lines. Only if that is still too wide may identifiers, modes, states and
@@ -527,12 +527,18 @@ function modeCell(e, same) {
   // Where most lines leave the word out because it is the usual one, a system that has none says so with a stroke.
   return e.system === "premium" ? el("td", { class: "cat-mode faint", "data-tip": t("modeNone"), text: t("catModeUnstated") }) : el("td", { class: "cat-mode faint", "data-tip": same ? t("modeNa") : null }, same ? el("span", { "aria-hidden": "true", text: "—" }) : null, el("span", { class: "sr-only", text: t("modeNa") }));
 }
+// How much it holds: the figures stand under each other, what they count is a tone lighter beside them, and a plan the
+// records do not match is said in words.
+function scaleCell(e) {
+  const unit = scaleWord(e).replace(/^[\d.,\s]+/u, "");
+  return el("span", { class: "cat-many" }, el("span", { text: fmtInt(e.scale.n) }), " ", el("span", { class: "cat-unit", text: e.scale.planned == null || e.scale.planned === e.scale.n ? unit : t(e.scale.n < e.scale.planned ? "catOfPlan" : "catOverPlan", { u: unit, n: fmtInt(e.scale.planned), all: t("unitN_" + e.scale.unit, { n: fmtInt(e.scale.planned) }) }) }));
+}
 function catRow(e, c, grouped, same) {
   const status = statusWord(e), purpose = purposeWord(e);
   // What a system's files do not have stays blank; a screen reader hears that there is none.
   const none = () => el("span", { class: "sr-only", text: t("catNoneHere") });
-  // The space stays outside the unbreakable "/ planned", so a narrow column can put it on a second line.
-  const planned = e.scale.planned != null && e.scale.planned !== e.scale.n ? [" ", el("span", { class: "dt-of", text: "/ " + fmtInt(e.scale.planned) })] : null;
+  // Where the usual way it ran is said over the table, a line that ran another way says so after its purpose.
+  const odd = same.mode && sourceWord(e).mode && sourceWord(e).mode !== same.mode.v ? sourceWord(e).mode : null;
   const notes = catNotes(e), open = notes.length > 0 && c.open.has(e.id), bodyId = "cat-notes-" + e.id;
   const tbody = el("tbody", { class: "dt-group cat-row" + (notes.length ? " has-notes" : "") + (open ? " open" : ""), "data-id": e.id });
   // The chevron opens the second row; a line without one keeps the same indent, so every identifier starts on one edge.
@@ -553,10 +559,10 @@ function catRow(e, c, grouped, same) {
       el("span", { class: "cat-idline" }, toggle, spineMark(e.system), el("button", { type: "button", class: "cat-open", onclick: ev => openFromSpine(e, ev.currentTarget.previousElementSibling) }, el("span", { class: "mono", text: e.title }))),
       grouped ? null : el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) })),
     grouped ? null : el("td", { class: "cat-sys", text: systemWord(e) }),
-    el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : none()),
+    el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : none(), odd ? el("span", { class: "cat-odd", text: (purpose ? " · " : "") + odd }) : null),
     modeCell(e, same.mode), stateCell,
     el("td", { class: "cat-elig elig-" + e.eligibility.value }, same.elig && same.elig.v === eligWord(e) ? el("span", { class: "sr-only", text: eligWord(e) }) : eligWord(e)),
-    el("td", { class: "num cat-n" }, el("span", { text: scaleWord(e) }), planned),
+    el("td", { class: "num cat-n" }, scaleCell(e)),
     el("td", { class: "num dt-when", "data-v": e.at || "", "data-tip": e.at ? when(e.at) : null, text: e.at ? catWhen(e.at) : "—" }));
   tbody.append(head);
   if (!notes.length) return tbody;

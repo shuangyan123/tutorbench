@@ -58,7 +58,7 @@ function prChooser() {
 // answer to one question.
 let prDrawn = null;
 function prCover(id, on) {
-  const small = window.innerWidth <= 1500, W = small ? 190 : 250, H = small ? 138 : 178, z = H / 178, c = el("canvas", { class: "pr-art", "aria-hidden": "true", width: "0", height: "0" }), fresh = on && prDrawn !== null && prDrawn !== id && !calm();
+  const small = window.innerWidth <= 1500, W = small ? 190 : 250, H = small ? 138 : 178, z = H / 178, c = GLASS.keep(el("canvas", { class: "pr-art", "aria-hidden": "true", width: "0", height: "0" }), W, H), fresh = on && prDrawn !== null && prDrawn !== id && !calm();
   if (on) prDrawn = id;
   const paint = u => {
     const L = GLASS.fit(document.createElement("canvas"), W, H), e = 1 - (1 - u) ** 3;

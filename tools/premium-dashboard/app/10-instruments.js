@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global GLASS, listJoin, goChapter, timeEl, timed, plateNo, $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t */
+/* global CASE_WORDS, GLASS, tutorName, listJoin, goChapter, timeEl, timed, plateNo, $, clear, code, crossLight, el, newTip, openDossier, pip, st, svg, syncHash, t */
 /* exported leafBed, techDetails, collectInstruments, instrumentsFromSample, readInstrumentFile, renderInstruments, takeInstrumentFile */
 
 // ---------- Other evaluations ----------
@@ -11,8 +11,8 @@
 // A Health report and the TutorEval result it was built from sit side by side and point to each other.
 const IN = globalThis.ObservatoryInstruments;
 const MAX_INSTRUMENT_BYTES = 64 * 1024 * 1024;
-const score2 = x => (x == null ? "n/a" : x.toFixed(2));
-const rate2 = x => (x == null ? "n/a" : (x * 100).toFixed(2) + "%");
+const score2 = x => (x == null ? t("naShort") : x.toFixed(2));
+const rate2 = x => (x == null ? t("naShort") : (x * 100).toFixed(2) + "%");
 const roman = n => {
   let s = "", v = n;
   for (const [k, r] of [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]) while (v >= k) { s += r; v -= k; }
@@ -143,20 +143,43 @@ function renderInstruments() {
   if (!inst || !inst.order.length) return;
   if (!(st.instSel < inst.order.length)) st.instSel = 0;
   box.append(el("header", { class: "sec inst-top" }, el("div", { class: "title" }, el("h2", { id: "inst-title", text: t("instTitle") }), el("p", { class: "lede", text: t("instLede") }))),
-    instIndex(inst), instPlate(inst, st.instSel));
+    instIndex(inst));
+  if (!instNarrow() || st.instOpen) putPlate(box, instPlate(inst, st.instSel)); else markPlate(box);
 }
+// On a wide screen the plate stands at the right of the index. On a narrow one it opens under its own line there, and a
+// second press shuts it: nothing is open to begin with, so all the files are in sight.
+const instNarrow = () => window.innerWidth < 1100;
+function putPlate(box, sec) {
+  const list = box.querySelector(".inst-list");
+  if (instNarrow()) box.querySelectorAll(".inst-item")[st.instSel].after(sec); else list.after(sec);
+  markPlate(box);
+}
+function markPlate(box) {
+  const open = !!box.querySelector(".inst-plate"), narrow = instNarrow();
+  for (const [k, b] of [...box.querySelectorAll(".inst-item")].entries()) {
+    const on = open && k === st.instSel;
+    if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
+    if (narrow) b.setAttribute("aria-expanded", on ? "true" : "false"); else b.removeAttribute("aria-expanded");
+  }
+}
+window.addEventListener("resize", () => {
+  const box = $("instruments"), old = box && box.querySelector(".inst-plate");
+  if (st.view !== "instruments" || !box.querySelector(".inst-list") || (old && (old.parentNode === box) === !instNarrow())) return;
+  if (old) putPlate(box, old); else if (!instNarrow()) putPlate(box, instPlate(st.inst, st.instSel));
+});
 function instPlate(inst, i) {
   const x = inst.order[i], n = i + 1, nums = new Map(inst.order.map((y, k) => [y, k + 1]));
   return x.kind === "tutor-health" ? healthPlate(x, n, nums) : x.kind === "tutor-eval" ? evalPlate(x, n, nums) : p1Plate(x, n);
 }
 function pickInstrument(i) {
   const box = $("instruments"), old = box && box.querySelector(".inst-plate");
-  if (st.view !== "instruments" || !old || i === st.instSel || !st.inst.order[i]) return;
-  st.instSel = i;
+  if (st.view !== "instruments" || !box.querySelector(".inst-list") || (old && i === st.instSel) || !st.inst.order[i]) return;
+  st.instSel = i; st.instOpen = true;
   const sec = instPlate(st.inst, i);
-  old.replaceWith(sec);
+  if (old) old.remove();
+  putPlate(box, sec);
   for (const [k, b] of [...box.querySelectorAll(".inst-item")].entries()) { if (k === i) { b.setAttribute("aria-current", "true"); const l = b.parentNode, a = b.offsetTop - l.offsetTop; if (a < l.scrollTop) l.scrollTop = a - 12; else if (a + b.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = a + b.offsetHeight - l.clientHeight + 24; } else b.removeAttribute("aria-current"); }
-  if (sec.getBoundingClientRect().top < 0) window.scrollTo({ top: window.scrollY + box.querySelector(".inst-list").parentNode.getBoundingClientRect().top + box.querySelector(".inst-top").offsetHeight - 90, behavior: "instant" });
+  if (!instNarrow() && sec.getBoundingClientRect().top < 0) window.scrollTo({ top: window.scrollY + box.querySelector(".inst-list").parentNode.getBoundingClientRect().top + box.querySelector(".inst-top").offsetHeight - 90, behavior: "instant" });
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) sec.animate({ opacity: [0, 1], transform: ["translateX(10px)", "none"] }, { duration: 300, easing: "cubic-bezier(.2, .8, .2, 1)" });
   syncHash();
 }
@@ -164,14 +187,19 @@ function headlineOf(row) {
   const h = row.headline;
   if (row.kind === "tutor-health") {
     // With partial coverage the score is the score on the assessed evidence, never the tutor's overall health.
-    const score = h.healthScore == null ? "n/a" : h.healthScore + "/100";
-    const lead = h.overall === "determined" ? t("hOverallShort", { s: score }) : t("hUndeterminedShort") + held + t("hAssessedScoreShort", { s: score });
-    return [gatePip(h.gate), el("span", { text: lead + held + t("gate_" + h.gate) + held + t("cov_" + h.coverage) })];
+    const score = h.healthScore == null ? t("naShort") : h.healthScore + "/100", whole = h.overall === "determined";
+    return [gatePip(h.gate), whole ? phrases(t("hOverallShort", { s: score }), t("gate_" + h.gate), t("cov_" + h.coverage)) : phrases(t("hUndeterminedShort"), t("hAssessedScoreShort", { s: score }), t("gate_" + h.gate))];
   }
-  if (row.kind === "tutor-eval") return [el("span", { text: [t("instOverallShort", { s: score2(h.overallScore) }), h.checked === false && h.overallScore != null ? t("instUnchecked") : null,
-    t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null].filter(Boolean).join(held) })];
-  return [p1Pip(h.status), el("span", { text: t("p1s_" + h.status) + held + t("instPositionsOf", { a: h.attempted, n: h.of }) })];
+  if (row.kind === "tutor-eval") return [phrases(h.overallScore == null ? t("instNoScore") : t("instOverallShort", { s: score2(h.overallScore) }), h.checked === false && h.overallScore != null ? t("instUnchecked") : null,
+    t("instPassedOf", { p: h.passed, n: h.of }), h.errors ? t("instErrorsN", { n: h.errors }) : null)];
+  return [p1Pip(h.status), phrases(t("p1s_" + h.status), t("instPositionsOf", { a: h.attempted, n: h.of }))];
 }
+// A few facts on one line; where it breaks, it breaks between two of them.
+const phrases = (...xs) => { const list = xs.filter(Boolean); return el("span", { class: "phrases" }, list.flatMap((x, i) => (i ? [" ", el("span", { text: x + (i < list.length - 1 ? held.trimEnd() : "") })] : [el("span", { text: x + (list.length > 1 ? held.trimEnd() : "") })]))); };
+// The scenarios of the suites that come with TutorBench, in words: what the learner did, and what a tutor should do there.
+// The code follows faintly; any other suite's code stands alone.
+const caseWords = id => CASE_WORDS[st.lang][id] || null;
+const codeCell = id => { const w = caseWords(id); return w ? [el("span", { class: "case-words", text: w }), el("span", { class: "mono faint case-code", text: id })] : el("span", { class: "mono", text: id }); };
 // Every kind of result on a ruler of its own: the graduations are that kind's unit (points out of 100, case runs, judge
 // positions) and the cursor stands at what the file says. Lengths on different rulers mean nothing beside each other.
 const RULERS = { "tutor-health": "steel", "tutor-eval": "clear", "p1-audit": "ink" };
@@ -195,12 +223,19 @@ function ruler(row) {
 function instIndex(inst) {
   const list = el("nav", { class: "inst-list", "aria-label": t("instList") }, inst.rows.map((r, i) => el("button", { type: "button", class: "inst-item", "aria-current": i === st.instSel ? "true" : null, onclick: () => pickThen(i) },
     el("span", { class: "inst-kind", text: t("kind_" + r.kind) }), el("span", { class: "inst-when", ...timed(r.at) }),
-    el("span", { class: "inst-who", text: r.who || "—" }), el("span", { class: "inst-path mono", text: r.path || "" }),
+    el("span", { class: "inst-who", text: r.who ? tutorName(r.who) : "—" }), el("span", { class: "inst-path mono", text: r.path || "" }),
     el("span", { class: "state inst-head" }, ...headlineOf(r)), ruler(r))));
-  const pickThen = i => { pickInstrument(i); const p = $(plateIdOf(i + 1)); if (p && p.getBoundingClientRect().top > window.innerHeight * .8) p.scrollIntoView({ block: "start" }); };
+  const items = () => [...list.querySelectorAll(".inst-item")];
+  const pickThen = i => {
+    if (!instNarrow()) { pickInstrument(i); return; }
+    // The pressed line stays where the finger is, also when the plate over it shuts.
+    const b = items()[i], at = b.getBoundingClientRect().top, open = $(plateIdOf(i + 1));
+    if (open) { open.remove(); st.instOpen = false; markPlate($("instruments")); syncHash(); } else pickInstrument(i);
+    window.scrollBy({ top: b.getBoundingClientRect().top - at, behavior: "instant" });
+  };
   list.addEventListener("keydown", e => {
-    const to = { ArrowDown: 1, ArrowUp: -1 }[e.key], b = to && list.children[[...list.children].indexOf(document.activeElement) + to];
-    if (b) { e.preventDefault(); b.focus(); pickInstrument([...list.children].indexOf(b)); }
+    const to = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = items(), k = all.indexOf(document.activeElement), b = to && k >= 0 && all[k + to];
+    if (b) { e.preventDefault(); b.focus(); if (!instNarrow()) pickInstrument(all.indexOf(b)); }
   });
   rulersSet = true;
   return list;
@@ -210,7 +245,7 @@ function instIndex(inst) {
 function healthPlate(x, n, nums) {
   const sec = el("section", { class: "sec inst-plate", id: plateIdOf(n), "aria-labelledby": plateIdOf(n) + "-title" });
   const ev = x.evaluation;
-  sec.append(instHead(n, "tutor-health", ev ? ev.tutor.label : x.runId));
+  sec.append(instHead(n, "tutor-health", ev ? tutorName(ev.tutor.label) : x.runId));
   sec.append(ident([
     [t("instRun"), x.runId, "mono"],
     [t("hSuite"), x.suite.id ? x.suite.id + "@" + x.suite.version : null, "mono"],
@@ -220,8 +255,9 @@ function healthPlate(x, n, nums) {
     [t("hSource"), ev ? plateLink(nums.get(ev)) : t("instNotLoaded", { id: x.runId })],
     [t("instFile"), x.path, "mono"]]));
   const c = x.coverage, R = IN.healthReading(x);
-  const sevLine = el("span", { class: "rf-sub sev-line" }, ...IN.SEVERITIES.map(s => el("span", { class: "sev-count" }, sevMark(s), t("sev_" + s) + " " + x.findingCounts[s])));
-  const score = x.healthScore == null ? "n/a" : [String(x.healthScore), el("small", { text: "/100" })];
+  const sevs = IN.SEVERITIES.filter(s => x.findingCounts[s]);
+  const sevLine = sevs.length < 1 ? null : el("span", { class: "rf-sub sev-line" }, ...sevs.map(s => el("span", { class: "sev-count" }, sevMark(s), t("sev_" + s) + " " + x.findingCounts[s])));
+  const score = x.healthScore == null ? t("naShort") : [String(x.healthScore), el("small", { text: "/100" })];
   const pct = r => (r == null ? null : (Math.round(r * 1000) / 10).toFixed(1) + "%");
   // The lead figure: the overall reading when every dimension was assessed, otherwise the plain statement that it
   // cannot be made, with the score on the assessed evidence beside it at a smaller size.
@@ -273,7 +309,7 @@ function healthPlate(x, n, nums) {
     // On a phone each line is a slip with its own labels: three to begin with, the others at a press.
     // One reason for all of them is said once, over the table.
     const rest = x.unresolved.length - 3, whys = [...new Set(x.unresolved.map(u => u.reason))], one = whys.length === 1 && x.unresolved.length > 1, cols = ["hUnresScenario", "hUnresPoint", ...(one ? [] : ["hUnresReason"]), "hUnresRubric"];
-    const idCell = (v, k) => el("td", { class: "dt-id", "data-k": t(k) }, v ? el("span", { class: "mono", text: v }) : el("span", { class: "faint", text: "—" }));
+    const idCell = (v, k) => el("td", { class: "dt-id", "data-k": t(k) }, v ? codeCell(v) : el("span", { class: "faint", text: "—" }));
     sec.append(el("div", { class: "inst-unres" }, el("h3", { text: one ? t("hUnresolvedOne", { n: x.unresolved.length, r: code(whys[0]) }) : t("hUnresolvedHead") }),
       el("div", { class: "scroll-x" }, el("table", { class: "aligned unres-table" + (one ? " one-why" : "") + (rest > 0 ? " few" : "") },
         el("thead", null, el("tr", null, cols.map(k => el("th", { scope: "col", text: t(k) })))),
@@ -324,7 +360,7 @@ const corpusText = c => [c.id + (c.version ? "@" + c.version : ""), c.coverage ?
 function evalPlate(x, n, nums) {
   const sec = el("section", { class: "sec inst-plate", id: plateIdOf(n), "aria-labelledby": plateIdOf(n) + "-title" });
   const report = st.inst.order.find(h => h.kind === "tutor-health" && h.evaluation === x);
-  sec.append(instHead(n, "tutor-eval", x.tutor.label));
+  sec.append(instHead(n, "tutor-eval", tutorName(x.tutor.label)));
   const judge = x.judge ? [x.judge.provider, x.judge.model].filter(Boolean).join("/") + (x.judge.promptVersion ? dot + "prompt " + x.judge.promptVersion : "") : null;
   sec.append(ident([
     [t("instRun"), x.runId, "mono"],
@@ -365,7 +401,7 @@ function evalPlate(x, n, nums) {
   for (const c of x.cases) {
     const name = c.caseId + (x.runsPerCase > 1 ? " #" + c.runIndex : "");
     grid.append(el("div", { class: "erow" + (c.status === "error" ? " err" : ""), role: "row", id: caseRowId(n, c.caseId, c.runIndex) },
-      el("span", { class: "ecase", role: "rowheader", "data-tip": [c.caseVersion, c.locale].filter(Boolean).join(dot) || null, text: name }),
+      el("span", { class: "ecase", role: "rowheader", "data-tip": [c.caseVersion, c.locale].filter(Boolean).join(dot) || null }, caseWords(c.caseId) ? [el("span", { class: "case-words", text: caseWords(c.caseId) }), el("span", { class: "case-code faint", text: name })] : name),
       ...cats.map(cat => el("span", { class: "ecell", role: "cell" }, ...c.rubrics.filter(r => r.category === cat).map(r => el("span", { class: "emark",
         "data-tip": name + dot + t("cat_" + cat) + "\n" + [r.id, t("rr_" + r.result), r.weight != null ? t("eWeight", { w: r.weight }) : null, r.critical ? t("eCriticalRubric") : null].filter(Boolean).join(dot) }, rubricPip(r.result))))),
       el("span", { class: "ecell", role: "cell" }, ...c.criticalFailures.map(f => el("span", { class: "emark", "data-tip": name + "\n" + [code(f.type), f.severity, f.evidence].filter(Boolean).join(dot) }, sevMark("critical")))),
@@ -410,7 +446,7 @@ function leafBed(x, n) {
   const worth = c => (c.status === "error" || c.overallScore == null ? -1 : c.overallScore), list = [...x.cases].sort((a, b) => worth(b) - worth(a) || a.caseId.localeCompare(b.caseId)), some = list.slice(0, LEAF_MOST);
   const W = n ? 92 : 40, H = n ? 128 : 74;
   const leaf = c => {
-    const pic = el("canvas", { "aria-hidden": "true" }), s = worth(c), long = s < 0 ? .3 : .3 + .7 * Math.min(1, s);
+    const pic = GLASS.keep(el("canvas", { "aria-hidden": "true" }), W, H), s = worth(c), long = s < 0 ? .3 : .3 + .7 * Math.min(1, s);
     GLASS.whenReady(() => {
       const L = GLASS.fit(document.createElement("canvas"), W, H), k = (H - 14) / 1.54 * long, lean = (GLASS.seedOf(c.caseId) - .5) * .3;
       L.g.save(); if (s < 0) L.g.globalAlpha = .38; L.g.translate(W * .5, H - 5); L.g.rotate(-1.09 + lean); GLASS.part(L.g, c.answerLeakage ? "leak3r" : "leaf3r", k, L.dpr); L.g.restore();

@@ -24,7 +24,7 @@
 //   answer and an answer that breaks the contract each take the answer away; nothing old is shown.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH) and `npm run build` for the helper.
-/* global DataTransfer, Event, File, T, fetch, document, loadFiles, openDossier, preBlock, render, setTimeout, st, window */
+/* global rrBasis, DataTransfer, Event, File, T, fetch, document, loadFiles, openDossier, preBlock, render, setTimeout, st, window */
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
@@ -34,6 +34,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -69,20 +70,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
       page, errors,
       eval: expr => page.evaluate(expr),
       call: (fn, ...args) => page.call(fn, ...args),
-      click: async selector => {
-        const r = await page.call(s => {
-          const n = document.querySelector(s);
-          if (!n) return null;
-          let b = n.getBoundingClientRect();
-          if (b.top < 70 || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, selector);
-        assert.ok(r, "on the page: " + selector);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      click: selector => pressOn(page, selector),
       // Text typed as a person would: the value set, then the event the field listens to.
       fill: async (selector, value, event = "input") => {
         assert.ok(await page.call((q, v, ev) => { const n = document.querySelector(q); if (!n) return false; n.focus(); n.value = v; n.dispatchEvent(new Event(ev, { bubbles: true })); return true; }, selector, value, event), selector);
@@ -156,6 +144,18 @@ const stub = (h, key, status, body) => h.call((k, s, b) => { window.__spy.stub[k
 const delay = (h, key, ms) => h.call((k, m) => { window.__spy.delay[k] = m; return true; }, key, ms);
 const alter = (h, key, changes) => h.call((k, c) => { window.__spy.alter[k] = c; return true; }, key, changes);
 const RR = "POST /api/research-record";
+// The helper's heartbeat has told the page how the last run ended, so nothing is asked again on its own from here: the same as
+// when the page comes back into sight, instead of up to 15 s later in the middle of something else.
+const caughtUp = async (h, env) => {
+  const last = (await env.ok("GET", "/api/hello")).run;
+  assert.equal(last && last.state, "exited", "the run has ended");
+  await h.until(id => {
+    const r = st.wb.helper && st.wb.helper.hello && st.wb.helper.hello.run;
+    if (r && r.state === "exited" && r.invocationId === id) return !st.rr || (st.rr.state !== "loading" && (!st.rr.held || st.rr.held.basis === rrBasis()));
+    document.dispatchEvent(new Event("visibilitychange"));
+    return false;
+  }, "the helper's heartbeat after the run", 300, [last.invocationId]);
+};
 const settled = h => h.until("!!st.rr && st.rr.state !== 'loading'", "Core's answer to the record", 200);
 // The page's own state of the record, as the tests read it.
 const rr = h => h.eval("(() => { const r = st.rr; return { state: r.state, why: r.why, error: r.error, problems: r.problems.slice(), held: !!r.held, out: r.out, text: r.text, answer: r.held ? r.held.answer : null }; })()");
@@ -419,6 +419,7 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       await h.click("#wb-5 .wb-start");
       await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.live && st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 400);
       assert.equal((await calls(h, "POST /api/run")).length, 1, "one start");
+      await caughtUp(h, env);
       const compiled = await h.eval("st.sp.compile.ans");
       // The folder the run wrote, opened in the page; the batch's dossier, chapter I.
       await loadFolder(h, join(repo, out), name);
@@ -479,6 +480,7 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       const made = await prepare(env, { run: false, cal: true });
       await h.until(k => window.__spy.calls.filter(c => c[0] === "POST /api/research-record").length > k && st.rr.state === "ok", "the check after the run", 300, [n]);
       assert.equal((await rr(h)).why, "moved");
+      await caughtUp(h, env);
       // Same materials, same folder: still no dependency, because the record declares none.
       assert.equal((await calRow(h)).state, "not established");
       // The record with the calibration declared, pasted: the link is checked, and that is all it says.
@@ -487,6 +489,13 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       await paste(h, linked);
       s = await rr(h);
       assert.deepEqual([s.state, s.why, s.text === linked], ["ok", "text", true]);
+      // Asked again by hand, the plate is drawn anew twice, and the line being read stays where it is.
+      const line = () => h.eval("Math.round(document.getElementById('rr-check').getBoundingClientRect().top)");
+      await h.eval("document.getElementById('rr-check').scrollIntoView({ block: 'center' }); true");
+      const was = await line();
+      await h.click("#rr-check");
+      await settled(h);
+      assert.ok(Math.abs(await line() - was) < 2, "the page stays where it was read");
       assert.deepEqual(coreCols(await table(h)), [["spec matches", "ledger matches", "link checked"]]);
       assert.match((await table(h))[0][5], new RegExp("^link checked · " + made.calId + "$", "u"));
       await h.open("premium/" + name, "reliability");
@@ -538,6 +547,7 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       const runs = (await calls(h, RR)).length;
       await prepare(env, { run: false, twin: true });
       await h.until(k => window.__spy.calls.filter(c => c[0] === "POST /api/research-record").length > k && st.rr.state === "ok", "the check after the twin's run", 300, [runs]);
+      await caughtUp(h, env);
       const heldA = (await rr(h)).answer;
       assert.deepEqual([heldA.batches[0].spec, heldA.batches[0].batch, heldA.batches[0].calibration], ["verified", "verified", "verified"], "ledger A, checked again after the twin's run");
       await loadFolder(h, join(repo, out + "-twin"), name);

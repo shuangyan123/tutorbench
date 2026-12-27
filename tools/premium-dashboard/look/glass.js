@@ -18,27 +18,42 @@ const GLASS = (() => {
   const waiting = [];
   const SMALL = .55;              // the plates' sheet against the large one, which only the reading room asks for
   const img = new window.Image();
+  // Unpacking the picture holds the page up for a moment. It is done when the first plant is asked for, or once the page has
+  // opened and rests, and never while the desk is being laid.
+  let loaded = false, begun = false;
   img.onload = () => {
+    loaded = true;
+    if (waiting.length) unpack(); else setTimeout(() => { if (window.requestIdleCallback) window.requestIdleCallback(unpack, { timeout: 3000 }); else unpack(); }, 1500);
+  };
+  async function unpack() {
+    if (begun || !loaded) return;
+    begun = true;
     let from = img, w = img.naturalWidth, h = img.naturalHeight;
-    sheets.push({ src: img, s: SMALL });
+    try { from = await window.createImageBitmap(img); } catch { /* an older browser unpacks it each time it draws */ }
+    sheets.push({ src: from, s: SMALL });
     for (let s = SMALL / 2; s >= .03; s /= 2) {
       const c = document.createElement("canvas"); c.width = Math.ceil(w / 2); c.height = Math.ceil(h / 2);
       const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(from, 0, 0, w / 2, h / 2);
       sheets.push({ src: c, s }); from = c; w /= 2; h /= 2;
+      await new Promise(next => { setTimeout(next); });
     }
     ready = true;
     for (const fn of waiting.splice(0)) fn();
-  };
+  }
   img.src = BASE + "specimen.webp";
   let asked = false;
   function large(then) {
     if (asked) return;
     asked = true;
     const big = new window.Image();
-    big.onload = () => { sheets.unshift({ src: big, s: 1 }); if (then) then(); };
+    big.onload = async () => {
+      let src = big;
+      try { src = await window.createImageBitmap(big); } catch { /* as above */ }
+      sheets.unshift({ src, s: 1 }); if (then) then();
+    };
     big.src = BASE + "specimen-large.webp";
   }
-  const whenReady = fn => { if (ready) fn(); else waiting.push(fn); };
+  const whenReady = fn => { if (ready) fn(); else { waiting.push(fn); if (loaded && !begun) setTimeout(unpack); } };
 
   // One part with its joint at the origin of the current transform; k is pixels per unit, dpr the canvas's own scale.
   function part(g, name, k, dpr) {
@@ -110,11 +125,16 @@ const GLASS = (() => {
     return { ...d, n: at.length, turns: d.n, kept: at, levels: d.levels && at.map(i => d.levels[i - 1]), leaks: here(d.leaks), soft: d.soft && here(d.soft), cuts: at.map((x, i) => (at[i + 1] - x > 1 ? i + 1 : 0)).filter(Boolean) };
   }
   function breaks(g, cuts, d, k, soft) {
-    const w = .20 * k, h = GAP * k, side = d.cuts[0] % 2 ? -1 : 1, q = cuts[0];
+    const w = .20 * k, h = GAP * k, side = d.aside || (d.cuts[0] % 2 ? -1 : 1), q = cuts[0];
     g.save(); g.globalAlpha = soft * .8; g.strokeStyle = g.fillStyle = "#3b3f50"; g.lineWidth = 1.1; g.lineCap = "round"; g.beginPath();
     for (const c of cuts) for (const s of [-1, 1]) { g.moveTo(c.x - w, c.y + s * h + w * .35); g.lineTo(c.x + w, c.y + s * h - w * .35); }
-    g.stroke(); g.globalAlpha = soft; g.font = "13px " + (face = face || window.getComputedStyle(document.body).fontFamily); g.textBaseline = "middle"; g.textAlign = side > 0 ? "left" : "right";
+    g.stroke(); g.globalAlpha = soft; g.font = (d.word || 13) + "px " + (face = face || window.getComputedStyle(document.body).fontFamily); g.textBaseline = "middle"; g.textAlign = side > 0 ? "left" : "right";
     g.fillText(String(d.turns), q.x + side * (w + 4), q.y + .5); g.restore();
+  }
+  // In a row that number stands on the side where the neighbour has no leaves, and never where the neighbour's number is.
+  function asides(row) {
+    const leafy = q => !!q && (q.levels || []).some(l => l > 1);
+    for (let i = row.length - 1; i >= 0; i--) if (row[i].cuts && row[i].cuts.length) row[i].aside = leafy(row[i + 1]) || (row[i + 1] && row[i + 1].aside < 0) ? -1 : 1;
   }
   let face = "";
   function draw(g, d, o) {
@@ -194,6 +214,8 @@ const GLASS = (() => {
     const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = "high"; g.clearRect(0, 0, w, h);
     return { g, dpr };
   }
+  // A canvas that waits for the flowers takes its room at once, so that nothing on the page moves when they come.
+  function keep(canvas, w, h) { canvas.style.width = w + "px"; canvas.style.height = h + "px"; return canvas; }
   // Where the tip of a leaf stands from its joint, in units of k: a line that names a leaf starts there. j is the joint draw() gave back.
   const tip = (level, side, j) => { const [x, y] = (TIPS[level] || TIPS[0])[j.b ? 1 : 0], c = Math.cos(j.a), s = Math.sin(j.a), dx = side === "l" ? -x : x; return { x: dx * c + y * s, y: dx * s - y * c }; };
   // How far a plant stands out to the left and the right, in the same pixels as o.x: its flower, what lies at its foot, and
@@ -219,5 +241,5 @@ const GLASS = (() => {
     const { left, right } = reach(d, o, room);
     return right - left > to - from ? o.x + (from + to - left - right) / 2 : o.x + Math.max(0, from - left) - Math.max(0, right - to);
   }
-  return { BASE, MIXED, density, fold, large, tip, reach, stand, lay, press, whenReady, isReady: () => ready, draw, joints, shade, height, fit, seedOf, part };
+  return { BASE, MIXED, density, fold, asides, large, tip, reach, stand, lay, press, whenReady, isReady: () => ready, draw, joints, shade, height, fit, keep, seedOf, part };
 })();

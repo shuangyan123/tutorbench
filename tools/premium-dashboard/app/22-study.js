@@ -16,7 +16,7 @@
 // row give it to this dossier only when the page proves the two are one batch (syAttr); otherwise they say the
 // dossier's attribution is not verified. A batch id, a folder of the same name or a spec that matches is never proof.
 "use strict";
-/* global whenShort, $, AbortController, DOS, M, TextDecoder, WB_TOKEN, catEntry, el, fmtInt, helperAsk, limitsList, openDossier, plate, render, st, t, wbRunProof, wbSha */
+/* global whenShort, $, AbortController, DOS, M, TextDecoder, WB_TOKEN, catEntry, el, fmtInt, helperAsk, openDossier, plate, render, st, t, wbRunProof, wbSha, gloss */
 /* exported calibPlate, calibRow, preBlock, preOfAnswer, rrRevoke, rrWatch, specPlate, studyPlate */
 
 const SY = globalThis.ObservatoryStudy;
@@ -202,12 +202,7 @@ function studyPlate(e) {
   const record = rr.text ? SY.readRecord(rr.text) : null, h = rrHeld();
   if (rr.text && !record) sec.append(el("p", { class: "small sy-unread", text: t("rrUnreadable") }));
   if (record) sec.append(syRecord(e, record, h));
-  sec.append(limitsList([
-    { level: "note", text: t("syRuleVerified") },
-    { level: "note", text: t("syProtocolNotGiven") },
-    { level: "note", text: t("syRuleLedger") },
-    { level: "note", text: t("syRuleLocal") },
-  ]));
+  sec.append(gloss("study", t("syGloss"), [t("syRuleVerified"), t("syProtocolNotGiven"), t("syRuleLedger"), t("syRuleLocal")]));
   return sec;
 }
 // The import: a file or pasted text, the ledger root, and the check. Nothing is sent until there is a text, and
@@ -357,7 +352,7 @@ function specPlate(e) {
       [t("sySpecApart"), el("span", null, syWord("Batch", x.core.batch), el("span", { class: "small faint", text: " · " + t("syBatchMeans_" + x.core.batch) }))],
     ]));
   }
-  sec.append(limitsList([{ level: "note", text: t("sySpecRule") }, { level: "note", text: t("sySpecPath") }]));
+  sec.append(gloss("spec", t("sySpecGloss"), [t("sySpecRule"), t("sySpecPath")]));
   return sec;
 }
 
@@ -403,7 +398,7 @@ function calibPlate(e) {
       [t("syQualification"), el("span", { class: "sy-w sy-w-unknown", text: t("syQualificationUnknown") })],
     ]));
   }
-  sec.append(limitsList([{ level: "note", text: t("syCalScope") }, { level: "note", text: t("syCalNoReplay") }, { level: "note", text: t("syCalNoInfer") }]));
+  sec.append(gloss("calib", t("syCalGloss"), [t("syCalScope"), t("syCalNoReplay"), t("syCalNoInfer")]));
   return sec;
 }
 

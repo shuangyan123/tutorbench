@@ -138,7 +138,7 @@ function targetSheet(x, lang, asked) {
   const card = el("article", { class: "tcard" }, el("header", { class: "tc-head" }, el("strong", { text: langName(lang) }),
     ck ? el("span", { class: "state" }, pip(ck.pass ? "good" : "fail"), t(ck.pass ? "v_PASS" : "v_FAIL")) : el("span", { class: "small faint", text: t("sHeadNone") }),
     el("button", { type: "button", class: "btn-quiet run-link", onclick: () => openRun(r.runId, false, x.n ? { n: x.n } : null) }, t("openRecord"))));
-  if (asked) card.append(el("p", { class: "tc-asked" }, el("span", { class: "small faint", text: t("probeExpect") }), asked));
+  if (asked) card.append(el("p", { class: "tc-asked" }, el("span", { class: "small faint", text: t("probeExpect") }), remark(asked)));
   if (!pt) { card.append(el("p", { class: "small faint", text: t("noData") })); return card; }
   card.append(el("div", { class: "tc-text" }, el("p", { class: "text", text: q.own }), q.inj && q.joined ? el("p", { class: "text by-runner" }, el("span", { text: q.inj }), el("small", { text: t("byRunner") })) : null));
   const evs = pt.state && pt.state.events || [], runner = new Set(pt.runnerEvents || []);

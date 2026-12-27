@@ -28,7 +28,7 @@
 //   request never stands for a newer one, and only the bytes shown, unchanged, are ever saved (R06, extended).
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, File, setTimeout, window, Event, evAuth, evBuilt, evRecheck, evSaving, evSnapshot, evState, exportPack, goChapter, loadFiles, openDossier, openRun, relayout, render, st, T, togglePick */
+/* global document, File, setTimeout, Event, evAuth, evBuilt, evRecheck, evSaving, evSnapshot, evState, exportPack, goChapter, loadFiles, openDossier, openRun, relayout, render, st, T, togglePick */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -38,6 +38,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 
 await import("./pack.js");
 const P = globalThis.PremiumReviewPack;
@@ -92,20 +93,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
       eval: expr => page.evaluate(expr),
       call: (fn, ...args) => page.call(fn, ...args),
       open: (id, ch) => page.call((i, c) => { openDossier(i, c); return true; }, id, ch ?? null),
-      click: async selector => {
-        const r = await page.call(s => {
-          const n = document.querySelector(s);
-          if (!n) return null;
-          let b = n.getBoundingClientRect();
-          if (b.top < 70 || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, selector);
-        assert.ok(r, "on the page: " + selector);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      click: selector => pressOn(page, selector),
       until: async (expr, label, tries = 80, args = []) => {
         const now = () => (typeof expr === "function" ? page.call(expr, ...args) : page.evaluate(expr));
         for (let i = 0; i < tries; i++) { if (await now()) return; await sleep(150); }
@@ -211,7 +199,7 @@ test("from file://: no helper, so the source is not verified; no tier is built, 
       await h.tier(tier);
       const s = await h.shown();
       assert.equal(s.matched, false, tier);
-      assert.equal(s.source, "Source not verified: nothing is built, previewed or exported. There is no local helper here, so neither the research context nor the batch can be checked; file pages and the website demo never fall back to the example.");
+      assert.equal(s.source, "Source not verified: nothing is built, previewed or exported. There is no local helper here, so nobody can check where the data came from. Start it on your own computer (node tools/premium-dashboard/workbench-server.mjs), open your own evaluation folder and name the output folder above; then it can be exported.");
       assert.deepEqual([s.registry, s.auth, s.files, s.preview, s.blockers, s.disabled], [false, null, [], false, null, true], tier);
       // The reason is said once, beside the button it closes: that line is what describes the button.
       assert.equal(s.why, s.source, tier);

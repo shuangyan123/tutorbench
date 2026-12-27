@@ -3,8 +3,8 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global WALL, plateNo, $, nextSort, slideRows, sortHead, topsOf, GLASS, M, calm, catWhen, clear, code, colon, el, flowerMark, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
-  leadTitle, mark, openRun, openRunId, renderRail, render, saveFile, secs, specimen, specimenData, spotText, st, studentData, studentSpecimen,
-  syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField, answerLine, answerRuns, cardName, renderTutorPage, tutorName */
+  leadTitle, mark, openRun, openRunId, renderRail, render, saveFile, secs, specimen, specimenData, st, studentData, studentSpecimen,
+  syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField, answerLine, answerRuns, cardName, renderTutorPage, tutorName, askText, briefText, select */
 /* exported noteUi, textBox, timelineSection */
 
 // ---------- notes ----------
@@ -233,7 +233,7 @@ function emptyRuns(rf) {
   const go = fn => () => { fn(); st.limit = 100; render(); syncHash(); const all = document.querySelector('#runs .sift[data-pick="all"]'); if (all) all.focus({ preventScroll: true }); };
   // What was typed can be a name nobody said in a conversation: then the names stand first, one press away.
   const typed = asked.rest.trim(), names = typed && !/["\s:]/u.test(typed) ? namesWith(typed.toLowerCase()) : [];
-  const c = el("canvas", { class: "none-bud", "aria-hidden": "true" });
+  const c = GLASS.keep(el("canvas", { class: "none-bud", "aria-hidden": "true" }), 150, 220);
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 150, 220); GLASS.draw(g, { n: 3, levels: [2, 1, 0], leaks: new Set(), left: false, kind: "needs_review" }, { x: 66, y: 214, step: 42, k: 50, dpr, seed: .62 }); });
   return el("div", { class: "runs-none" }, c, el("div", { class: "none-words" }, el("p", { class: "none-say", text: names.length ? t("noneSaid", { w: typed }) : asks.length ? t("noneFound") : t("noData") }),
     names.length ? el("div", { class: "none-asks none-names" }, names.map(x => el("button", { type: "button", class: "none-ask", onclick: () => takeWord(x) }, el("span", { class: "q-key", text: t("q_" + x.key) }), el("span", { class: "none-word", text: x.name }), el("span", { class: "n", text: t("qCount", { n: x.count }) })))) : null,
@@ -354,12 +354,12 @@ const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.d
 const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
 // Its sheet reaches a little over the line's two rules (spill). On a narrower sheet the plants come smaller, so the columns after them stay in sight.
-const BEDS = [[2200, 336, 58, 27, 25.5], [1899, 300, 52, 24, 23], [1600, 226, 56, 19.4, 17.8], [1359, 164, 48, 14.6, 12.6], [1279, 214, 44, 17.4, 16.2], [860, 160, 42, 14.5, 12.4], [0, 275, 43, 15.5, 14.8]];     // from this width of window: the sheet, a leaf, a turn
+const BEDS = [[2299, 336, 46, 23, 23], [1600, 226, 42, 17.4, 16.8], [1359, 164, 38, 14, 12.4], [1279, 214, 38, 15, 15], [860, 160, 38, 14, 12.4], [0, 275, 43, 15.5, 14.8]];     // from this width of window: the sheet, a leaf, a turn
 // Where the reasons lead (asked for what waits, or for what is worth a look) it steps back.
 const reasonsLead = rf => rf.state === "needs_review" || !!rf.spot;
 const bedSize = () => {
   if (innerWidth <= 560) return { up: true, w: 74, h: 88 };
-  const [, w, h, k, step] = BEDS.find(x => innerWidth > x[0]) || BEDS.at(-1), q = reasonsLead(st.runFilter) && innerWidth > 1000 && innerWidth < 1900 ? 136 / w : 1;
+  const [, w, h, k, step] = BEDS.find(x => innerWidth > x[0]) || BEDS.at(-1), q = reasonsLead(st.runFilter) && innerWidth > 1000 && innerWidth < 2300 ? 136 / w : 1;
   return { w: w * q, h, k: k * q, step: step * q, spill: Math.round(k * q * .4) };
 };
 function layPlant(v, beds) {
@@ -525,6 +525,16 @@ function batchRuler(list, groups, groupOf, partOf) {
   window.addEventListener("scroll", rulerSeen, { passive: true }); window.requestAnimationFrame(() => { if (box.isConnected && box.clientHeight) show(0); }); rulerSeen();
   return box;
 }
+// On a phone the list has no column heads to press: its order is asked for here (look.css, .runs-order).
+const ORDERS = [["", "orderBatch"], ["6:-1", "orderNew"], ["0:-1", "orderWorst"], ["0:1", "orderBest"], ["1:-1", "orderLong"], ["2:1", "orderTutor"], ["3:1", "orderCard"]];
+function orderLine(box) {
+  const now = st.runSort ? st.runSort.col + ":" + st.runSort.dir : "", known = ORDERS.some(o => o[0] === now);
+  return el("div", { class: "runs-order" }, select("runs-order", t("orderBy"), now, [...ORDERS, ...(known ? [] : [[now, "orderOwn"]])].map(([v, k]) => [v, t(k)]), v => {
+    const [col, dir] = v.split(":").map(Number);
+    st.runSort = v ? { col, dir } : null; st.limit = 100; renderRunsOnly();
+    const again = box.querySelector("#runs-order"); if (again) again.focus({ preventScroll: true });
+  }));
+}
 // What a conversation is worth in each column of the list: how it ended, its turns, tutor, card, language and repeat, the reason it ended, its time.
 const RUNS = { order: [] };
 const RUN_WORTH = [v => { const i = ["good", "flawed", "fail", "needs_review"].indexOf(kindOf(v)); return i < 0 ? 9 : i; }, v => (v.record.end && v.record.end.tutorTurns) || 0, v => whoOf(v.record), v => v.record.card.id,
@@ -538,7 +548,7 @@ function renderRuns(vs) {
   box.append(el("header", { class: "mast" }, el("div", { class: "title" }, st.view === "runs" ? plateNo("I", t("pk_runs")) : null, leadTitle("runs-title", list.length === 1 ? "runsLeadOne" : "runsLead", list.length), st.view === "runs" && $("tutor").hidden ? answerLine(answerRuns(list)) : null), notesBar()));
   const ways = el("div", { class: "seg runs-as", role: "group", "aria-label": t("runsAs") }, ["list", "wall"].map(k => el("button", { type: "button", class: "tab", "data-as": k, "aria-pressed": (st.wall ? "wall" : "list") === k ? "true" : "false",
     onclick: () => { if (!!st.wall === (k === "wall")) return; st.wall = k === "wall"; renderRunsOnly(); syncHash(); const b = box.querySelector(`.runs-as [data-as="${k}"]`); if (b) b.focus({ preventScroll: true }); } }, t("runsAs_" + k))));
-  box.append(el("div", { class: "search-row" }, searchBar(rf), st.wall && list.length ? wallSize() : null, ways), pickLine(box, vs, rf, answer));
+  box.append(el("div", { class: "search-row" }, searchBar(rf), st.wall && list.length ? wallSize() : null, ways), pickLine(box, vs, rf, answer), st.wall || list.length < 2 ? null : orderLine(box));
   // Newest first. Where kinds are mixed the scored tutors come before the calibrations and the replaced runs, each kind under its name.
   const partOf = v => 1 + M.NOT_EVALUATION.indexOf(v.state), parts = new Map();
   for (const v of list) parts.set(partOf(v), (parts.get(partOf(v)) || 0) + 1);
@@ -573,7 +583,7 @@ function renderRuns(vs) {
     // A search hit opens the drawer at the message it was found in.
     const hit = (hits.get(r.runId) || [])[0] || null;
     const open = () => openRun(r.runId, false, hit ? { attempt: hit.attempt, n: hit.role === "student" ? hit.n : null, turn: hit.role === "tutor" ? hit.turn : null } : null);
-    const why = rf.spot && isSpot(v) ? spotText(v) : whyText(v);
+    const asks = v.state === "needs_review" || (rf.spot && isSpot(v)), why = asks ? briefText(v) : whyText(v);
     const noteN = notesOf(r.runId).length, today = runDay(r.createdAt), sameDay = today === day || (!how && batches.size > 1 && runDay(batches.get(group).from) === runDay(batches.get(group).to));
     day = today;
     const again = sameOf(v) === same, nth = tries.get(sameOf(v)) > 1 ? t("tryN", { n: r.repeat.index }) : "";
@@ -584,7 +594,7 @@ function renderRuns(vs) {
       const all = [...box.querySelectorAll("tr[data-run]")], to = all[all.indexOf(e.currentTarget) + (e.key === "ArrowDown" ? 1 : -1)];
       if (to) { e.preventDefault(); to.focus({ preventScroll: true }); to.scrollIntoView({ block: "nearest" }); }
     }, onfocus: e => peekAt(v, e.currentTarget, true), onpointerenter: e => { if (e.pointerType !== "touch") peekAt(v, e.currentTarget); } },
-      el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", text: why }) : null,
+      el("td", { class: "verdict" }, mark(v), why ? el("div", { class: "why", "data-tip": asks && askText(v) !== why ? askText(v) : null, text: why }) : null,
         noteN ? el("div", { class: "note-count", text: "✎ " + t("notesN", { n: noteN }) }) : null,
         isPicked(r.batchId, r.runId) ? el("div", { class: "note-count case-mark", text: "✓ " + t("caseMark") }) : null),
       el("td", { class: "course" }, layPlant(v, beds)),

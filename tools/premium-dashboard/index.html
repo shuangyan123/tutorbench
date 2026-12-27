@@ -1060,7 +1060,7 @@ table.usage-table th[scope="row"] { font-weight: 400; color: var(--ink-2); white
 .drop-bar .tab .count { margin-left: 2px; }
 .cell-pick { display: inline-flex; gap: 8px; align-items: baseline; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .cell-pick:hover, .cell-pick[aria-expanded="true"] { color: var(--accent); }
-.cell-pick .chev { flex: none; width: 1em; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cell-pick .bc-chev { align-self: center; }
 .srow.open { border-bottom-color: transparent; }
 .srow.empty { display: block; }
 .pair-row { padding: 0 0 16px; border-bottom: 1px solid var(--rule); }
@@ -2082,6 +2082,7 @@ table.cat-table :is(.cat-sys, .cat-purp, .cat-mode, .dt-status, .cat-elig, .dt-w
 table.cat-table .cat-purp .tag { padding-block: 0; }
 table.cat-table .dt-id > .mono, table.cat-table .cat-open > .mono { max-width: 34ch; }
 .cat-idline { display: inline-flex; gap: 6px; align-items: baseline; max-width: 100%; }
+button.cat-more { position: relative; } button.cat-more::after { content: ""; position: absolute; inset: 0 -5px; }
 button.cat-more, .cat-more.none { flex: none; display: inline-block; width: 1em; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink-3); font: inherit; text-align: left; }
 button.cat-more:hover { color: var(--ink); }
 .cat-row.has-notes > .cat-line { cursor: pointer; }

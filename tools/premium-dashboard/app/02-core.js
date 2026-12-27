@@ -2,12 +2,12 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global overviewBed, moveBed, viewsThere, viewWord, noteView, MOTION, SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId, readOnAt,
+/* global SHELL, memoKey, overviewBed, moveBed, viewsThere, viewWord, noteView, MOTION, SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId, readOnAt,
   readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare, cmpSideList,
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrumentFile, letterTutors, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
-  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName */
+  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName, markSeen */
 /* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, usdSet, verdictMark,
   oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut, usdSet */
 
@@ -242,19 +242,26 @@ async function loadSample() {
     st.sampleLoading = true;
     render();
     try { await loadSampleScripts(); } catch { st.sampleLoading = "failed"; render(); return; }
+    // Read, then drawn: two short pieces of work with a frame between them, not one long one while the page opens.
+    await aFrame();
+    const inst = instrumentsFromSample();
+    await aFrame();
     st.sampleLoading = false;
     // A folder opened while the sample was on its way stays open.
     if (st.dataset && st.source.kind !== "sample") { render(); return; }
+    useSample(inst);
+    return;
   }
-  useSample();
+  useSample(instrumentsFromSample());
 }
-function useSample() {
+const aFrame = () => new Promise(next => { if (document.hidden) setTimeout(next); else window.requestAnimationFrame(() => setTimeout(next)); });
+function useSample(inst) {
   const s = globalThis.PREMIUM_SAMPLE;
   if (!s) return;
   st.files = null; st.intake = null;
   const qs = globalThis.PREMIUM_QUOTA_SAMPLE;
   st.quota = qs ? readQuota([qs.ledger], qs.snapshots, qs.receipts, Date.parse(qs.asOf)) : null;
-  st.inst = instrumentsFromSample();
+  st.inst = inst;
   const wbErrors = workbenchFromSample();
   load({ records: s.records, batches: s.batches, index: M.parseJsonl(s.index), reports: s.reports || [], expectations: s.expectations || [],
     reviews: s.reviews || [], gates: s.gates || [], probeSets: s.probes || [] }, { kind: "sample" });
@@ -524,11 +531,18 @@ const softCount = v => { const c = M.studentChecks(v.record); return c.softFlags
 // The view on screen, then the frame around it (app/14-shell.js): the rail, the page bar, and where the view was
 // scrolled to, which is read before anything on the page changes.
 function render() {
-  const y = window.scrollY, bed = overviewBed();
+  // Other data starts at its top, whatever was read before (renderShell), and asking where the page stands lays it all out.
+  const y = SHELL.reset ? 0 : window.scrollY, bed = overviewBed();
   renderPage();
+  // The same place drawn again (an answer that came, the helper's heartbeat): while its plates were being made anew the page
+  // was short for a moment, and the browser may have moved it up. It goes back to the line being read.
+  if (!SHELL.reset && SHELL.shown === memoKey() && window.scrollY !== y) window.scrollTo({ top: y, behavior: "instant" });
   renderShell(y);
   if (bed) moveBed($("board"), bed);
 }
+// All that the overview's plates are drawn from, besides the data: the filters, the reader's own choices, and the paper's size.
+const OVERVIEW_PLATES = ["board", "turns", "cards", "value", "trends", "attention"], KEPT = { of: null, sig: "", silent: [] };
+const overviewSig = () => JSON.stringify([st.lang, st.f, st.boardBy, st.boardSort, st.boardPick, st.valueAxis, st.trendPick, st.source, window.innerWidth, window.innerHeight, window.devicePixelRatio, document.documentElement.getAttribute("data-rail"), document.documentElement.classList.contains("to-paper")]);
 function renderPage() {
   document.documentElement.setAttribute("data-view", st.view);
   document.documentElement.lang = st.lang === "zh" ? "zh-CN" : "en";
@@ -588,7 +602,15 @@ function renderPage() {
   if (st.view === "dossier") Object.assign(show, dossierShow());
   // With nothing loaded, only the workbench, the new evaluation or the ways in can show.
   if (!d) for (const k of Object.keys(show)) if (k !== "workbench" && k !== "start" && k !== "new") show[k] = false;
-  for (const id of Object.keys(show)) { const box = $(id === "new" ? "new-eval" : id); clear(box); box.hidden = !show[id]; }
+  // The overview is kept as it was drawn while the reader looks at another view: back on it with nothing changed, it is there
+  // at once. A dossier draws on the same plates, so opening one gives them up.
+  const sig = d && st.view === "overview" ? overviewSig() : null, same = sig !== null && KEPT.of === d && KEPT.sig === sig;
+  for (const id of Object.keys(show)) {
+    const box = $(id === "new" ? "new-eval" : id), held = OVERVIEW_PLATES.includes(id) && KEPT.of === d && d && st.view !== "dossier";
+    if (held && (same || !show[id])) { box.hidden = !show[id] || KEPT.silent.includes(id); continue; }
+    clear(box); box.hidden = !show[id];
+  }
+  if (st.view === "dossier" || !d) KEPT.of = null;
   $("way-on").hidden = true;
   renderRail(vs, show);
   renderContext(show);
@@ -607,12 +629,15 @@ function renderPage() {
     const latest = M.latestVersions(ev, versions);
     const now = ev.filter(v => { const l = latest.get(v.record.tutor.label); return !l || M.versionKey(v.record) === l.key; });
     const rows = tutorRows(now), keys = letterTutors(rows);
-    if (show.board) renderBoard(now, rows, !ev.length && vs.some(v => v.state === "calibration") ? t("onlyCalibration") : t("noData"), keys, latest, now.length < ev.length);
-    if (show.turns) renderTurns(now, rows, keys);
-    if (show.cards) renderSpread(now, rows, keys, latest);
-    if (show.value) renderValue(now, rows, keys, latest);
-    if (show.trends) renderTrend(ev, versions, keys);
-    if (show.attention) renderAttention(ev);
+    if (same) markSeen();
+    else if (st.view === "overview") KEPT.of = null;
+    if (show.board && !same) renderBoard(now, rows, !ev.length && vs.some(v => v.state === "calibration") ? t("onlyCalibration") : t("noData"), keys, latest, now.length < ev.length);
+    if (show.turns && !same) renderTurns(now, rows, keys);
+    if (show.cards && !same) renderSpread(now, rows, keys, latest);
+    if (show.value && !same) renderValue(now, rows, keys, latest);
+    if (show.trends && !same) renderTrend(ev, versions, keys);
+    if (show.attention && !same) renderAttention(ev);
+    if (sig !== null && !same) Object.assign(KEPT, { of: d, sig, silent: OVERVIEW_PLATES.filter(id => $(id).hidden) });
   }
   if (show.compare) renderCompare();
   if (show["calib-compare"]) renderCalibCompare();
@@ -624,7 +649,7 @@ function renderPage() {
   if (show.instruments) renderInstruments();
   if (show.dossier) dossierNumbers();
   renderWayOn();
-  relayout();
+  if (!same) relayout();
   syncHash();
 }
 
@@ -637,6 +662,9 @@ function renderWayOn() {
   for (let i = 0; to && !there.includes(to) && i < 12; i++) to = WAY_ON[to];
   foot.hidden = !to || to === st.view;
   if (foot.hidden) return;
+  // On the overview two plates may have nothing to say: they stay away, and one line here says so.
+  const none = st.view !== "overview" || !$("board").querySelector(".tutor") ? "" : ($("trends").hidden ? "One" : "") + ($("attention").hidden ? "None" : "");
+  if (none) foot.append(el("span", { class: "rest-note", text: t({ One: "restOne", None: "restNone", OneNone: "restBoth" }[none]) }));
   foot.append(st.view === "new" ? t("wayOn_new") : t("wayOnFrom", { v: viewWord(st.view) }), el("button", { type: "button", class: "link-btn", onclick: () => MOTION.turn(() => setView(to)) }, t("wayOnTo", { v: viewWord(to) })));
 }
 
@@ -881,7 +909,7 @@ function applyHash(hash) {
   if (p.axis === "time") st.valueAxis = "time";
   if (view === "overview" && p.by === "card") st.boardBy = "card";
   if (view === "overview" && SORTS.includes(p.order)) st.boardSort = p.order;
-  if (view === "instruments" && st.inst) pick(p.file, st.inst.order.some(x => x.path === p.file), () => { st.instSel = st.inst.order.findIndex(x => x.path === p.file); });
+  if (view === "instruments" && st.inst) pick(p.file, st.inst.order.some(x => x.path === p.file), () => { st.instSel = st.inst.order.findIndex(x => x.path === p.file); st.instOpen = true; });
   if (p.a || p.b) {
     const list = cmpSideList();
     const find = h => { const g = list.find(x => M.shortKey(x.key) === h); return g ? g.key : null; };

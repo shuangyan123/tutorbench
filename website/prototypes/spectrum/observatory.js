@@ -10,12 +10,21 @@
   var data = JSON.parse(plate.querySelector("[data-plate-data]").textContent), one = plate.querySelector("[data-one]"), under = null;
   var plants = all("[data-run]", plate), on = null, narrow = matchMedia("(max-width: 760px)");
 
+  // A wide window sets the whole page larger, by the size of the root's type: a length written here counts in it too.
+  function unit() { return parseFloat(getComputedStyle(root).fontSize) / 16 || 1; }
+
   /* The plants are drawn by the tool's own script (observatory/try/look/glass.js) from the tool's own flowers; the line
      drawings in the page stand in for them where that cannot be loaded. */
   var ob = document.querySelector(".ob"), glass = typeof GLASS === "undefined" ? null : GLASS, calm = matchMedia("(prefers-reduced-motion: reduce)"), sheet = document.createElement("canvas");
   // a row shows a long conversation with its middle left out, as many turns as tools/build-observatory.mjs says (SHOWN); the
   // buds at the foot of the page, which are all one size, show fewer
-  function plantOf(box) { return glass.fold(plant(data.runs[+box.getAttribute("data-run")]), box.tagName === "BUTTON" ? 4 : 3); }
+  function plantOf(box) {
+    var folded = function (b) { return glass.fold(plant(data.runs[+b.getAttribute("data-run")]), box.tagName === "BUTTON" ? 4 : 3); };
+    // the number at a cut stem keeps clear of the plants beside it, so the whole row is asked
+    var row = all("[data-run]", box.parentNode), shown = row.map(folded); glass.asides(shown);
+    var own = shown[row.indexOf(box)]; own.word = 13 * unit();
+    return own;
+  }
   // the length of a turn: in the rows as in the tool, and among the buds what makes them all as tall as their place
   function stepOf(box, d, k) { return box.tagName === "BUTTON" ? k * .66 : (box.offsetHeight * (.9 + .1 * d.seed) - k * glass.height({ n: 0, kind: d.kind, left: d.left }, 0, 1)) / d.n; }
   /* Each stem leans its own way, but is brought back so far that its head stays over its foot, and heads stand at even distances:
@@ -53,16 +62,16 @@
      sheet of flowers is fetched once the page has arrived, where the screen can show it. */
   var finer = false;
   function standLarge(box, grow) {
-    var d = plant(data.runs[+box.parentNode.getAttribute("data-run")]), w = box.offsetWidth, h = box.offsetHeight, from = 0, x = w * .46, k, step, n;
+    var d = plant(data.runs[+box.parentNode.getAttribute("data-run")]), w = box.offsetWidth, h = box.offsetHeight, from = 0, foot = 14 * unit(), x = w * .46, k, step, n;
     if (!w || !h) return;
     if (narrow.matches && one.contains(box)) {
       h = roomFor(box, d, w);
       k = Math.min(w * .3, (h - 28) / (d.n * .5 + 1.6)); step = Math.min(k * 3.4, (h - 28 - k * 1.6) / d.n);
     } else {
       var head = glass.height({ n: 0, kind: d.kind, left: d.left }, 0, 1) + .12;   // a hanging head takes less height than an open one
-      k = (h - 28) / (d.n * .5 + head);
+      k = (h - 2 * foot) / (d.n * .5 + head);
       for (n = 0; n < 4; n += 1) {
-        step = Math.min(k * 2, (h - 28 - k * head) / d.n);
+        step = Math.min(k * 2, (h - 2 * foot - k * head) / d.n);
         var at = { x: x, y: 0, step: step, k: k, seed: d.seed }, far = glass.reach(d, at, k * .1);
         if (far.right - far.left <= w) break;
         k *= w / (far.right - far.left);
@@ -70,13 +79,13 @@
       x = glass.stand(d, at, 0, w, k * .1);
     }
     var c = canvasOf(box), wide = Math.round(k * .7);   // a shadow reaches past the place
-    c.style.left = -wide + "px"; c.place = { x: x + wide, y: h - 14, k: k, step: step };
+    c.style.left = -wide + "px"; c.place = { x: x + wide, y: h - foot, k: k, step: step };
     if (!finer && k * (window.devicePixelRatio || 1) > 190) { finer = true; if (document.readyState === "complete") fetchFiner(); else window.addEventListener("load", fetchFiner); }
     cancelAnimationFrame(c.growing);
     (function frame(now) {
       from = from || now || 0;
       var u = grow && !calm.matches ? Math.min(1, ((now || from) - from) / 760) : 1;
-      paint(c, d, { w: w + 2 * wide, h: h, x: x + wide, y: h - 14, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
+      paint(c, d, { w: w + 2 * wide, h: h, x: x + wide, y: h - foot, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
       if (u < 1) c.growing = requestAnimationFrame(frame);
     })(grow ? window.performance.now() : 0);
   }
@@ -117,8 +126,8 @@
     ob.setAttribute("data-flowers", "yes");
     all(".ob-one .ob-stand", plate).forEach(function (b) { standLarge(b); });
     all("canvas[data-head]").forEach(function (c) { jobs.push(function () {
-      var kind = c.getAttribute("data-head"), bud = kind === "needs_review";
-      paint(c, { n: 0, levels: [], leaks: new Set(), left: false, kind: kind, seed: .5 }, { w: 56, h: 52, x: kind === "fail" ? 18 : 24, y: kind === "fail" ? 28 : kind === "flawed" ? 34 : 38, step: 1, k: bud ? 27 : kind === "good" ? 18.5 : 20 });
+      var kind = c.getAttribute("data-head"), bud = kind === "needs_review", U = unit();
+      paint(c, { n: 0, levels: [], leaks: new Set(), left: false, kind: kind, seed: .5 }, { w: 56 * U, h: 52 * U, x: (kind === "fail" ? 18 : 24) * U, y: (kind === "fail" ? 28 : kind === "flawed" ? 34 : 38) * U, step: 1, k: (bud ? 27 : kind === "good" ? 18.5 : 20) * U });
     }); });
     jobs.push(dry, paintWindow);
     all(".ob-field button, .ob-wait a").forEach(function (box) { jobs.push(function () { stand(box); }); });
@@ -229,31 +238,31 @@
   var grown = 1, lines = key.querySelector(".ob-lines"), ROWS = { stem: .05, leaf: .2, red: .44, head: .9 }, LINES = { stem: .8, leaf: .68, red: .46, head: .92 };
   function keyPlant() {
     if (!glass || !glass.isReady() || !keyBox.parentNode.offsetWidth) return;
-    var raw = JSON.parse(keyBox.getAttribute("data-key-plant")), d = plant(raw), w = keyBox.parentNode.offsetWidth, h = parseFloat(getComputedStyle(keyBox.parentNode).height);
-    var k = Math.min(w * .26, (h - 40) / (d.n * .5 + 1.5)), step = Math.min(k * .8, (h - 40 - k * 1.4) / d.n), u = calm.matches || !lit ? 1 : Math.min(1, (window.performance.now() - litFrom) / 240);
-    paint(keyBox, d, { w: w, h: h, x: w * .44, y: h - 26, step: step, k: k, grow: grown, over: function (out, at) {
+    var raw = JSON.parse(keyBox.getAttribute("data-key-plant")), d = plant(raw), w = keyBox.parentNode.offsetWidth, h = parseFloat(getComputedStyle(keyBox.parentNode).height), U = unit(), room4 = h - 40 * U, foot = h - 26 * U;
+    var k = Math.min(w * .26, room4 / (d.n * .5 + 1.5)), step = Math.min(k * .8, (room4 - k * 1.4) / d.n), u = calm.matches || !lit ? 1 : Math.min(1, (window.performance.now() - litFrom) / 240);
+    paint(keyBox, d, { w: w, h: h, x: w * .44, y: foot, step: step, k: k, grow: grown, over: function (out, at) {
       keyAt = { at: at, k: k, d: d };
       out.globalAlpha = lit ? 1 - .66 * u : 1;
       glass.shade(out, sheet, w, h, k * .42, k * .16, lit ? .3 * (1 - u) : .3); out.globalAlpha = lit ? 1 - .66 * u : 1; out.drawImage(sheet, 0, 0, w, h);
       if (lit) { out.globalAlpha = 1; out.save(); out.clip(partOf(lit)); out.drawImage(sheet, 0, 0, w, h); out.restore(); }
     } });
     if (u < 1) { cancelAnimationFrame(litting); litting = requestAnimationFrame(keyPlant); }
-    name4(d, { x: w * .44, y: h - 26, step: step, k: k, seed: d.seed });
+    name4(d, { x: w * .44, y: foot, step: step, k: k, seed: d.seed });
   }
   /* The lines of the key, as on a botanical plate: each starts at its part and ends at its word. On one column the words of
      the drawing stand beside it. */
   var linesAt = "";
   function name4(d, o) {
-    var at = glass.joints(d, o), k = o.k, top = at[d.n], g = lines.parentNode.getBoundingClientRect(), box = keyBox.getBoundingClientRect(), dx = box.left - g.left, dy = box.top - g.top, beside = window.innerWidth > 960;
+    var at = glass.joints(d, o), k = o.k, top = at[d.n], g = lines.parentNode.getBoundingClientRect(), box = keyBox.getBoundingClientRect(), dx = box.left - g.left, dy = box.top - g.top, beside = window.innerWidth > 960, U = unit();
     var leaf = function (i, far) { var a = at[i - 1], b = at[i], t = glass.tip(d.levels[i - 1], i % 2 ? "r" : "l", b); return [(a.x + b.x) / 2 + t.x * k * far, (a.y + b.y) / 2 + t.y * k * far]; };
     var from = { head: [top.x + k * .6, top.y - k * .28], stem: [(at[5].x + at[6].x) / 2 + k * .02, (at[5].y + at[6].y) / 2], leaf: leaf(5, .8), red: leaf(3, .97) };
     var rows = beside ? null : { head: 0, stem: 1, leaf: 2, red: 3 }, made = [], ends = [];
     ["head", "stem", "leaf", "red"].forEach(function (name) {
       var row = key.querySelector("[data-for=" + name + "] dt"), r = row.getBoundingClientRect(), x = from[name][0] + dx, y = from[name][1] + dy, tx, ty;
-      if (beside) { tx = r.left - g.left - 16; ty = r.top - g.top + r.height / 2; } else { tx = dx + box.width * .8; ty = Math.max(y, rows[name] ? ends[rows[name] - 1] + 30 : 0); }
+      if (beside) { tx = r.left - g.left - 16 * U; ty = r.top - g.top + r.height / 2; } else { tx = dx + box.width * .8; ty = Math.max(y, rows[name] ? ends[rows[name] - 1] + 30 : 0); }
       ends.push(ty);
       // a line that would cross the red leaf goes past its tip first
-      var turn = tx - (beside ? 54 : 22), tip = [from.red[0] + dx, from.red[1] + dy], over = beside && (name === "stem" || name === "leaf") && y + (ty - y) * (tip[0] - x) / (turn - x) > tip[1] - k * .42;
+      var turn = tx - (beside ? 54 * U : 22), tip = [from.red[0] + dx, from.red[1] + dy], over = beside && (name === "stem" || name === "leaf") && y + (ty - y) * (tip[0] - x) / (turn - x) > tip[1] - k * .42;
       made.push({ name: name, dot: [x.toFixed(1), y.toFixed(1)], line: "M" + x.toFixed(1) + " " + y.toFixed(1) + (over ? "H" + (tip[0] + 6).toFixed(1) : "") + "L" + turn.toFixed(1) + " " + ty.toFixed(1) + "H" + tx.toFixed(1),
         word: beside ? null : [(tx + 8).toFixed(1), (ty + 6).toFixed(1), row.querySelector(zh() ? ".zh" : ".en").textContent] });
     });
@@ -262,7 +271,7 @@
   }
   function drawLine(m) {
     var g = lines.appendChild(shape("g", { "data-l": m.name }));
-    g.appendChild(shape("circle", { cx: m.dot[0], cy: m.dot[1], r: 2.3 }));
+    g.appendChild(shape("circle", { cx: m.dot[0], cy: m.dot[1], r: 2.3 * unit() }));
     g.appendChild(shape("path", { pathLength: 1, d: m.line }));
     if (m.word) g.appendChild(shape("text", { x: m.word[0], y: m.word[1] })).textContent = m.word[2];
   }
@@ -353,7 +362,7 @@
     var c = ob.querySelector("[data-dry]"), box = c.parentNode, W = box.offsetWidth, H = box.offsetHeight;
     if (!glass || !W) return;
     // as long as the place allows, for a plant that lies at this slope
-    var long = Math.min(W / .92, H / .56, 760), k = Math.min(long * .16, 104);
+    var U = unit(), long = Math.min(W / .92, H / .56, 760 * U), k = Math.min(long * .16, 104 * U);
     paint(c, { n: 5, levels: [2, 3, 1, 2, 0], leaks: new Set(), left: false, kind: "fail", seed: .72 }, { w: long * .74, h: long, x: long * .37, y: long - 12, step: (long - 12 - k * 1.7) / 5, k: k });
   }
 
@@ -400,6 +409,11 @@
     while (p.firstChild) b.appendChild(p.firstChild);
     p.appendChild(b); b.addEventListener("click", function () { openStep(li.classList.contains("open") ? -1 : i); });
     return b;
+  });
+  // a step that is folded still shows, faintly and on one line, what it would have you type
+  lines3.forEach(function (li) {
+    var say = el("code", "ob-peek"); say.setAttribute("aria-hidden", "true");
+    say.textContent = li.querySelector("pre").textContent.trim().split("\n").join(" · "); li.querySelector("p").appendChild(say);
   });
   ops.setAttribute("data-live", "");
   function openStep(i) { lines3.forEach(function (li, n) { li.classList.toggle("open", n === i); openers[n].setAttribute("aria-expanded", n === i ? "true" : "false"); }); }
