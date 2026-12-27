@@ -488,6 +488,19 @@ test("the bar keeps reading problems in sight at every width, ahead of the link 
   }
 });
 
+test("the bar's folder button and its small arrow are one button: equally high, no gap, at every width", async () => {
+  for (const lang of ["en", "zh"]) {
+    await withPage({ width: 2560, height: 1300, lang }, async h => {
+      await h.sample();
+      for (const width of [2560, 1707, 1440, 1280, 1024, 768]) {
+        await h.page.viewport(width, 900); await h.page.drawn();
+        const [a, b] = await h.eval(`["pick-label", "pick-more"].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; })`);
+        assert.ok(b.right - b.left > 20 && Math.abs(a.top - b.top) < 1 && Math.abs(a.bottom - b.bottom) < 1 && Math.abs(b.left - a.right) <= 1.5, `${lang} ${width}px: ${JSON.stringify([a, b])}`);
+      }
+    });
+  }
+});
+
 // Desktop first (B-1R): the CSS viewports of 4K, QHD and FHD at 100/125/150 % and of half screens, then tablets and
 // phones. Simulated viewports in one browser, not those screens.
 test("no width from 320 to 3840 px scrolls sideways or cuts the view's name, on any view", async () => {
