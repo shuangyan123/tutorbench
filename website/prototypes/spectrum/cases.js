@@ -136,7 +136,8 @@
     var before = new Map(), box = grid.getBoundingClientRect();
     if (glide) shown.forEach(function (c) { var r = c.getBoundingClientRect(); if (r.height && near(r)) before.set(c, r); });
     shown = hits.slice(0, page * size);
-    cards.forEach(function (c) { c.hidden = shown.indexOf(c) === -1; grid.appendChild(c); });
+    // what waits behind "show more" is marked: on paper the whole list is printed (cases.css)
+    cards.forEach(function (c) { c.hidden = shown.indexOf(c) === -1; c.toggleAttribute("data-more", c.hidden && hits.indexOf(c) !== -1); grid.appendChild(c); });
     grid.hidden = hits.length === 0;
     empty.hidden = hits.length !== 0;
     if (!glide || grid.hidden) return;

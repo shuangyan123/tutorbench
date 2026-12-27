@@ -174,3 +174,4 @@
 :root[data-lang="zh"] .mr-why p { font-size: 16px; line-height: 1.85; }
 :root[data-lang="zh"] .mr-notes li { font-family: "Zhuque Fangsong", "Noto Serif SC", "Songti SC", serif; font-style: normal; font-size: 18px; line-height: 1.45; }
 :root[data-lang="zh"] .mr-three-t b { font-weight: 600; font-size: 20px; line-height: 1.4; }
+@media print { .mr-knob, .mr-three { display: none; } .mr-judge .mr-options:has(.mr-knob) { padding-left: 0 !important; } }

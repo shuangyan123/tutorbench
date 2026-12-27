@@ -144,22 +144,27 @@ export function sizesWithWindow(html: string): string {
 }
 
 const OWN_SHEETS = /(?:<link rel="stylesheet" href="[^"]+\.css">\n)+/u;
+/** What stands at the foot of every printed sheet (spectrum.css, "@page"): a page of the site writes its own address there. */
+const PRINTED_ADDRESS = '"teachometry.com/"';
 /**
  * Writes a page's stylesheets into the page. A first visit then paints from the page alone, one round trip sooner, and
  * the script that sends a Chinese reader across runs at once instead of waiting for them. The fonts' sheet stays a file of
- * its own (it is switched on after the first paint), and so does the one for readers without scripts.
+ * its own (it is switched on after the first paint), and so does the one for readers without scripts. On paper the foot
+ * of each sheet names the page's address, when the build knows it.
  */
 export function withOwnStyles(html: string, { output, absolute, basePath }: Pick<PageContext, "output" | "absolute" | "basePath">, sheets: ReadonlyMap<string, string>): string {
   const links = OWN_SHEETS.exec(html);
   // the Observatory's tool page keeps the tool's own look as the tool has it
   if (links === null || CLOSED_PAGES.test(output)) return html;
   const root = absolute ? `${basePath}/` : "../".repeat(output.split("/").length - 1);
+  const address = metaContent(html, "property", "og:url")?.replace(/^https?:\/\//u, "");
   const css = [...links[0].matchAll(/href="([^"]+)"/gu)].map(([, href = ""]) => {
     const file = absolute ? href.slice(root.length) : posix.normalize(posix.join(posix.dirname(output), href));
     const sheet = sheets.get(file);
     if (sheet === undefined) throw new Error(`Spectrum page ${output} names a stylesheet that is not published: ${href}`);
     // an element each: a rule left open at the end of one sheet must not run on into the next
-    return `<style data-sheet>${sheet.trimEnd().replace(/url\((["']?)assets\//gu, (_match, quote: string) => `url(${quote}${root}assets/`)}</style>\n`;
+    const own = address === undefined || absolute ? sheet : sheet.replace(PRINTED_ADDRESS, () => JSON.stringify(decodeURI(address)));
+    return `<style data-sheet>${own.trimEnd().replace(/url\((["']?)assets\//gu, (_match, quote: string) => `url(${quote}${root}assets/`)}</style>\n`;
   });
   return html.replace(OWN_SHEETS, () => css.join(""));
 }

@@ -837,3 +837,11 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
   .ax-cv-in { position: static; display: block; padding-block: 9mm 0; }
   .ax-cv-copy { width: auto; }
 }
+/* on paper: no search or filters, no signs for folding, the record's core printed, and room for the name of each event */
+@media print {
+  .b-tools, .ax-verify { display: none !important; }
+  .ax-own, .ax-net-me * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ax-reg.stack td:nth-child(2) { min-width: 6em; }
+  .ax-q { break-inside: auto; } .ax-q li { break-inside: auto; }
+  summary .pm { display: none; }
+}

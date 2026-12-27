@@ -299,3 +299,14 @@
 :root[data-lang="zh"] .dc-neq h3 { font-size: var(--d1); }
 
 /* hit areas (spectrum.css): at least 24px, nothing moves */
+/* on paper: the rack with its quote under it, and the marks of the table in ink */
+@media print {
+  .rn-rack { margin-top: 6mm; overflow: visible; } .rn-rack > div { width: auto; -webkit-mask: none; mask: none; }
+  .rn-rack a { display: none !important; }
+  .rn-said { margin: 6mm 0 0; min-height: 0; font-size: 17pt; }
+  .rn-out pre button { display: inline !important; }
+  .rn-table i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rn-table .rn-external i { background: linear-gradient(90deg, var(--lead) 50%, transparent 50%); border: 1pt solid var(--lead); }
+  .rn-table .rn-blocked i { border: 1pt solid var(--ink-3); }
+  .rn-table :is(th, td) { padding-block: 5pt; } .rn-cap { padding-top: 0; }
+}

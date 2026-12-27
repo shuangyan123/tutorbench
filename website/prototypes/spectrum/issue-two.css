@@ -97,3 +97,29 @@
 @media (prefers-reduced-motion: reduce) { .arch-say:not([hidden]) { animation: none; } .dial-rail i, .tally-row i, .stop, .who-col li a { transition: none !important; } }
 :root[data-motion="reduce"] .arch-say:not([hidden]) { animation: none; }
 :root[data-motion="reduce"] :is(.dial-rail i, .tally-row i, .stop, .who-col li a) { transition: none !important; }
+/* on paper there is no dial: the four bridges stand side by side, each with what is said for it, and the learners under them */
+@media print {
+  .key-slip { padding: 6pt 0; }
+  .arch { break-inside: auto; margin-top: 8mm; }
+  .arch-stage, .dial { display: none; }
+  .arch-talk { position: static; width: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 7mm 10mm; padding: 0; break-inside: avoid; }
+  .arch-say, .arch-say[hidden] { display: block !important; grid-area: auto; visibility: visible; animation: none !important; break-inside: avoid; }
+  .arch-say::before { content: ""; display: block; height: 40mm; margin-bottom: 3mm; background: var(--bridge) 84% 60% / cover no-repeat; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .arch-say[data-say="0"] { --bridge: url(assets/arch/arch-0-960.webp); } .arch-say[data-say="1"] { --bridge: url(assets/arch/arch-1-960.webp); }
+  .arch-say[data-say="2"] { --bridge: url(assets/arch/arch-2-960.webp); } .arch-say[data-say="3"] { --bridge: url(assets/arch/arch-3-960.webp); }
+  .arch-q, :root[data-lang="zh"] .arch-q { font-size: 13pt; line-height: 1.4; }
+  .arch-w { margin-top: 2mm; font-size: 10pt; }
+  .who-lead { margin-top: 9mm; font-size: 12pt; break-after: avoid; }
+  .who { display: grid; column-gap: 6mm; break-inside: avoid; }
+  .who-col, .who-col:not([data-on]) { display: grid; }
+  .who-col li a:is(.en, .zh) { padding: 4pt 0 5pt; color: #000; font-size: 8.5pt !important; line-height: 1.45 !important; }
+  .who-col h3 { font-size: 9pt; color: #000; } .who-col h3 b { font-size: 20pt; }
+  .who-col li b { font-size: 7.5pt; }
+  .arch-cap { margin-top: 5mm; font-size: 8.5pt; }
+  /* the strokes are ink, not a screen's shading */
+  .tally { break-inside: avoid; }
+  .tally-n b { font-size: 60pt; }
+  .tally .tally-row { height: 22mm; margin-top: 6mm; }
+  .tally .tally-row i { width: 0; border-left: .4pt solid #000; background: none; transform: none !important; opacity: .55; }
+  .tally .tally-row i[data-did] { border-left-width: 1.8pt; opacity: 1; }
+}

@@ -516,3 +516,18 @@ body[data-light="results"] { --lead: #9b1230; --lead-deep: #6e0b22; --lead-soft:
 
 /* "Cite this case": the case and dataset IDs with the address, ready to copy */
 .cd-cite #cite-text { margin: 0; font: 400 14px/1.55 var(--f-mono); color: var(--ink-2); overflow-wrap: anywhere; }
+/* on paper: every card of the list, not only the first twelve; the strips and the empty sockets are printed as ink */
+@media print {
+  .cx-card[hidden][data-more] { display: grid !important; }
+  .cx-open-t { padding-top: 6mm; }
+  .cf-q { text-indent: 0 !important; }
+  .bx-hint, .bx-file .bx-t { display: none; }
+  .bx-cards { --card: 26mm; display: flex; flex-wrap: nowrap; gap: 2mm; margin: 0; padding: 4mm 24mm 0 0; break-inside: avoid; }
+  .bx-cards > li { display: flex; } .bx-cards ol { display: flex; } .bx-cards ol li { flex: 1 1 0 !important; display: block !important; } .bx-cards > li > p { display: block; }
+  .bx-cards ol a { transform: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bx-bar, .bx-bar i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bx-coverage { break-before: page; padding-top: 0 !important; margin-top: 0 !important; }
+  .bx-entries { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5mm; } .bx-entries li:first-child { grid-column: auto; }
+  .bx-entries li img, .bx-entries li:first-child img { height: 52mm; } .bx-entries li b, .bx-entries li:first-child b { font-size: 14pt !important; }
+  .mx-s i { background: none; border: .5pt solid #777; }
+}

@@ -131,7 +131,10 @@ a.issue:hover { color: var(--lead-deep); }
 .cf-file summary::after { content: "+"; position: absolute; right: 2px; top: 17px; font: 400 23px/1 var(--f-display); color: var(--ink-2); }
 .cf-file[open] summary::after { content: "−"; }
 :root[data-lang="zh"] .cf-file summary h2 { font-weight: 600; font-size: 20px; }
-@media print { .cf-file:not([open]) { display: block; } }
+@media print {
+  .cf-file:not([open]) { display: block; } .dc-search, .dc-more { display: none !important; } .cf-file summary::after { display: none; }
+  .jx-subjects, .jx-foot { display: none !important; } .is-quoted.is-quoted { text-indent: 0 !important; }
+}
 
 .essay-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: clamp(24px, 6vw, 96px); padding-block: clamp(24px, 4vw, 56px) clamp(56px, 8vw, 120px); border-top: var(--rule-2); }
 .essay-toc { position: sticky; top: calc(var(--bar-h) + 28px); align-self: start; }

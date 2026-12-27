@@ -374,6 +374,7 @@ button.kn { cursor: pointer; }
 @media print {
   /* what method.js made into buttons is still the page's text */
   button.kc-step, button.d-name { display: flex !important; }
+  .m-links a { display: inline; padding: 0; line-height: 1.5; } .m-links svg { display: none; }
   button.kn { display: inline-flex !important; }
   .kc.is-stack { padding-top: 0; gap: 14pt; }
   .kc.is-stack > li:nth-child(n) { grid-area: auto; transform: none; height: auto; }

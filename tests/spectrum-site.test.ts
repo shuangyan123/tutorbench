@@ -1296,8 +1296,12 @@ test("a page carries its own stylesheets; the fonts' sheet stays apart and is sw
     const own = [...html.matchAll(/<style data-sheet>([\s\S]*?)<\/style>/gu)].map((match) => match[1] ?? "");
     assert.ok(named.length > 0 && !named.includes("fonts.css"), file);
     assert.equal(own.length, named.length, file);
+    // on paper the foot of each sheet names the page's own address (the 404 page has none, it is served anywhere)
+    const foot = (css: string): string | undefined => /@bottom-left\s*\{\s*content:\s*"([^"]*)"/u.exec(css)?.[1];
+    const address = file.endsWith("404.html") ? "teachometry.com/" : `${SITE_URL}/${file}`.replace(/^https:\/\//u, "").replace(/index\.html$/u, "");
+    assert.equal(foot(own[named.indexOf("spectrum.css")] ?? ""), address, file);
     for (const [index, name] of named.entries()) {
-      const plain = (css: string): string => css.replace(/url\([^)]*\)/gu, "url()").trim();
+      const plain = (css: string): string => css.replace(/url\([^)]*\)/gu, "url()").replace(/(@bottom-left\s*\{\s*content:\s*)"[^"]*"/u, "$1\"\"").trim();
       assert.equal(plain(own[index] ?? ""), plain(await served(name)), `${file}: ${name}`);
     }
     // what is left as a file is only wanted later, or by a reader without scripts

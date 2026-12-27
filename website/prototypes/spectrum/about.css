@@ -584,3 +584,14 @@ html[data-lang="zh"] .ab-head .essay-title { font-size: clamp(36px, 5.2vw, 88px)
 }
 @media print { .ct-mail button { display: block !important; } .ct-under p:first-child { display: none; } }   /* on paper the address is a line of type, not a button */
 @media (max-width: 560px) { .wk-plate img { object-position: 81% 50%; } }   /* and on a phone the title stands clear of the tape */
+/* on paper a title stands over its picture, not on it */
+@media print {
+  .ab-plate { margin-top: 6mm; } .ab-plate img { height: 120mm; -webkit-mask-image: none; mask-image: none; }
+  .ab-plate figcaption { display: none; }
+  .cm-open { display: flex; flex-direction: column; min-height: 0; align-items: stretch; overflow: visible; }
+  .cm-pic { position: static; order: 2; } .cm-pic img { height: 112mm; -webkit-mask-image: none; mask-image: none; }
+  .cm-open > .wrap { margin-top: 0; padding-block: 0 6mm; } .gl-pairs, .gl-veil, .gl-hint { display: none; }
+  .wk-plate { position: static; order: 2; margin-top: 8mm; } .wk-plate img { height: 118mm; }
+  .ab-yours { display: none; } .wk-write { break-inside: avoid; }
+  .wk-stage { display: flex; flex-direction: column; min-height: 0; overflow: visible; }
+}
