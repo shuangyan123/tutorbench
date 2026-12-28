@@ -854,7 +854,8 @@ function intercept() {
 }
 
 test("a start whose answer is late is unknown and never retried; its late answer is not read", async t => {
-  await withHelper(t, { slow: 300 }, async ({ h, file, outputs }) => {
+  // Each of the eight tasks waits so long that the run is still going at the end of the test on any machine; closing the helper stops it.
+  await withHelper(t, { slow: 5000 }, async ({ h, file, outputs }) => {
     await h.call(intercept);
     await h.eval("TE_RUN_MS = 700; true");
     await setForm(h, { file });

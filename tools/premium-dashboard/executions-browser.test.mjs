@@ -31,6 +31,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -56,20 +57,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url, origin }
       page, errors,
       eval: expr => page.evaluate(expr),
       call: (fn, ...args) => page.call(fn, ...args),
-      click: async selector => {
-        const r = await page.call(s => {
-          const n = document.querySelector(s);
-          if (!n) return null;
-          let b = n.getBoundingClientRect();
-          if (b.top < 70 || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, selector);
-        assert.ok(r, "on the page: " + selector);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      click: selector => pressOn(page, selector),
       fill: async (selector, value) => {
         assert.ok(await page.call((q, v) => { const n = document.querySelector(q); if (!n) return false; n.value = v; n.dispatchEvent(new Event("input", { bubbles: true })); return true; }, selector, value), selector);
         await sleep(150);
@@ -84,20 +72,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url, origin }
         assert.fail("waited for " + label + " " + JSON.stringify(await page.evaluate("st.wb && [st.wb.run, st.wb.live && st.wb.live.state && [st.wb.live.state.phase, st.wb.live.state.latest]]").catch(e => String(e))).slice(0, 1500));
       },
       text: sel => page.call(q => { const n = document.querySelector(q); return n ? n.textContent.replace(/\s+/gu, " ").trim() : null; }, sel),
-      press: async (scope, re) => {
-        const r = await page.call((q, src) => {
-          const rx = new RegExp(src, "u"), n = [...document.querySelectorAll(q + " button")].find(b => rx.test(b.textContent.trim()));
-          if (!n) return null;
-          n.scrollIntoView({ block: "center" });
-          const b = n.getBoundingClientRect();
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, scope, re.source);
-        assert.ok(r, "a button " + re + " in " + scope);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      press: (scope, re) => pressOn(page, { scope, re }),
     };
     await run(h);
     assert.deepEqual(external, [], "no request leaves the page");
@@ -222,7 +197,7 @@ test("with the helper (N9-B normal): the helper's receipt names the execution an
       assert.equal(p.cols, 4, "no record column before the folder is read");
       assert.match(p.where, new RegExp("^Record contents come only from the folder that holds this execution's progress; no such folder is read yet \\(" + out + "\\)\\. Open " + out + "$", "u"));
       // The output folder read: each attempt's record from that folder, with its state and its conversation.
-      await h.call(() => { document.querySelector("#wb-exec-4 label.wb-exec-load").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await h.call(() => { document.querySelector("#wb-exec-4 button.wb-exec-load[data-open-folder]").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(out), "out");
       await h.eval("setView('workbench'); true");
       await h.until(() => document.querySelectorAll("#wb-exec-4 .wb-exec-open").length === 6, "the records' states", 100);

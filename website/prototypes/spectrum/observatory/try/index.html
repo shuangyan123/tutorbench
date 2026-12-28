@@ -137,7 +137,7 @@ button:hover { border-color: var(--mark-3); }
 /* A title the page moves to by itself is underlined, not boxed: it is where to read on, nothing to press. */
 :is(h1, h2, h3)[tabindex="-1"]:focus-visible { outline: 0; box-shadow: 0 2px 0 var(--accent); }
 select { border: 1px solid var(--rule-strong); background: var(--sheet); border-radius: 5px; padding: 4px 8px; max-width: 100%; font-size: 15px; }
-.kicker { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+.kicker { font-size: 14.5px; color: var(--ink-3); }
 
 /* ---------- The frame (OBS-002 B-1) ----------
    A contents rail on the misty ground, and one sheet of paper beside it that carries the page bar and the plates. The
@@ -242,7 +242,7 @@ html[data-rail="drawer"] .rail-foot { padding-right: 18px; }
   padding: 0 var(--pad-x); background: var(--sheet); border-bottom: 1px solid transparent;
 }
 .bar.scrolled { border-bottom-color: var(--rule); }
-.bar h1 { grid-area: title; min-width: 0; font-size: 26px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; }
+.bar h1 { grid-area: title; min-width: 0; font-size: 26px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-wrap: nowrap; padding-block: .06em; margin-block: -.06em; }
 .bar h1:focus:not(:focus-visible) { outline: none; }
 .bar-menu { grid-area: menu; display: none; gap: 7px; align-items: center; border: 0; background: none; padding: 8px 6px 8px 0; color: var(--ink); font-size: 15px; }
 .bar-menu .ico { width: 18px; height: 18px; }
@@ -282,6 +282,7 @@ button.st-chip:hover { color: var(--ink); text-decoration: underline; text-decor
 html[data-rail="drawer"] .bar { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "menu title actions" "status status status"; column-gap: 10px; }
 html[data-rail="drawer"] .bar-menu { display: inline-flex; }
 html[data-rail="drawer"] .bar h1 { font-size: 21px; }
+@media (max-width: 389px) { html[data-rail="drawer"] .bar { column-gap: 5px; } }
 @media (max-width: 360px) { html[data-rail="drawer"] .bar h1 { font-size: 19px; } }
 /* A small phone: the menu is its mark alone (its name stays for screen readers), so the view's name has the room. */
 @media (max-width: 479px) {
@@ -421,7 +422,7 @@ html[data-rail="drawer"] .ver-cmd .wb-copy { margin-left: -10px; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .btn-primary { background: var(--ink); color: var(--sheet); border: 1px solid var(--ink); display: inline-flex; align-items: center; cursor: pointer; border-radius: 6px; padding: 7px 14px; line-height: 1.3; }
 .btn-primary:hover { background: var(--frame); }
-.btn-primary:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-primary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn-quiet { border-color: transparent; background: none; color: var(--ink-2); }
 .btn-quiet:hover { color: var(--ink); border-color: var(--rule-strong); }
 .warnings { border-left: 2px solid var(--serious); background: var(--sheet); padding: 14px 18px; font-size: 15px; }
@@ -874,9 +875,6 @@ button.bc-toggle { display: inline-flex; gap: 8px; align-items: baseline; paddin
 .block table.mini td, .block table.mini th, table.mini td, table.mini th { padding: 6px 10px; font-size: 14.5px; }
 .block table.mini :is(td, th):first-child, table.mini :is(td, th):first-child { padding-left: 0; }
 .run-link { padding: 1px 6px; font-size: 13.5px; }
-/* A borderless button that starts a column or a cell: its words sit on the column's edge; the hover box reaches past it. */
-.ident-row > .btn-quiet, .bcalls-foot > .btn-quiet:first-child { margin-left: -15px; }
-td > .run-link:first-child { margin-left: -7px; }
 .calls-table td { white-space: nowrap; }
 
 /* Calibration: three layers, kept apart */
@@ -1112,7 +1110,7 @@ table.usage-table th[scope="row"] { font-weight: 400; color: var(--ink-2); white
 .drop-bar .tab .count { margin-left: 2px; }
 .cell-pick { display: inline-flex; gap: 8px; align-items: baseline; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
 .cell-pick:hover, .cell-pick[aria-expanded="true"] { color: var(--accent); }
-.cell-pick .chev { flex: none; width: 1em; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.cell-pick .bc-chev { align-self: center; }
 .srow.open { border-bottom-color: transparent; }
 .srow.empty { display: block; }
 .pair-row { padding: 0 0 16px; border-bottom: 1px solid var(--rule); }
@@ -2134,6 +2132,7 @@ table.cat-table :is(.cat-sys, .cat-purp, .cat-mode, .dt-status, .cat-elig, .dt-w
 table.cat-table .cat-purp .tag { padding-block: 0; }
 table.cat-table .dt-id > .mono, table.cat-table .cat-open > .mono { max-width: 34ch; }
 .cat-idline { display: inline-flex; gap: 6px; align-items: baseline; max-width: 100%; }
+button.cat-more { position: relative; } button.cat-more::after { content: ""; position: absolute; inset: 0 -5px; }
 button.cat-more, .cat-more.none { flex: none; display: inline-block; width: 1em; padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink-3); font: inherit; text-align: left; }
 button.cat-more:hover { color: var(--ink); }
 .cat-row.has-notes > .cat-line { cursor: pointer; }
@@ -2347,7 +2346,7 @@ table.ev-hits th, table.ev-hits td { overflow-wrap: anywhere; }
 .ev-file > summary { cursor: pointer; padding: 3px 0; font-size: 14.5px; }
 .ev-file > summary .mono { color: var(--ink); }
 .ev-pre { margin: 4px 0 10px; max-height: 360px; overflow: auto; font: 13px/1.55 var(--mono); color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--rule); border-radius: 5px; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ev-acts { align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ev-acts { align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .ev-acts button[disabled] { opacity: .45; cursor: default; }
 .ev-acts button[disabled]:hover { border-color: transparent; color: var(--ink-2); }
 .ev-confirm { display: flex; gap: 6px; align-items: baseline; max-width: 80ch; margin: -2px 0 12px; font-size: 15px; }
@@ -2429,7 +2428,10 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
    of the page and nothing moves when the scripts run. */
 :root { --site-h: 52px; }
 .site-bar { box-sizing: border-box; height: var(--site-h); max-width: var(--shell-max); margin: 0 auto; padding: 0 max(22px, env(safe-area-inset-right, 0px)) 0 max(22px, env(safe-area-inset-left, 0px)); display: flex; gap: 8px 24px; align-items: center; justify-content: space-between; }
-.site-bar img { display: block; width: auto; height: 22px; }
+.site-bar img { display: block; width: auto; height: 22px; } @media (forced-colors: active) { .site-bar img { forced-color-adjust: none; background: #e8ecf6; } }
+/* The links of the bar can be pressed over its whole height; the tool under it does not say the name again. */
+.site-bar a { position: relative; } .site-bar a::after { content: ""; position: absolute; inset: calc((100% - var(--site-h)) / 2) -10px; }
+.site-bar + .shell .rail-head .kicker { display: none; }
 .site-back { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-2); text-decoration: none; font-size: 13.5px; white-space: nowrap; }
 .site-back:hover { color: var(--ink); }
 .site-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -2545,7 +2547,7 @@ TutorBench 精品集</span></span>
     <div class="rail-lately" id="rail-lately" role="group" aria-labelledby="rail-g-lately" hidden></div>
     <div class="rail-foot">
       <div class="rail-acts">
-        <label class="btn-primary" for="pick-folder"><span data-i18n="openFolder"><span class="en">Open evaluation data folder</span><span class="zh" lang="zh-CN">打开评测数据文件夹</span></span></label>
+        <button type="button" class="btn-primary" data-open-folder><span data-i18n="openFolder"><span class="en">Open evaluation data folder</span><span class="zh" lang="zh-CN">打开评测数据文件夹</span></span></button>
         <button type="button" class="btn-quiet" id="rail-sample" data-i18n="loadSample"><span class="en">Load synthetic sample</span><span class="zh" lang="zh-CN">载入合成示例</span></button>
       </div>
       <button type="button" class="rail-tool" id="settings-open" aria-haspopup="dialog" aria-controls="settings"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5h3.2M9.8 6.5H17M3 13.5h8.2M14.8 13.5H17"/><circle cx="8" cy="6.5" r="1.8"/><circle cx="13" cy="13.5" r="1.8"/></svg><span class="word" data-i18n="settings"><span class="en">Settings</span><span class="zh" lang="zh-CN">设置</span></span><span class="alert-dot" id="settings-dot" hidden></span></button>
@@ -2562,7 +2564,7 @@ TutorBench 精品集</span></span>
       <div class="actions">
         <button type="button" id="find-open" class="btn-quiet find-open idle">查找 <kbd class="find-key">/</kbd></button>
         <div class="pick" id="pick">
-          <label class="btn-primary" id="pick-label" for="pick-folder"><span class="full" data-i18n="openFolder"><span class="en">Open evaluation data folder</span><span class="zh" lang="zh-CN">打开评测数据文件夹</span></span><span class="short" data-i18n="openFolderShort"><span class="en">Open folder</span><span class="zh" lang="zh-CN">打开文件夹</span></span><input type="file" id="pick-folder" webkitdirectory multiple hidden></label>
+          <button type="button" class="btn-primary" id="pick-label" data-open-folder><span class="full" data-i18n="openFolder"><span class="en">Open evaluation data folder</span><span class="zh" lang="zh-CN">打开评测数据文件夹</span></span><span class="short" data-i18n="openFolderShort"><span class="en">Open folder</span><span class="zh" lang="zh-CN">打开文件夹</span></span></button><input type="file" id="pick-folder" webkitdirectory multiple hidden>
           <button type="button" id="pick-more" class="btn-primary pick-more" aria-haspopup="true" aria-expanded="false" aria-controls="pick-menu"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 8.2l4 4 4-4"/></svg></button>
           <div id="pick-menu" class="slip" hidden>
             <button type="button" id="load-sample" class="slip-item" data-i18n="loadSample"><span class="en">Load synthetic sample</span><span class="zh" lang="zh-CN">载入合成示例</span></button>

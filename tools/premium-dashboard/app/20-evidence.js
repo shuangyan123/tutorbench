@@ -23,8 +23,8 @@
 // does not bring them back. The full review pack (app/06-checks.js) stays as it was, for review on this computer.
 // Nothing is uploaded.
 "use strict";
-/* global CAT:writable, DOS, M, WB_TOKEN, announce, catEntry, fetch, dossierLimits, dossierWarnings, el, fmtInt, goChapter, isEval, limitsList, openRun,
-  plate, render, renderRunsOnly, saveFile, saveZip, st, t, wbOutOf, AbortController, structuredClone */
+/* global CAT:writable, DOS, M, WB_TOKEN, announce, catEntry, fetch, dossierLimits, dossierWarnings, el, fmtInt, goChapter, isEval, openRun,
+  plate, render, renderRunsOnly, saveFile, saveZip, st, t, wbOutOf, AbortController, structuredClone, gloss */
 /* exported caseToggle, contextPlate, evidencePlate, evState, isPicked, rcRevoke */
 
 const EV = globalThis.ObservatoryEvidence;
@@ -511,9 +511,7 @@ function evidencePlate(e) {
     el("button", { type: "button", class: "btn-quiet", id: "ev-export", disabled: !b.ready || evSaving, "aria-describedby": b.ready ? null : "ev-why", onclick: () => evSave() }, t("evExport_" + tier) + " ↓"),
     b.ready ? null : stop ? stands : el("p", { class: "ev-why", id: "ev-why", text: why })));
   if (s.cancelled) sec.append(el("p", { class: "small ev-cancelled", role: "status", text: t("evCancelled", { why: t("evWhy_" + s.cancelled) }) }));
-  sec.append(limitsList([
-    { level: "note", text: t("evRuleRegistry") }, { level: "note", text: t("evRuleAuth") }, { level: "note", text: t("evRuleOut") }, { level: "note", text: t("evRuleSame") },
-    tier === "case" ? { level: "note", text: t("evRuleCases") } : null].filter(Boolean)));
+  sec.append(gloss("evidence", t("evGloss"), [t("evRuleRegistry"), t("evRuleAuth"), t("evRuleOut"), t("evRuleSame"), tier === "case" ? t("evRuleCases") : null].filter(Boolean)));
   return sec;
 }
 // The output root the authorization is asked for, relative to the checkout: typed by the person, or one of the
@@ -735,7 +733,7 @@ function contextPlate() {
       el("summary", null, el("span", { class: "mono", text: EV.CONTEXT.file }), el("span", { class: "faint small", text: " · " + t("rcPreview") + " · " + kb(globalThis.PremiumReviewPack.bytesOf(rc.text).length) })), pre);
     sec.append(d);
   }
-  sec.append(limitsList([{ level: "note", text: t("rcRuleOnly") }, { level: "note", text: t("rcRuleNoFallback") }, { level: "note", text: t("rcRuleApart") }]));
+  sec.append(gloss("context", t("rcGloss"), [t("rcRuleOnly"), t("rcRuleNoFallback"), t("rcRuleApart")]));
   return sec;
 }
 const rcErrWord = code => (/^http_\d+$/u.test(code || "") ? t("rcErr_http", { s: code.slice(5) }) : t("rcErr_" + (code || "helper_unreachable")));

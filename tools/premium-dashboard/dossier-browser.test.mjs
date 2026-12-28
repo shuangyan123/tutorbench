@@ -23,6 +23,7 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inflateSync } from "node:zlib";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = pathToFileURL(join(here, "index.html")).href;
@@ -71,22 +72,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, p
       },
       type: async text => { await page.send("Input.insertText", { text }); await sleep(150); },
       // Clicks the middle of the element with the mouse, scrolled into view first, as a person would.
-      click: async selector => {
-        const r = await page.call(s => {
-          const n = document.querySelector(s);
-          if (!n) return null;
-          let b = n.getBoundingClientRect();
-          // Only what is off screen or behind the bar is scrolled to; the rail and the bar are always on screen.
-          const top = n.closest("#rail, #bar") ? 0 : document.getElementById("bar").getBoundingClientRect().bottom;
-          if (b.top < top || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, selector);
-        assert.ok(r, "on the page: " + selector);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      click: selector => pressOn(page, selector),
       sample: async () => {
         await page.evaluate("document.getElementById('load-sample').click(); true");
         for (let i = 0; i < 100 && !(await page.evaluate("!!st.dataset && st.source.kind === 'sample'")); i++) await sleep(100);
@@ -764,7 +750,7 @@ test("the desk says running only as the files do: a batch file that says so, a p
     assert.equal(of("fx-open")[1], "no end in the progress file");
     assert.match(of("fx-open")[2], /^\d+ \/ 48$/u, "how far the progress file's last line says");
     assert.match(await h.eval("document.querySelector('#desk-running .desk-sub[data-tip]').getAttribute('data-tip')"), /cut off/u, "and that it may have been cut off");
-    assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^Read (?:just now|\d+ minutes ago)$/u, "as of when the files were read");
+    assert.match(await h.eval("document.querySelector('#desk-needs .desk-asof').textContent"), /^The files were read (?:just now|\d+ minutes ago)$/u, "as of when the files were read");
     await h.click("#desk-running .desk-run:first-of-type .cat-open");
     assert.equal(await h.eval("st.dossier.ch"), "execution");
     // Records without a batch file: no state can be read, and the catalogue's state column says why.
@@ -961,5 +947,22 @@ test("a dossier opens with what it comes to: the counts of its flowers add up, e
     await h.until("st.dossier.ch === 'evidence'", "the evidence");
     await sleep(200);
     assert.equal(await h.eval("document.querySelectorAll('#runs tr[data-run]').length"), n);
+  });
+});
+
+test("a chapter's plates are numbered as one reads them, and the list of plates says the same numbers", async () => {
+  await withPage({ width: 1920, height: 970, lang: "zh" }, async h => {
+    await h.sample();
+    for (const chapter of ["conclusion", "protocol", "diagnostics", "reliability", "execution", "export"]) {
+      await h.eval(`openDossier("premium/synthetic-pilot-02", "${chapter}"); true`); await h.page.drawn();
+      const { page, list } = await h.eval(`(() => {
+        const at = [...document.querySelectorAll("main .plate-no")].filter(n => n.offsetWidth).map(n => { const r = n.getBoundingClientRect(); return { no: /[IVX]+\\.\\d+/u.exec(n.textContent)[0], x: r.left, y: r.top }; });
+        // Two that begin on one line are read from the left.
+        return { page: at.sort((a, b) => Math.abs(a.y - b.y) < 12 ? a.x - b.x : a.y - b.y).map(a => a.no), list: [...document.querySelectorAll("#secnav a, #secnav button")].map(n => (/^[IVX]+\\.\\d+/u.exec(n.textContent) || [""])[0]).filter(Boolean) };
+      })()`);
+      const roman = page[0].split(".")[0];
+      assert.deepEqual(page, page.map((_, i) => roman + "." + (i + 1)), chapter + ": in the order of the page");
+      assert.deepEqual(list, page.length > 1 ? page : list, chapter + ": the list of plates agrees");
+    }
   });
 });

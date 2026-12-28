@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global barSlip, foldRest, $, sortable, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort */
+/* global barSlip, foldRest, $, sortable, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort, fmtInt, railMark */
 /* exported quotaChip, renderQuota */
 
 // ---------- Quota ----------
@@ -33,7 +33,7 @@ function quotaChip() {
   const words = q.alerts.map(say), n = words.length, go = a => { st.qPick = a.provider; setView("quota"); window.scrollTo({ top: 0 }); };
   const chip = el("button", { type: "button", class: "st-chip stays quota" + (q.alerts.some(a => a.kind === "red") ? " red" : ""),
     "aria-label": [t("qaLead") + colon() + words[0], ...words.slice(1), t("qaOpen")].join(". "), onclick: n > 1 ? null : () => go(q.alerts[0]) },
-  el("span", { class: "chip-l", text: words[0] + (n > 1 ? t("qaMore", { n: n - 1 }) : "") }), el("span", { class: "chip-m", text: words[0].replace(/\s*[（(].*$/u, "") }), el("span", { class: "chip-s", text: t("qaShort", { n }) }));
+  el("span", { class: "chip-l", text: words[0] + (n > 1 ? t("qaMore", { n: n - 1 }) : "") }), el("span", { class: "chip-m", text: words[0].replace(/\s*[（(].*$/u, "") }), el("span", { class: "chip-s", text: t("qaShort", { n }) }), el("span", { class: "chip-x" }, railMark("quota"), fmtInt(n)));
   // More than one: a press lays them out, a line each, and each line goes to its own account.
   if (n > 1) barSlip(chip, () => q.alerts.map((a, i) => el("button", { type: "button", class: "slip-item slip-line" + (a.kind === "red" ? " red" : ""), onclick: () => go(a) }, el("span", { text: words[i] }), el("span", { class: "slip-way", text: t("qaSee") }))));
   return chip;
@@ -48,7 +48,7 @@ function renderQuota() {
 function waterKey() {
   const item = (draw, label) => { const s = svg("svg", { class: "qkey-mark", viewBox: "0 0 22 14", "aria-hidden": "true" }); draw(s); return el("span", null, s, label); };
   return el("div", { class: "qkey" },
-    item(s => s.append(svg("path", { class: "dot", d: "M11 7 h0" })), t("qKeyReading")),
+    item(s => s.append(svg("path", { class: "dot", d: "M11 7 h.01" })), t("qKeyReading")),
     item(s => s.append(svg("path", { class: "est", d: "M1 4 H21" })), t("qKeyEst")),
     item(s => s.append(svg("path", { class: "jump", d: "M11 13 V1" })), t("qKeyTopup")));
 }
@@ -74,7 +74,7 @@ function waterLine(line, dots, rises, base, dom, tip) {
   s.append(svg("path", { class: "deep", d: run + `V${Y(0).toFixed(2)}H${X(pts[0].t).toFixed(2)}Z` }), svg("path", { class: "est", d: run }));
   // A top-up, and a reading that looks like an unrecorded one, rise as a solid line.
   for (const u of rises) if (u.t > dom.from) s.append(svg("path", { class: "jump", d: `M${X(u.t).toFixed(2)} ${Y(u.from).toFixed(2)} V${Y(u.to).toFixed(2)}` }));
-  for (const d of dots) if (d.t > dom.from) s.append(svg("path", { class: "dot", d: `M${X(d.t).toFixed(2)} ${Y(d.v).toFixed(2)} h0` }));
+  for (const d of dots) if (d.t > dom.from) s.append(svg("path", { class: "dot", d: `M${X(d.t).toFixed(2)} ${Y(d.v).toFixed(2)} h.01` }));
   box.append(s);
   return box;
 }
@@ -200,7 +200,7 @@ function quotaShelf(q, dom) {
 }
 function renderQuotaNow(q) {
   const box = $("quota-now");
-  box.append(plateHead("", "quota-now-title", t("qNowTitle"), el("p", { class: "plate-note", "data-tip": when(q.asOf), text: t("qAsOf", { t: whenShort(q.asOf) }) }),
+  box.append(plateHead("", "quota-now-title", t("qNowTitle"), !q.hasData ? null : el("p", { class: "plate-note", "data-tip": when(q.asOf), text: t("qAsOf", { t: whenShort(q.asOf) }) }),
     t("qNowFoot", { d: q.fx.date, r: (q.fx.cnyPerEur / q.fx.usdPerEur).toFixed(4) })));
   if (!q.hasData) {
     box.append(el("div", { class: "qempty" }, el("p", { text: t("qEmpty") }), el("p", { class: "small muted", text: t("qEmptyFormat") }),

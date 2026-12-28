@@ -25,6 +25,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 import { writeDemo } from "./demo-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -53,20 +54,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
       page, errors,
       eval: expr => page.evaluate(expr),
       call: (fn, ...args) => page.call(fn, ...args),
-      click: async selector => {
-        const r = await page.call(s => {
-          const n = document.querySelector(s);
-          if (!n) return null;
-          let b = n.getBoundingClientRect();
-          if (b.top < 70 || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, selector);
-        assert.ok(r, "on the page: " + selector);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      click: selector => pressOn(page, selector),
       // A field's value typed as a person would: the value set, then the input event the page listens to.
       fill: async (selector, value) => {
         assert.ok(await page.call((q, v) => { const n = document.querySelector(q); if (!n) return false; n.value = v; n.dispatchEvent(new Event("input", { bubbles: true })); return true; }, selector, value), selector);
@@ -90,20 +78,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
       },
       text: sel => page.call(q => { const n = document.querySelector(q); return n ? n.textContent.replace(/\s+/gu, " ").trim() : null; }, sel),
       // A button inside scope whose words match, pressed with the mouse.
-      press: async (scope, re) => {
-        const r = await page.call((q, src) => {
-          const rx = new RegExp(src, "u"), n = [...document.querySelectorAll(q + " button")].find(b => rx.test(b.textContent.trim()));
-          if (!n) return null;
-          n.scrollIntoView({ block: "center" });
-          const b = n.getBoundingClientRect();
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, scope, re.source);
-        assert.ok(r, "a button " + re + " in " + scope);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      press: (scope, re) => pressOn(page, { scope, re }),
       h1: () => page.evaluate("document.getElementById('view-title').textContent"),
     };
     await run(h);
@@ -896,17 +871,17 @@ test("with the helper (R03): a dossier of the same batch id from another folder 
       // A dossier of this batch id is open, but it is folder one's: never offered as this run's, and said not to be from
       // this run's output folder.
       assert.equal(await h.call(id => !!catEntry(id) && catEntry(id).has.records, "premium/" + batch), true);
-      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier')"), false, "no direct dossier of another folder");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier:not([data-open-folder])')"), false, "no direct dossier of another folder");
       assert.match(await h.text("#wb-5 .wb-load-miss"), /does not hold this run's progress/u);
       assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + two + " for the batch dossier$", "u"));
       // Folder one read again by mistake: no dossier opens, and the page says why.
-      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await h.call(() => { document.querySelector("#wb-5 button.wb-dossier[data-open-folder]").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(one));
       await sleep(300);
       assert.equal(await h.eval("st.view"), "new", "no dossier opened from the wrong folder");
       assert.match(await h.text("#wb-5 .wb-load-miss"), /does not hold this run's progress/u);
       // Folder two: no dossier opens by itself either (final attribution check); the note goes, the batch dossier waits.
-      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await h.call(() => { document.querySelector("#wb-5 button.wb-dossier[data-open-folder]").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(two));
       await h.until("!document.querySelector('#wb-5 .wb-load-miss') && !!document.querySelector('#wb-5 button.wb-batch-dossier')", "folder two read");
       await sleep(300);
@@ -1203,14 +1178,14 @@ test("with the helper (R06): a batch read from more than one folder is said to b
       await quickRun(h, saved, two, null);
       assert.deepEqual(await h.eval("[st.wb.run.batchId, st.wb.run.out]"), [batch, two]);
       // The folder holding both outputs is read: two's progress proves the run, but the batch's records come from two folders.
-      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await h.call(() => { document.querySelector("#wb-5 button.wb-dossier[data-open-folder]").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(rel));
       await sleep(300);
       assert.equal(await h.eval("st.view"), "new", "no dossier opened from mixed folders");
-      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier')"), false, "no direct dossier from mixed folders");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier:not([data-open-folder])')"), false, "no direct dossier from mixed folders");
       assert.match(await h.text("#wb-5 .wb-load-miss"), /more than one folder/u);
       // Its own folder alone: the note goes, and still nothing opens by itself (final attribution check).
-      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await h.call(() => { document.querySelector("#wb-5 button.wb-dossier[data-open-folder]").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(two));
       await h.until("!document.querySelector('#wb-5 .wb-load-miss') && !!document.querySelector('#wb-5 button.wb-batch-dossier')", "folder two read");
       await sleep(300);
@@ -1261,7 +1236,7 @@ test("with the helper (attribution 1): even the folder holding the run's own pro
       await quickReady(h, one);
       await quickRun(h, saved, one, batch);
       // The run's own output folder is read: the folder holds the progress the helper read for this run ...
-      await h.call(() => { document.querySelector("#wb-5 label.wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      await h.call(() => { document.querySelector("#wb-5 button.wb-dossier[data-open-folder]").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(one));
       await sleep(400);
       // The folder is found by the execution the helper's receipt names (N9-A), not by the newest one in the progress file.
@@ -1272,9 +1247,9 @@ test("with the helper (attribution 1): even the folder holding the run's own pro
       // The run line says how the child ran and stops there: it sends no one to a dossier for this run's results.
       assert.match(await h.text("#wb-5 .wb-run-line > span"), /not that the evaluation passed\.$/u);
       assert.doesNotMatch(await h.text("#wb-5 .wb-run-line"), /research dossier/u);
-      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier')"), false, "nothing offered as this run's dossier");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier:not([data-open-folder])')"), false, "nothing offered as this run's dossier");
       assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-load-miss')"), false);
-      assert.equal(await h.eval("!!document.querySelector('#wb-5 label.wb-dossier')"), false, "the folder is read: not asked for again");
+      assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier[data-open-folder]')"), false, "the folder is read: not asked for again");
       assert.equal(await h.text("#wb-5 button.wb-batch-dossier"), "View the batch dossier");
       // Since N9-B the batch dossier is said to be the batch's, cumulative; this execution's own records are in the history.
       assert.match(await h.text("#wb-5 .wb-batch-note"), new RegExp("^The batch dossier is batch " + batch + " in all: every file of it the page has read, earlier and other executions included; the records this execution clearly committed are listed only in the execution history\\.$", "u"));
@@ -1297,7 +1272,7 @@ test("with the helper (attribution 2): the batch dossier is opened by hand, even
       // Offered by hand as the batch's dossier, beside why it is not from this run's output folder and the folder to read.
       assert.equal(await h.text("#wb-5 button.wb-batch-dossier"), "View the batch dossier");
       assert.match(await h.text("#wb-5 .wb-load-miss"), /does not hold this run's progress .*the batch dossier is not from this run's output folder/u);
-      assert.match(await h.text("#wb-5 label.wb-dossier"), new RegExp("^Open " + two + " for the batch dossier$", "u"));
+      assert.match(await h.text("#wb-5 button.wb-dossier[data-open-folder]"), new RegExp("^Open " + two + " for the batch dossier$", "u"));
       assert.equal(await h.eval("st.view"), "new");
       // Opened by hand: the head says first that this is the batch's dossier, not the run's result.
       await h.click("#wb-5 button.wb-batch-dossier");

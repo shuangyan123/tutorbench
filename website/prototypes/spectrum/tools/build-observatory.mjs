@@ -83,7 +83,7 @@ const VIEW = ["overview", "calibration", "compare", "runs", "checks", "instrumen
 const VIEW_SIZES = "(max-width: 760px) 185vw, (max-width: 1499px) 62vw, 50vw";
 // On a phone a card shows only the part of its sheet that says most, large enough to read: how many times the card's width
 // the sheet is, and the point of the sheet (in parts of its width and height) that lies in the card's corner.
-const CORNER = { overview: [2.3, 0.215, 0.405], calibration: [2.15, 0.02, 0.25], compare: [2.1, 0.02, 0.24], runs: [2.6, 0.6, 0.35], checks: [2, 0.025, 0.17], instruments: [2.6, 0.015, 0.18], workbench: [2.1, 0.02, 0.322] };
+const CORNER = { overview: [2.3, 0.215, 0.405], calibration: [2.15, 0.02, 0.25], compare: [2.1, 0.02, 0.24], runs: [2.6, 0.6, 0.35], checks: [2, 0.025, 0.14], instruments: [2.6, 0.015, 0.18], workbench: [2.1, 0.02, 0.322] };
 const partOf = (key) => { const [zoom, x, y] = CORNER[key]; return `--zoom:${Math.round(zoom * 100)}%;--x:${-Math.round(x * zoom * 1000) / 10}%;--y:${-Math.round((y * zoom * 0.75) / 0.92 * 1000) / 10}%`; };
 const viewPicture = (key, name) => ["en", "zh"].map((lang) => `<img class="${lang}"${lang === "zh" ? ' lang="zh-CN"' : ""} src="../assets/observatory/view-${key}-${lang}.webp" srcset="../assets/observatory/view-${key}-${lang}-1074.webp 1074w, ../assets/observatory/view-${key}-${lang}.webp 2148w" sizes="${VIEW_SIZES}" width="2148" height="1611" alt="${esc(lang === "en" ? `The view “${name}”, opened on the synthetic sample.` : `「${Z(name)}」视图，打开的是合成示例。`)}" loading="lazy" decoding="async">`).join("");
 
@@ -217,7 +217,10 @@ const SITE_BAR_CSS = `
    of the page and nothing moves when the scripts run. */
 :root { --site-h: 52px; }
 .site-bar { box-sizing: border-box; height: var(--site-h); max-width: var(--shell-max); margin: 0 auto; padding: 0 max(22px, env(safe-area-inset-right, 0px)) 0 max(22px, env(safe-area-inset-left, 0px)); display: flex; gap: 8px 24px; align-items: center; justify-content: space-between; }
-.site-bar img { display: block; width: auto; height: 22px; }
+.site-bar img { display: block; width: auto; height: 22px; } @media (forced-colors: active) { .site-bar img { forced-color-adjust: none; background: #e8ecf6; } }
+/* The links of the bar can be pressed over its whole height; the tool under it does not say the name again. */
+.site-bar a { position: relative; } .site-bar a::after { content: ""; position: absolute; inset: calc((100% - var(--site-h)) / 2) -10px; }
+.site-bar + .shell .rail-head .kicker { display: none; }
 .site-back { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-2); text-decoration: none; font-size: 13.5px; white-space: nowrap; }
 .site-back:hover { color: var(--ink); }
 .site-back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

@@ -13,6 +13,9 @@ $("pick-folder").addEventListener("change", e => {
   loadFiles(files, name);
   e.target.value = "";
 });
+// Every button that opens a folder of one's own asks the one hidden input for it. They are buttons, not labels: a label
+// is no stop for the Tab key and says nothing to a screen reader.
+document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-open-folder]")) $("pick-folder").click(); });
 const shutPick = slip($("pick-more"), $("pick-menu"));
 $("load-sample").addEventListener("click", () => { shutPick(false); loadSample(); });
 $("rail-sample").addEventListener("click", loadSample);
