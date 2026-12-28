@@ -144,22 +144,27 @@ export function sizesWithWindow(html: string): string {
 }
 
 const OWN_SHEETS = /(?:<link rel="stylesheet" href="[^"]+\.css">\n)+/u;
+/** What stands at the foot of every printed sheet (spectrum.css, "@page"): a page of the site writes its own address there. */
+const PRINTED_ADDRESS = '"teachometry.com/"';
 /**
  * Writes a page's stylesheets into the page. A first visit then paints from the page alone, one round trip sooner, and
  * the script that sends a Chinese reader across runs at once instead of waiting for them. The fonts' sheet stays a file of
- * its own (it is switched on after the first paint), and so does the one for readers without scripts.
+ * its own (it is switched on after the first paint), and so does the one for readers without scripts. On paper the foot
+ * of each sheet names the page's address, when the build knows it.
  */
 export function withOwnStyles(html: string, { output, absolute, basePath }: Pick<PageContext, "output" | "absolute" | "basePath">, sheets: ReadonlyMap<string, string>): string {
   const links = OWN_SHEETS.exec(html);
   // the Observatory's tool page keeps the tool's own look as the tool has it
   if (links === null || CLOSED_PAGES.test(output)) return html;
   const root = absolute ? `${basePath}/` : "../".repeat(output.split("/").length - 1);
+  const address = metaContent(html, "property", "og:url")?.replace(/^https?:\/\//u, "");
   const css = [...links[0].matchAll(/href="([^"]+)"/gu)].map(([, href = ""]) => {
     const file = absolute ? href.slice(root.length) : posix.normalize(posix.join(posix.dirname(output), href));
     const sheet = sheets.get(file);
     if (sheet === undefined) throw new Error(`Spectrum page ${output} names a stylesheet that is not published: ${href}`);
     // an element each: a rule left open at the end of one sheet must not run on into the next
-    return `<style data-sheet>${sheet.trimEnd().replace(/url\((["']?)assets\//gu, (_match, quote: string) => `url(${quote}${root}assets/`)}</style>\n`;
+    const own = address === undefined || absolute ? sheet : sheet.replace(PRINTED_ADDRESS, () => JSON.stringify(decodeURI(address)));
+    return `<style data-sheet>${own.trimEnd().replace(/url\((["']?)assets\//gu, (_match, quote: string) => `url(${quote}${root}assets/`)}</style>\n`;
   });
   return html.replace(OWN_SHEETS, () => css.join(""));
 }
@@ -632,10 +637,36 @@ export interface SearchRecord {
   readonly o?: string;
   /** The page's own picture, when it has one (an essay's cover), from the site root. */
   readonly i?: string;
+  /** What readers call the page in words it does not use itself (SEARCH_ALSO). */
+  readonly k?: string;
 }
+/**
+ * Words readers type for a page that the page itself puts differently, in both languages. They only
+ * help the site's own search find it; no page shows them.
+ */
+export const SEARCH_ALSO: Readonly<Record<string, string>> = {
+  "blog/": "articles posts blog rss feed subscribe newsletter updates 文章 博客 订阅 更新",
+  "blog/stop-answering-me-with-questions/": "socratic method 苏格拉底 启发式 反问",
+  "data/": "dataset download license cite citation bibtex 数据集 下载 许可证 引用",
+  "data/cases/": "examples samples prompts questions k-12 k12 样例 例子 题目 题库 小学 初中 语文 英语",
+  "methodology/": "rubric criteria scoring grading hallucination 评分细则 评价标准 打分 评委 幻觉",
+  "leaderboard/": "leaderboard ranking rankings scoreboard scores best ai tutor 排名 排行榜 榜单 得分",
+  "models/": "llm ai products 大模型 产品",
+  "run/": "install setup quickstart command line cli api python evaluate my own tutor model connect 安装 部署 上手 快速开始 命令行 接口 接入 自己的 模型",
+  "docs/": "documentation manual guide license privacy security contributing 手册 指南 许可证 贡献",
+  "community/": "volunteer reviewer join human raters inter-rater agreement kappa 志愿者 招募 加入 评审员",
+  "work-with-us/": "price pricing quote consulting partnership partner hire contract 价格 报价 收费 定价 商务",
+  "contact/": "email support feedback press media 邮箱 邮件 客服 反馈 媒体",
+  "about/": "team founder mission who made this 团队 创始人 使命",
+  "charter/": "principles mission values constitution governance 章程 原则 使命",
+  "archive/": "research papers reports findings 论文 报告 研究成果",
+  "observatory/": "dashboard charts visualization visualisation viewer analytics kappa 看板 图表 可视化 仪表盘",
+  "micro-review/": "judge grading try it demo quiz 试一试 体验 小测 打分 评委",
+  "issues/": "magazine covers back issues 期刊 往期 封面",
+};
 export const SEARCH_FILE = (language: "en" | "zh"): string => `search-${language}.json`;
-/** Running text kept per page: enough for every essay's argument, small enough to load in one go. */
-const SEARCH_TEXT_MAX = 5000;
+/** Running text kept per page: all of it (the longest essay has about 26,000 characters), short of a page gone wrong. */
+const SEARCH_TEXT_MAX = 60_000;
 const SEARCH_SECTIONS: readonly (readonly [RegExp, string, string])[] = [
   [/^blog\//u, "Essays", "札记"],
   [/^data\/cases\//u, "Cases", "案例"],
@@ -690,6 +721,8 @@ function plainText(html: string): string {
 }
 /** Small lines above and beside the text (section, date, version, figure captions, the share row, a case's list of capabilities) are not its running text. */
 const APART = /<(p|figcaption|nav|ul)\b[^>]*\bclass="[^"]*(?:cf-caps|kicker|essay-meta|essay-nav|cf-top|ax-where|ax-dates|ax-kick|ax-cap|dc-status|visually-hidden|sr-only)[^"]*"[^>]*>[\s\S]*?<\/\1>/giu;
+/** Two sections every case page repeats word for word: searched, their words would find all of the cases at once. */
+const SAME_ON_EVERY_CASE = /<section class="wrap cf-(?:bound|try)"[\s\S]*?<\/section>/gu;
 /** The lines a page is built to open with, before its first ordinary paragraph. */
 const OPENING_CLASS = /\b(?:essay-dek|ax-finding|ax-stand|ct-ask|ch-first)\b/u;
 /** How a page opens: its standfirst, else its first whole-sentence paragraph; undefined for the cover and the docs index. */
@@ -717,11 +750,12 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
   if (caseRoute !== null && /-zh-cn$/iu.test(caseRoute[1] ?? "") !== zh) return undefined;
   const section = SEARCH_SECTIONS.find(([pattern]) => pattern.test(route));
   const whole = /<main\b[^>]*>([\s\S]*?)<\/main>/u.exec(html)?.[1] ?? "";
-  const main = dropNonText(whole).replace(APART, " ");
+  const main = dropNonText(whole).replace(SAME_ON_EVERY_CASE, " ").replace(APART, " ");
   // a case is also found by the capabilities it tests; they go last, so that no excerpt starts with a list
   const caps = /<ul class="cf-caps"[^>]*>([\s\S]*?)<\/ul>/u.exec(whole)?.[1];
   const capabilities = caps === undefined ? "" : ` ${plainText(caps.replace(/<\/li>/gu, " · </li>")).replace(/λ\d\s*/gu, "").replace(/[\s·]+$/u, "")}`;
   const opening = openingOf(main, route);
+  const also = SEARCH_ALSO[route];
   const cover = /^blog\/[^/]+\/$/u.test(route) ? /assets\/journal\/([\w-]+?)(?:-440)?\.webp/u.exec(whole)?.[1] : undefined;
   const title = plainText(/<title>([\s\S]*?)<\/title>/u.exec(html)?.[1] ?? "").replace(/\s+—\s+Teachometry(?: 档案馆| Archive)?$/u, "");
   return {
@@ -741,6 +775,7 @@ export function searchRecord(html: string, output: string): SearchRecord | undef
     x: `${plainText(main).slice(0, SEARCH_TEXT_MAX)}${capabilities}`,
     ...(opening === undefined ? {} : { o: opening }),
     ...(cover === undefined ? {} : { i: `assets/journal/${cover}-440.webp` }),
+    ...(also === undefined ? {} : { k: also }),
   };
 }
 
@@ -966,12 +1001,16 @@ export function breakShortChinese(html: string): string {
 /** A sum, an identity with a number at its end (SHA-256, RESEARCH-001), the last part of a case's name. */
 const TERM = String.raw`(?:\d+(?:[./]\d+)?|\(?[−-]?\d+\)?|\d*[a-z])`;
 const ONE_PIECE = new RegExp(String.raw`(?<![\w/.-])${TERM}(?: ?(?:[+×÷=−≠≥≤]|&[lg]t;) ?${TERM})+(?![\w/])|\b(?:SHA-256|[A-Z]{1,8}-[A-Z]?\d{2,3}|[a-z]+-\d{3}(?:-zh-CN)?|tutor-eval-v[\da-z]+(?:\.[\da-z]+)*(?:@[\da-z]+(?:\.[\da-z]+)*)?)\b`, "gu");
+/** Two words joined by a hyphen: in large type one never ends a line on its hyphen ("Seventy-|eight replies"). */
+const COMPOUND = /(?<![\p{L}\d-])\p{L}{2,12}-\p{L}{2,12}(?![\p{L}\d-])/gu;
 /** Keeps on one line what is read in one breath: a sum, a record's number, a note's mark with the word it hangs on. A dot between two items stays at the end of the first: a line never starts with it.
  * A Chinese number stays with what it counts, and a date with itself: 48 个案例, 2026 年 12 月 7 日. */
 export function keepTogether(html: string): string {
   return html
     .replace(PIECE, (piece, whole: string | undefined, _closing, name: string | undefined) =>
       whole !== undefined || name !== undefined || piece.startsWith("<") ? piece : piece.replace(ONE_PIECE, (found) => (/[ -]/u.test(found) ? `<no-break>${found}</no-break>` : found)).replace(/(?<=\S) · /gu, "\u00a0· ").replace(/(?<=\d) (?=\p{Script=Han})|(?<=\d[ \u00a0]?[年月]|[约第共]) (?=\d)/gu, "\u00a0"))
+    .replace(/<(h[1-4])\b[^>]*>[\s\S]*?<\/\1>|<p class="en ch-first">[\s\S]*?<\/p>/gu, (title) => title.replace(PIECE, (piece, whole: string | undefined, _closing, name: string | undefined) =>
+      whole !== undefined || name !== undefined || piece.startsWith("<") ? piece : piece.replace(COMPOUND, "<no-break>$&</no-break>")))
     .replace(/<code( translate="no")?>(tutor-eval-v[^<\s]{1,16})<\/code>/gu, '<code class="nw"$1>$2</code>')
     .replace(/([^\s<>;])(<a class="fn"[^>]*>[^<]*<\/a>)/gu, '<no-break>$1$2</no-break>');
 }

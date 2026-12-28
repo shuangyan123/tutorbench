@@ -44,6 +44,7 @@
   function draw(talk, fresh) {
     var paper = talk.querySelector(".mr-paper"), notes = talk.querySelector("[data-notes]"), old = paper.querySelector(".mr-pencil");
     if (old) old.remove();
+    paper.style.minHeight = "";   // measured at its own height, or drawing it again would take back what the notes needed
     var box = paper.getBoundingClientRect(), svg = el("svg", { class: "mr-pencil", "aria-hidden": "true", width: box.width, height: box.height });
     var wait = 0, floor = 0, side = window.getComputedStyle(notes).position === "absolute";
     all("[data-note]", notes).forEach(function (note, k) {
@@ -51,6 +52,12 @@
       var mark = all('[data-mark="' + note.getAttribute("data-note") + '"]', paper).filter(function (m) { return m.getClientRects().length; })[0];
       if (!mark) return;
       var rects = Array.prototype.map.call(mark.getClientRects(), function (r) { return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height }; }).filter(function (r) { return r.w > 6; });
+      // a mark for a line break (<wbr>) cuts the box of a line in two: one line is one stroke
+      rects = rects.reduce(function (lines, r) {
+        var l = lines[lines.length - 1];
+        if (l && Math.abs(l.y - r.y) < r.h / 2) { l.w = Math.max(l.x + l.w, r.x + r.w) - l.x; } else lines.push(r);
+        return lines;
+      }, []);
       if (kind === "ring" && rects.length > 1) kind = "line";   // a ring cannot go around words on two lines
       rects.forEach(function (r) {
         var pts = along(kind, r, rnd), id = "mr-ink-" + talk.getAttribute("data-review") + "-" + k + "-" + Math.round(r.y);
@@ -68,6 +75,8 @@
       note.style.animationDelay = fresh && !calm() ? wait - 160 + "ms" : "0ms";
     });
     paper.appendChild(svg);
+    // notes longer than the reply make the sheet longer: none of them runs off its foot
+    if (side && floor + 14 > box.height) paper.style.minHeight = Math.ceil(floor + 14) + "px";
   }
 
   // ---- the selector's knob stands beside the three answers and turns to the one chosen. It is a second
@@ -122,9 +131,48 @@
     (function next() {
       if (!order.length) return;
       var k = order.shift(), f = new window.Image(); shots[k] = f;
-      f.onload = function () { f.ok = true; knobs.forEach(function (n) { n.draw(); }); next(); }; f.onerror = next;
+      f.onload = function () { f.ok = true; knobs.concat(dials).forEach(function (n) { n.draw(); }); next(); }; f.onerror = next;
       f.src = talks[0].getAttribute("data-knob").replace(/00\.webp$/, "") + (k < 10 ? "0" : "") + k + ".webp";
     })();
+  }
+
+  // ---- the three students in a row: a small dial each, turned to what the reader said. It leads back to any of them
+  var three = document.querySelector("[data-three]"), TURN = { suitable: 0.96, problem: 0.75, unsure: 0.54 };
+  var dials = three ? all("[data-student]", three).map(function (button, i) {
+    var cv = document.createElement("canvas"), cx = cv.getContext("2d"), dial = { t: 0, want: 0 };
+    cv.width = cv.height = 440; button.querySelector(".mr-dial").appendChild(cv);
+    dial.draw = function () {
+      var f = shots[Math.round(dial.t * (FRAMES - 1))];
+      if (f && f.ok) { cx.clearRect(0, 0, 440, 440); cx.drawImage(f, 0, 0, 440, 440); cv.setAttribute("data-ready", ""); }
+    };
+    dial.turn = function (to) {
+      var from = dial.t, start = 0; if (calm()) { dial.t = to; dial.draw(); return; }
+      requestAnimationFrame(function step(now) {
+        start = start || now; var k = Math.min(1, (now - start) / 700), e = 1 - Math.pow(1 - k, 3);
+        dial.t = from + (to - from) * e; dial.draw(); if (k < 1) requestAnimationFrame(step);
+      });
+    };
+    button.addEventListener("click", function () { go(i); });
+    return dial;
+  }) : [];
+  function place() {
+    if (three) all("[data-student]", three).forEach(function (b, i) { if (talks[i].hidden) b.removeAttribute("aria-current"); else b.setAttribute("aria-current", "step"); });
+  }
+  function word(name) { return three.querySelector('[data-w="' + name + '"]').innerHTML; }
+  function label(talk, value) { return formOf(talk).querySelector('input[value="' + value + '"]').parentNode.querySelector("b + span").innerHTML; }
+  function record(talk) {
+    if (!three) return;
+    var i = talks.indexOf(talk), mine = formOf(talk).querySelector("[data-mine] input").value, ours = talk.getAttribute("data-ours");
+    three.querySelector('[data-student="' + i + '"]').setAttribute("data-done", "");
+    all("[data-said]", three)[i].innerHTML = mine === ours ? word("both") + label(talk, mine) : "<span>" + word("mine") + label(talk, mine) + "</span><span>" + word("ours") + label(talk, ours) + "</span>";
+    dials[i].turn(TURN[mine]);
+  }
+  function go(i) {
+    talks.forEach(function (t, k) { t.hidden = k !== i; });
+    place();
+    window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
+    talks[i].querySelector("h2").focus({ preventScroll: true });
+    if (talks[i].hasAttribute("data-judged")) requestAnimationFrame(function () { draw(talks[i], false); });
   }
 
   // ---- a judgment
@@ -146,7 +194,7 @@
     form.querySelector("[data-review-status]").innerHTML = document.querySelector("[data-review-done-message]").innerHTML;
     talk.querySelector("[data-notes]").hidden = false;
     talk.querySelector("[data-review-after]").hidden = false;
-    show(talk);
+    show(talk); record(talk);
     picked.focus({ preventScroll: true });
     requestAnimationFrame(function () { draw(talk, true); });
   }
@@ -156,12 +204,9 @@
     form.addEventListener("change", function () { if (talk.hasAttribute("data-judged")) show(talk); });
     form.hidden = false; knob(form);
     var next = talk.querySelector("[data-review-next]");
-    if (next) next.addEventListener("click", function () {
-      talk.hidden = true; talks[i + 1].hidden = false;
-      window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
-      talks[i + 1].querySelector("h2").focus({ preventScroll: true });
-    });
+    if (next) next.addEventListener("click", function () { go(i + 1); });
   });
+  if (three) { three.hidden = false; place(); }
   var notice = document.querySelector("[data-review-unavailable]");
   if (notice) notice.hidden = true;
 

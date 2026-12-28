@@ -669,7 +669,7 @@ const translations: Record<SiteLocale, Record<SiteUiTextKey, string>> = {
     communityPrinciplesEyebrow: "共同原则",
     communityPrinciplesTitle: "为 AI 教学建立更健康的研究文化。",
     communityPrinciplesCopy: "可观察证据、透明方法、语境和多元视角，让研究结论保持与证据相称。",
-    communityPrincipleEvidence: "先说看到了什么",
+    communityPrincipleEvidence: "先说看到什么",
     communityPrincipleEvidenceCopy: "先有可观察证据，再形成结论。",
     communityPrincipleMethods: "方法保持透明",
     communityPrincipleMethodsCopy: "任务、评分标准和评测流程应当保持可检查。",

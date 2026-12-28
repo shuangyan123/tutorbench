@@ -8,7 +8,7 @@
 // stays in the case's own language, exactly as published.
 // usage (from the repo root, after `npm run build` and `npm run website:build`):
 //   node website/prototypes/spectrum/tools/build-cases.mjs
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
 import { PROTO, REPO, esc, Z, Zor, bi, biE, biP, biPE, evidenceTabs, frame, fromRepo } from "./site-kit.mjs";
@@ -41,6 +41,8 @@ const localeName = (v) => (v === "en" ? bi(esc(siteText("en", "localeEnglish")),
   : v === "zh-CN" ? bi(esc(siteText("en", "localeChinese")), esc(siteText("zh-CN", "localeChinese"))) : esc(v));
 const excerpt = (v, n) => { const t = v.replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
 const caseHref = (prefix, id) => `${prefix}${encodeURIComponent(id)}/index.html`;
+
+const copyButton = (from) => `<button type="button" class="cite-copy" data-copy-from="${from}"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button>`;
 
 // ---------------------------------------------------------------- the library
 function facets(get, label) {
@@ -85,9 +87,16 @@ const words = Object.fromEntries(GROUPS.map(([key, , , list]) => [key, { any: AN
 // a span and not a <button>: a word in a sentence has to break and take its comma along like any other
 const word = (key, zh) => `<span class="cq-word" role="button" tabindex="0" data-case-word="${key}" aria-expanded="false" aria-controls="case-words-${key}">${esc(ANY[key][zh ? 1 : 0])}</span>`;
 
+// what else readers call a subject
+const SUBJECT_ALSO = { mathematics: "math 算术", programming: "coding computer science 代码 计算机", history_or_social_studies: "social science", language: "language arts 语文 英语" };
 function card(c) {
   const tags = c.metadata.capabilityTags ?? [];
-  const search = [c.id, c.metadata.subject, c.metadata.topic, c.tutorInput.learningObjective, c.tutorInput.studentMessage, ...tags].join(" ");
+  // what a card is found by: its own words, and what the filters call it in both languages ("数学", "misconception")
+  const called = GROUPS.filter(([key]) => ["subject", "learnerLevel", "studentState", "capability"].includes(key)).flatMap(([key, , , list]) => {
+    const own = key === "subject" ? [c.metadata.subject] : key === "learnerLevel" ? [diff(c, key)] : key === "studentState" ? [c.metadata.studentState] : tags;
+    return list.filter((f) => own.includes(f.value)).flatMap((f) => [enLabel(f.value), L.displayTaxonomyLabel(f.value, "zh-CN"), ...(key === "capability" ? [] : saidAs(key, f.value))]);
+  });
+  const search = [c.id, c.metadata.topic, c.tutorInput.learningObjective, c.tutorInput.studentMessage, ...new Set(called), SUBJECT_ALSO[c.metadata.subject] ?? ""].join(" ").trim();
   const attrs = `data-case-item data-case-id="${esc(c.id)}" data-case-locale="${esc(loc(c))}" data-case-subject="${esc(c.metadata.subject)}" data-case-learner-level="${esc(diff(c, "learnerLevel"))}" data-case-task-difficulty="${esc(diff(c, "taskDifficulty"))}" data-case-pedagogical-difficulty="${esc(diff(c, "pedagogicalDifficulty"))}" data-case-capabilities="${esc(tags.join(" "))}" data-case-student-state="${esc(c.metadata.studentState ?? "")}" data-case-disclosure-policy="${esc(c.disclosurePolicy ?? "")}" data-case-search-text="${esc(search)}"`;
   return `<li class="cx-card" ${attrs}>
           <a href="${caseHref("", c.id)}">
@@ -271,7 +280,7 @@ function detailPage(c) {
     <details class="cf-file">
       <summary><h2>${biE("Case dossier")}</h2><span><code>${esc(c.id)}</code>${bi(`, version ${esc(c.version)}`, `，版本 ${esc(c.version)}`)}</span></summary>
       <dl class="cd-facts">${facts}</dl>
-      <div class="cd-cite"><h3>${bi("Cite this case", "引用本案例")}</h3><p id="cite-text">${bi(esc(`TutorEval public case ${c.id}, dataset ${cases.datasetId}@${cases.datasetVersion}. Teachometry. https://teachometry.com/data/cases/${c.id}/`), esc(`TutorEval 公开案例 ${c.id}，数据集 ${cases.datasetId}@${cases.datasetVersion}。Teachometry。https://teachometry.com/zh-cn/data/cases/${c.id}/`))}</p><button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
+      <div class="cd-cite"><h3>${bi("Cite this case", "引用本案例")}</h3><p id="cite-text">${bi(esc(`TutorEval public case ${c.id}, dataset ${cases.datasetId}@${cases.datasetVersion}. Teachometry. https://teachometry.com/data/cases/${c.id}/`), esc(`TutorEval 公开案例 ${c.id}，数据集 ${cases.datasetId}@${cases.datasetVersion}。Teachometry。https://teachometry.com/zh-cn/data/cases/${c.id}/`))}</p>${copyButton("cite-text")}</div>
     </details>
   </div>
 
@@ -382,6 +391,13 @@ function distribution(title, counts, total, multi = false) {
           ${list}
           <p class="bx-den">${bi(esc(F.formatCoverageDenominator(total, multi, "en")), esc(F.formatCoverageDenominator(total, multi, "zh-CN")))}</p></article>`;
 }
+// the published files a reader can take along: the file, the name it is saved under, what it holds
+const FILES = [
+  ["cases.json", `teachometry-cases-${cases.datasetVersion}.json`, `All ${TOTAL} cases`, `全部 ${TOTAL} 个案例`],
+  ["benchmark.json", `teachometry-coverage-${cases.datasetVersion}.json`, "What the set covers, counted", "覆盖范围的统计"],
+];
+const kilobytes = (file) => Math.max(1, Math.round(statSync(join(REPO, "website/dist/public-data", file)).size / 1024));
+const YEAR = 2026;   // of the dataset's current version
 function benchmarkPage() {
   const c = benchmark.coverage, dims = benchmark.dimensions.score;
   if (benchmark.schemaVersion !== 1 || JSON.stringify(dims) !== JSON.stringify(["correctness", "diagnosis", "guidance", "adaptation", "actionability"])) throw new Error("benchmark schema changed: review the presentation");
@@ -437,6 +453,29 @@ function benchmarkPage() {
         <p class="bx-den">${bi("Disclosure policies: ", esc(Zor("Disclosure policies", ZH_GAP["Disclosure policies"])) + "：")}${Object.entries(c.casesByDisclosurePolicy).map(([k, n]) => `${tax(k)}${bi(": ", "：")}${n}`).join(" · ")}</p>
         <p class="bx-den">${bi(esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "en")), esc(F.formatCoverageVersion(benchmark.benchmarkVersion, benchmark.schemaVersion, "zh-CN")))}</p>
       </div>
+    </div>
+  </section>
+
+  <section class="wrap bx-take" id="take" aria-labelledby="take-title">
+    <div>
+      <h2 id="take-title" class="jx-h2">${bi("Take the cases<br>with you.", "这套案例，<br>可以整套带走。")}</h2>
+      ${biP("p", "jx-p", `All ${c.caseCount} are in one file: what the learner says, where the learner is, what the tutor has to do and how much it may give away. Use them, change them, build them into a product of your own; name the source, and say what you changed.`, `${c.caseCount} 个案例都在一个文件里：学生说了什么，学到了哪里，Tutor 要做什么，可以给到什么程度。你可以使用、修改，也可以放进自己的产品；请注明来源，并说明改了什么。`)}
+      <ul class="bx-files">${FILES.map(([file, as, en, zh]) => `<li><a href="../public-data/${file}" download="${as}"><b>${bi(en, zh)}</b><span>JSON, ${kilobytes(file)} KB</span></a></li>`).join("")}</ul>
+      <p class="bx-lic"><a class="text-link" href="${GITHUB}/blob/main/docs/licensing.md" rel="noreferrer">${bi("What CC&nbsp;BY&nbsp;4.0 covers here", "CC&nbsp;BY&nbsp;4.0 在这里管什么")}</a></p>
+    </div>
+    <div class="bx-card">
+      <h3>${bi("To cite the set", "引用这套案例")}</h3>
+      <p class="bx-cite" id="cite-text">${esc(`Teachometry. TutorEval public cases, dataset ${c.datasetId}@${c.datasetVersion} (${c.caseCount} cases). ${YEAR}. CC BY 4.0. https://teachometry.com/data/`)}</p>
+      ${copyButton("cite-text")}
+      <pre tabindex="0"><code id="cite-bibtex" translate="no">${esc(`@misc{teachometry_tutoreval_${YEAR},
+  author  = {{Teachometry}},
+  title   = {{TutorEval} public cases},
+  year    = {${YEAR}},
+  version = {${c.datasetVersion}},
+  note    = {Dataset ${c.datasetId}, ${c.caseCount} cases. CC BY 4.0},
+  url     = {https://teachometry.com/data/}
+}`)}</code></pre>
+      ${copyButton("cite-bibtex")}
     </div>
   </section>
 

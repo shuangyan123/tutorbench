@@ -1,13 +1,16 @@
 // Builds the Run and Docs pages of the Spectrum prototype (run/index.html, docs/index.html), in English
 // and 简体中文 on one page. The copy mirrors renderRunPage and renderDocsPage in src/site/pages/developer.ts:
 // every English string is looked up in the live SITE_ZH_CN_COPY, so a string that drifts from the live
-// page fails the build. Commands stay exactly as the live page prints them. The dataset label, case
+// page fails the build. The dataset label, case
 // count and the four case IDs come from the public artifacts, as on the live pages.
 // The tabs, copy buttons, search and filters are driven by run.js, a port of the live site.js handlers.
 // usage (from the repo root, after `npm run build` and `npm run website:build`):
 //   node website/prototypes/spectrum/tools/build-run.mjs
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { promisify } from "node:util";
 import process from "node:process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -43,7 +46,10 @@ const COVER = {
     "一排长长的铝制试管架立在低斜的阳光里，架上二十四支玻璃试管，公开案例里的每个情境一支。每支都贴着纸标签，写着编号和内容，其中四支里的水是蓝色的。影子一条条朝镜头落下来。"],
 };
 
-// each way to run is a sheet of steps: what the step does, then what to type (copied one step at a time)
+// each way to run is a sheet of steps: what the step does, then what to type (copied one step at a time).
+// Every command starts the built file with node, on one line: `tutorbench` is not on the path in a clone, npm
+// passes a second "--" on in some shells and drops the first in others, and a "\\" at a line's end is only a
+// line break in some of them.
 const PANELS = [
   {
     id: "quickstart", label: "Quickstart",
@@ -60,10 +66,10 @@ const PANELS = [
   {
     id: "health", label: "Tutor Health",
     title: ["Check your own Tutor", "检查你自己的 Tutor"],
-    summary: "Run the repository-only, finding-first Tutor Health workflow against an HTTP Tutor.",
-    steps: [["Point it at your Tutor’s address", "填上你的 Tutor 的地址", ["node dist/src/cli/tutorbench.js health \\", "  --http https://partner.example.com/respond \\", "  --suite productive-struggle-intervention-v0.1 \\", "  --tutor-provider partner \\", "  --tutor-model production \\", "  --prompt-version v17 \\", "  --output artifacts/partner-pilot"]]],
+    summary: ["Sends your Tutor thirteen scenarios over HTTP. The report says first what went wrong, then how much was covered.", "通过 HTTP 把十三个情境发给你的 Tutor。报告先说哪里出了问题，再说覆盖了多少。"],
+    steps: [["Point it at your Tutor’s address", "填上你的 Tutor 的地址", ["node dist/src/cli/tutorbench.js health --http https://partner.example.com/respond --suite productive-struggle-intervention-v0.1 --tutor-provider partner --tutor-model production --prompt-version v17 --output artifacts/partner-pilot"]]],
     facts: ["Writes evaluation.json, health-report.json, and health-report.txt", "Records Tutor provider, model/config, and prompt version provenance", ["Reports a health score, what it covers, whether the version may ship (Release Gate), what went wrong and what to retest", "给出健康分、覆盖范围、这个版本能不能发布（Release Gate）、发现的问题和要复测的地方"], ["Without a Judge, a verdict stays open (UNRESOLVED) and the evidence is marked incomplete", "没有 Judge 时，判决保持未定（UNRESOLVED），并标明证据不完整"]],
-    note: "The current 13-scenario suite is an authored synthetic design artifact with partial health-dimension coverage; it is not a validated general tutor-quality or learner-outcome measure.",
+    note: ["The thirteen scenarios are synthetic, written by us, and cover only some of the dimensions. They are not a validated measure of tutoring quality or of what learners gain.", "这十三个情境是我们编写的合成案例，只覆盖一部分维度。它们不是经过验证的测量，说明不了辅导的整体质量，也说明不了学生学到了多少。"],
   },
   {
     id: "benchmark", label: "Benchmark",
@@ -76,26 +82,26 @@ const PANELS = [
   {
     id: "external-tutor", label: "External Tutor",
     title: ["Connect over HTTP", "用 HTTP 接进来"],
-    summary: "Run the repository example, then send TutorTurnInput to POST /respond.",
+    summary: ["Try it with the example from the repository, then put your own address in its place.", "先用仓库里的示例跑通，再换成你自己的地址。"],
     steps: [
       ["Start the example Tutor", "启动示例 Tutor", ["python examples/http-python-tutor/server.py"]],
-      ["In another window, send it three cases", "另开一个窗口，发给它三个案例", ["tutorbench run --http http://127.0.0.1:8000/respond --limit 3"]],
+      ["In another window, send it three cases", "另开一个窗口，发给它三个案例", ["node dist/src/cli/tutorbench.js run --http http://127.0.0.1:8000/respond --limit 3"]],
     ],
-    facts: ["TutorTurnInput JSON in; { text, metrics? } JSON out", "Default request timeout is 30 seconds", "External requests are not retried automatically", "Product Tutor evidence remains separate from canonical model evidence"],
-    note: "The adapter evaluates the Tutor response at the edge; evaluator-only evidence stays inside TutorBench.",
+    facts: ["TutorTurnInput JSON in; { text, metrics? } JSON out", "Default request timeout is 30 seconds", "External requests are not retried automatically", ["A product’s results are kept apart from the results of the canonical models", "产品的结果和标准模型的结果分开存放"]],
+    note: ["An answer needs only its text. If you like, metrics can carry latency, tokens and cost.", "回答里只要有 text 就行。愿意的话，metrics 可以带上延迟、token 数和花费。"],
   },
   {
     id: "advanced", label: "Advanced",
     title: ["Collect, freeze, evaluate", "先收集，再冻结，最后评测"],
     summary: "Collect Product Tutor or canonical model responses, then evaluate a frozen corpus offline.",
     steps: [
-      ["Collect a product Tutor’s answers", "收集产品 Tutor 的回答", ["tutorbench collect --http http://127.0.0.1:8000/respond --provider <provider> --model <actual-model-id> --prompt-version product-config-v3 --provenance external --limit 3 --output artifacts/product/product.json"]],
-      ["Collect a model’s answers", "收集模型的回答", ["tutorbench collect-model --http http://127.0.0.1:9000/generate --provider <provider> --model <actual-model-id> --limit 3 --output artifacts/real-model/model.json"]],
-      ["Evaluate what was collected", "评测收集到的回答", ["tutorbench evaluate --corpus artifacts/real-model/model.json"]],
-      ["Export the semantic and canonical packets", "导出语义包与标准包", ["npm run tutor:export-execution -- -- --case fraction-misconception-001", "npm run tutor:export-cases"]],
-      ["Validate and replay a frozen corpus", "校验并重放冻结语料", ["npm run tutor:corpus:validate -- -- --corpus path/to/corpus.json", "npm run benchmark:corpus -- -- --corpus path/to/corpus.json"]],
-      ["Try the OpenAI Judge without a network", "不联网试跑 OpenAI 评审", ["npm run judge:openai -- -- --dry-run"]],
-      ["Judge part of a frozen corpus with DeepSeek", "用 DeepSeek 评审一部分冻结语料", ["node dist/src/cli/tutorbench.js evaluate \\", "  --corpus artifacts/real-model/baseline.json \\", "  --limit 1 \\", "  --judge-deepseek"]],
+      ["Collect a product Tutor’s answers", "收集产品 Tutor 的回答", ["node dist/src/cli/tutorbench.js collect --http http://127.0.0.1:8000/respond --provider your-provider --model your-model-id --prompt-version product-config-v3 --provenance external --limit 3 --output artifacts/product/product.json"]],
+      [`Collect a model’s answers, once <a href="${repo("examples/canonical-model-host/README.md")}" rel="noreferrer">a model host and its token</a> are set up`, `收集模型的回答，先按<a href="${repo("examples/canonical-model-host/README.md")}" rel="noreferrer">这份说明</a>开好模型服务、设好令牌`, ["node dist/src/cli/tutorbench.js collect-model --http http://127.0.0.1:9000/generate --provider your-provider --model your-model-id --limit 3 --output artifacts/real-model/model.json"]],
+      ["Evaluate what was collected", "评测收集到的回答", ["node dist/src/cli/tutorbench.js evaluate --corpus artifacts/real-model/model.json"]],
+      ["Export the semantic and canonical packets", "导出语义包与标准包", ["node dist/src/cli/tutor-export-execution.js --case fraction-misconception-001", "node dist/src/cli/tutor-export-cases.js"]],
+      ["Validate and replay a frozen corpus", "校验并重放冻结语料", ["node dist/src/cli/tutor-corpus-validate.js --corpus artifacts/real-model/model.json", "node dist/src/cli/benchmark-corpus.js --corpus artifacts/real-model/model.json"]],
+      ["Try the OpenAI Judge without a network. Set <code>OPENAI_JUDGE_MODEL</code> first", "不联网试跑 OpenAI 评审，先设好 <code>OPENAI_JUDGE_MODEL</code>", ["node dist/src/cli/judge-openai.js --dry-run"]],
+      ["Judge part of a frozen corpus with DeepSeek. Set <code>DEEPSEEK_API_KEY</code> and <code>DEEPSEEK_JUDGE_MODEL</code> first", "用 DeepSeek 评审一部分冻结语料，先设好 <code>DEEPSEEK_API_KEY</code> 和 <code>DEEPSEEK_JUDGE_MODEL</code>", ["node dist/src/cli/tutorbench.js evaluate --corpus artifacts/real-model/model.json --limit 1 --judge-deepseek"]],
     ],
     facts: ["Product Tutor and canonical model collection are different paths", "TutorExecutionPacket and TutorGenerationSpec identify canonical requests", "OpenAI Responses and DeepSeek Chat Completions are explicit Judge paths", "Canonical model collection uses baseline-native-default", "Controlled optional generation parameters: none", "Local artifacts remain preliminary, uncalibrated, and not public"],
     note: [publicEvidenceCopy("collectionBoundary", "en"), publicEvidenceCopy("collectionBoundary", "zh-CN")],
@@ -106,6 +112,8 @@ const PRINTED = execFileSync(process.execPath, [join(REPO, "dist/src/cli/tutorbe
 const RESULTS = PRINTED.map((l) => /^(PASS|FAIL)\s+(\S+) — (.+)$/u.exec(l)).filter(Boolean);
 const SUMMARY = PRINTED.filter((l) => /^(Completed|Passed demo cases|Failed demo cases|Errors): /u.test(l));
 if (RESULTS.length !== 4 || SUMMARY.length !== 4 || !PRINTED.some((l) => /intentionally weak/u.test(l))) throw new Error("run: the Quickstart prints something else now, check the slip");
+/** one command: long ones break before an option, never inside it (.op), and each stands as a line of its own (.ln), its line break inside it */
+const typed = (rows) => rows.map((row, i) => `<span class="ln">${esc(row).replace("shuangyan123/tutorbench.git", "shuangyan123/<wbr>tutorbench.git").replace(/ (--[a-z-]+(?: (?!--)\S+)?)/gu, ' <span class="op">$1</span>')}${i < rows.length - 1 ? "\n" : ""}</span>`).join("");
 const pairOf = (v) => (Array.isArray(v) ? biE(v[0], v[1]) : biE(v));
 const pairP = (tag, cls, v) => (Array.isArray(v) ? biPE(tag, cls, v[0], v[1]) : biPE(tag, cls, v));
 function releaseBoundary() {
@@ -159,6 +167,48 @@ for (const guide of Object.values(GUIDE)) {
   const [file, anchor] = guide.split("#"), text = readFileSync(join(REPO, file), "utf8");
   if (anchor && ![...text.matchAll(/^#+ (.+)$/gmu)].some(([, h]) => h.toLowerCase().replace(/[^\w\s-]/gu, "").replace(/\s+/gu, "-") === anchor)) throw new Error(`run: ${file} has no section #${anchor} any more`);
 }
+const plain = (html) => html.split(/<[^>]*>/u).join("");
+/** what the adapter posts for one public case, taken from a run made while this page is built, and a scripted reply to it */
+async function wire(id) {
+  let sent;
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (d) => { body += d; });
+    request.on("end", () => { sent = JSON.parse(body); response.setHeader("Content-Type", "application/json"); response.end(JSON.stringify({ text: REPLIES[id] })); });
+  });
+  await new Promise((up) => { server.listen(0, "127.0.0.1", up); });
+  await promisify(execFile)(process.execPath, [join(REPO, "dist/src/cli/tutorbench.js"), "run", "--http", `http://127.0.0.1:${server.address().port}/respond`, "--case", id, "--output", join(mkdtempSync(join(tmpdir(), "run-page-")), "result.json")]);
+  server.close();
+  if (!sent?.currentStudentMessage || !REPLIES[id]) throw new Error(`run: nothing was sent for ${id}`);
+  if (/evaluator|groundTruth|rubric|disclosurePolicy/iu.test(JSON.stringify(sent))) throw new Error("run: the request holds something only the evaluator may see");
+  // a Tutor is told what its student misunderstands, but the public files leave that out: show a case that has nothing of the kind
+  if (sent.studentState.misconceptions.length > 0) throw new Error(`run: ${id} names a misconception, which the public files leave out`);
+  return { sent, answer: { text: REPLIES[id] } };
+}
+const WIRE = { en: await wire("hint-only-linear-equation-001"), zh: await wire("hint-only-linear-equation-001-zh-CN") };
+/** JSON as it goes over the line, a line for each field; long texts hang under their own start */
+function json(value) {
+  const flat = (text) => text.replace(/\[\s+((?:"(?:[^"\\]|\\.)*",?\s*)+)\]/gu, (all, items) => `[${items.trim().replace(/,\s+/gu, ", ")}]`);
+  return flat(JSON.stringify(value, null, 2)).split("\n").map((l, i, all) => {
+    const [, pad, key, rest] = /^( *)("[^"]+": )?(.*)$/u.exec(l);
+    return `<span class="ln" style="--in:${pad.length}">${pad}${key ? `<i>${esc(key)}</i>` : ""}${esc(rest)}${i < all.length - 1 ? "\n" : ""}</span>`;
+  }).join("");
+}
+function onTheLine() {
+  const block = (what) => `<pre class="en" tabindex="0"><code>${json(WIRE.en[what])}</code></pre><pre class="zh" lang="zh-CN" tabindex="0"><code>${json(WIRE.zh[what])}</code></pre>`;
+  // to paste into whatever a team tries its own address with
+  const copy = `<button type="button" class="rn-all" data-copy-from="wire-sent" ${attr2("aria-label", "Copy the request", "复制这段请求")}>${COPY}</button>`;
+  return `<figure class="rn-out rn-wire" aria-labelledby="run-wire-title">
+          <figcaption id="run-wire-title">${bi("What it sends,<br>what you answer", "发来什么，<br>回什么")}</figcaption>
+          <div>
+            <h4>${bi("The request, POST /respond", "请求，POST /respond")}${copy}</h4>
+            <div id="wire-sent">${block("sent")}</div>
+            <h4>${bi("Your Tutor’s answer", "你的 Tutor 的回答")}</h4>
+            ${block("answer")}
+          </div>
+          ${biP("p", "", "This is one public case as it goes over the line. The right answer and the marking rules stay behind; your Tutor never gets them.", "这是一个公开案例真正发出去的样子。正确答案和评分规则留在这边，你的 Tutor 看不到。")}
+        </figure>`;
+}
 function panel(p, i) {
   const pkg = p.id === "quickstart" ? `
         <details class="cf-file rn-pkg" id="published-quickstart">
@@ -166,10 +216,10 @@ function panel(p, i) {
           ${biPE("p", "", "Historical CLI with Quickstart; Tutor Health requires the Node 24 repository.")}
           <pre tabindex="0"><code>npm install tutor-benchmark@0.1.0\nnpx --no-install tutorbench quickstart</code></pre>
         </details>` : "";
-  const all = p.steps.length > 1 ? `<button class="rn-all" type="button" data-copy-run="all"><span class="en" data-copy-label>Copy every step</span><span class="zh" lang="zh-CN" data-copy-label>复制全部步骤</span></button>` : "";
+  const all = p.id === "quickstart" ? `<button class="rn-all" type="button" data-copy-run="all"><span class="en" data-copy-label>Copy every step</span><span class="zh" lang="zh-CN" data-copy-label>复制全部步骤</span></button>` : "";
   return `<section class="rn-panel" data-run-panel="${p.id}" role="tabpanel" id="run-panel-${p.id}" aria-labelledby="run-tab-${p.id}"${i === 0 ? "" : " hidden"}>
-        <div class="rn-paper">
-          <ol>${p.steps.map(([en, zh, rows], k) => `<li><b class="rn-no" aria-hidden="true">${k + 1}</b><div><p>${bi(en, zh)}</p><pre tabindex="0"><code>${rows.map(esc).join("\n").replace("shuangyan123/tutorbench.git", "shuangyan123/<wbr>tutorbench.git")}</code></pre></div><button type="button" data-copy-run ${attr2("aria-label", `Copy step ${k + 1}: ${en}`, `复制第 ${k + 1} 步：${zh}`)}>${COPY}</button></li>`).join("")}</ol>
+        <div class="rn-paper">${p.id === "quickstart" ? "" : biP("p", "rn-after", `From the folder where you ran the <a href="#quickstart">Quickstart</a>.`, `在跑过 <a href="#quickstart">Quickstart</a> 的那个文件夹里运行。`)}
+          <ol>${p.steps.map(([en, zh, rows], k) => `<li><b class="rn-no" aria-hidden="true">${k + 1}</b><div><p>${bi(en, zh)}</p><pre tabindex="0"><code>${typed(rows)}</code></pre></div><button type="button" data-copy-run ${attr2("aria-label", `Copy step ${k + 1}: ${plain(en)}`, `复制第 ${k + 1} 步：${plain(zh)}`)}>${COPY}</button></li>`).join("")}</ol>
           ${all}
         </div>
         <div class="rn-say">
@@ -178,7 +228,7 @@ function panel(p, i) {
           ${p.facts.length ? `<ul>${p.facts.map((f) => `<li>${pairOf(f)}</li>`).join("")}</ul>` : ""}
           ${pairP("p", "rn-note", p.note)}
           <p class="rn-guide"><a class="text-link" href="${repo(GUIDE[p.id])}" rel="noreferrer">${bi("Read the full guide", "读完整说明")} ${OUT_ARROW}</a></p>
-        </div>${p.id === "quickstart" ? printed() : ""}${pkg}
+        </div>${p.id === "quickstart" ? printed() : p.id === "external-tutor" ? onTheLine() : ""}${pkg}
       </section>`;
 }
 
@@ -190,7 +240,6 @@ function console_() {
         ${PANELS.map((p, i) => `<button type="button" role="tab" id="run-tab-${p.id}" aria-controls="run-panel-${p.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-run-tab="${p.id}">${biE(p.label)}</button>`).join("\n        ")}
       </div>
       ${PANELS.map(panel).join("\n      ")}
-      <p class="visually-hidden" role="status" data-run-said></p>
     </div>`;
 }
 
@@ -379,7 +428,7 @@ function docsPage() {
       ${Object.entries(CATS).map(indexGroup).join("\n      ")}
       <aside class="dc-note">${biP("p", "", `A file opens on GitHub, and it is the authority for contracts, commands and status. If this page and a file disagree, the file is right. <a href="${GITHUB}" rel="noreferrer">The whole repository</a>`, `文件会在 GitHub 打开，契约、命令和状态都以文件为准。这一页和文件说得不一样时，文件是对的。<a href="${GITHUB}" rel="noreferrer">整个仓库</a>`)}</aside>
     </div>
-    <p class="dc-empty" data-doc-empty role="status" hidden>${biE("No documentation matches this search and category.")}</p>
+    <div class="dc-empty" data-doc-empty hidden>${biPE("p", "", "No documentation matches this search and category.").replace("<p", `<p role="status"`)}<button type="button" class="text-link" data-doc-wider></button></div>
   </section>
 
   <section class="wrap dc-sec" id="quickstart" aria-labelledby="quickstart-title">

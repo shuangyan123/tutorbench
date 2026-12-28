@@ -207,6 +207,15 @@ function aboutPage() {
   // the questions the live About page publishes as FAQPage data (src/site/faq.ts), one source
   const faqZh = siteFaq(benchmark, "zh-CN");
   const faqPairs = siteFaq(benchmark, "en").map((entry, i) => [entry, faqZh[i]]);
+  // where an answer goes on, by a word of its question
+  const faqOn = [
+    [/measure/u, "../methodology/index.html", "Read the method", "读方法论"],
+    [/results/u, "../leaderboard/index.html", "Open the results page", "打开结果页"],
+    [/case set/u, "../data/index.html#take", "Take the cases with you", "带走这套案例"],
+    [/run it/u, "../run/index.html", "Run it yourself", "自己跑一遍"],
+  ];
+  const goesOn = ({ question }) => faqOn.filter(([word]) => word.test(question)).map(([, href, en, zh]) => `<p class="ab-on"><a class="text-link" href="${href}">${bi(en, zh)} ${ARROW}</a></p>`).join("");
+  if (faqPairs.filter(([en]) => goesOn(en)).length !== faqOn.length) throw new Error("about: a question changed, look at where its answer goes on");
   const body = `<main id="main" class="ab">
   <header class="ab-head">
     <h1 class="essay-title" id="about-title">${bi(`A model can know <br>the answer <em>without being <br>a good tutor.</em>`, `<span class="nw">模型可以知道答案</span><br><em>${esc(Z("without being"))}<wbr>${esc(Z("a good tutor.")).replace(" ", "&nbsp;")}</em>`)}</h1>
@@ -276,7 +285,7 @@ function aboutPage() {
   <section class="wrap ab-asked" id="questions" aria-labelledby="about-faq-title">
     <h2 class="kicker" id="about-faq-title">${bi("Questions, answered", "常见问题")}</h2>
     <div class="ab-faq">
-      ${faqPairs.map(([en, zh]) => `<article><h3>${bi(esc(en.question), unbroken(zh.question))}</h3>${biP("p", "", unbroken(en.answer), unbroken(zh.answer))}</article>`).join("\n      ")}
+      ${faqPairs.map(([en, zh]) => `<article><h3>${bi(esc(en.question), unbroken(zh.question))}</h3><div>${biP("p", "", unbroken(en.answer), unbroken(zh.answer))}${goesOn(en)}</div></article>`).join("\n      ")}
     </div>
     <div class="ab-yours">
       <h2 class="zh-keep">${bi("And your question?", "那么，你的问题呢？")}</h2>

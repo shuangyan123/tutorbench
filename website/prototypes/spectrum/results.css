@@ -297,3 +297,10 @@
   .rs-table thead th img { width: 16pt; height: 16pt; }
   .rs-swipe { display: none; }
 }
+/* on paper the drum stands still, the table keeps inside the sheet, and the glass keeps clear of its label */
+@media print {
+  .tr-pic > :not(img:first-child), .tr-pic > img ~ * { display: none !important; }
+  .rs-guide > div { break-inside: avoid; }
+  .rs-table.rs-table.rs-table thead th { font-size: 7.5pt; white-space: normal; overflow-wrap: normal; padding-right: 4pt; }
+  .rs-table.rs-table.rs-table tbody td { font-size: 6.5pt; padding-right: 4pt; }
+}

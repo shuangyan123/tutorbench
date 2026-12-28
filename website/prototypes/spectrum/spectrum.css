@@ -80,6 +80,8 @@
   --bar-h: 60px; --bar-edge: var(--bar-h);   /* the bar, and where its lower edge stands: 0 while it is away */
   color-scheme: only light;   /* a light magazine: browsers that darken pages on their own (Android Chrome's auto dark) leave it as designed */
 }
+/* the same grain with twice the points, for a large sharp screen; a phone keeps the light one */
+@media (min-resolution: 1.5dppx) and (min-width: 961px) { :root { --paper: url(assets/light/paper-2x.webp) 0 0 / 300px 300px, #f7f8fc; } }
 /* the earlier glass beads, kept for comparison: #beads */
 :root.beads {
   --bead0: url(assets/beads/bead-0.webp); --bead1: url(assets/beads/bead-1.webp); --bead2: url(assets/beads/bead-2.webp);
@@ -159,6 +161,8 @@ a[href^="http"]:not(:has(svg, img)):not(.share-item)::after { content: "\00a0↗
 .ax a[href^="http"]::after { content: none; }
 /* selected text: ink on a pale tint of the section's own color, not the system's bright blue */
 ::selection { background: #b4bde6; background: color-mix(in srgb, var(--lead, var(--c3)) 30%, #eef1fa); color: var(--ink); }
+/* the words a link names in its address ("#:~:text="), from the site's search or an outside one */
+::target-text { background: rgba(255, 255, 255, .92); color: var(--ink); text-decoration: underline 2px; text-decoration-color: var(--lead, var(--c3)); text-underline-offset: .28em; }
 /* a tap shows the site's own pressed state instead of the system's grey flash */
 html { -webkit-tap-highlight-color: transparent; }
 @media (hover: none) { a:active, button:active, summary:active { opacity: .66; } }
@@ -335,7 +339,7 @@ html.menu-open, html.menu-open body { overflow: hidden; overscroll-behavior: non
 .srch-sheet { padding-block: clamp(20px, 3vw, 36px) clamp(28px, 4vw, 48px); }
 .srch-label { display: block; margin: 0 0 6px; }
 .srch-row { display: flex; align-items: end; gap: 16px; border-bottom: var(--rule-2); }
-.srch-row input { flex: 1; min-width: 0; height: auto; padding: 4px 0 10px; border: 0; background: none; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(28px, 3.4vw, 44px); line-height: 1.15; color: var(--ink); }
+.srch-row input { flex: 1; min-width: 0; height: auto; padding: 0 0 2px; border: 0; background: none; font-family: var(--f-display); font-weight: var(--serif-w, 500); font-size: clamp(28px, 3.4vw, 44px); line-height: 1.45; color: var(--ink); }
 .srch-row input::placeholder { color: var(--ink-3); font-style: italic; }
 :root[data-lang="zh"] .srch-row input::placeholder { font-style: normal; }
 .srch-row input:focus { outline: none; }
@@ -685,6 +689,7 @@ a:hover :is(.kicker, .nx-k) kbd { color: var(--ink); border-color: currentColor;
 /* the "#" follows its heading's size but never under 12 px, and is a 24 × 24 target */
 .h-link { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; padding: 0 2px; font: 400 max(.5em, 12px)/1 var(--f-mono); color: var(--ink-3); vertical-align: middle; opacity: 0; transition: opacity .2s; }
 .h-link[data-copied], .h-link:focus-visible { opacity: 1; }
+.no > .h-link { font-size: clamp(12px, .32em, 22px); letter-spacing: 0; }
 
 /* Windows high contrast (forced colours): shadows and tinted glass disappear there, so focus, the
    chosen language and every chosen option are drawn with the system's own colours and lines */
@@ -707,24 +712,39 @@ a:hover :is(.kicker, .nx-k) kbd { color: var(--ink); border-color: currentColor;
 @media (hover: none) { .h-link { opacity: .35; } }
 
 /* ---------------------------------------------------------------- print
-   An essay, the Charter or a case prints as black text on white paper: no bar, menu, light or
-   controls, and a link in the text shows where it goes. */
+   The paper edition: black text on white paper, no bar, menu, light or controls. The sheet has margins of its own, with the
+   page's address, the licence and the sheet's number under the text (the publish step writes each page's address in,
+   src/cli/spectrum-site.ts), so the site's own footer stays away. What is folded on the screen lies open; a heading stays
+   with what it names. */
+@page {
+  margin: 17mm 16mm 20mm;
+  @bottom-left { content: "teachometry.com/"; width: 68%; font: 8pt/1.4 "Roboto", system-ui, sans-serif; color: #555; vertical-align: top; padding-top: 6mm; }
+  @bottom-right { content: "© Teachometry, CC BY 4.0 \2003 " counter(page) " / " counter(pages); width: 32%; font: 8pt/1.4 "Roboto", system-ui, sans-serif; color: #555; vertical-align: top; padding-top: 6mm; }
+}
 @media print {
-  :root { --bg: #fff; --ink: #000; --ink-2: #111; --ink-3: #333; }
+  html { font-size: 87.5% !important; scroll-behavior: auto; }
+  :root { --bg: #fff; --ink: #000; --ink-2: #111; --ink-3: #333; --gutter: 0px; --bar-h: 0px; }
   html, body { background: #fff !important; color: #000; }
-  body::before, .bar, .menu, .skip, .foot-grid, .foot-top, .essay-share, .essay-toc, .read-line,
+  body::before, .bar, .menu, .skip, .foot, .essay-share, .essay-toc, .read-line,
   .ch-index, .essay-nav, [data-share], .hero-hint { display: none !important; }
-  main { padding-top: 0 !important; }
+  main { padding-block: 0 !important; }
+  :is(main, main > :last-child, main > :last-child > :last-child) { margin-bottom: 0 !important; padding-bottom: 0 !important; border-bottom: 0; }   /* the air under the last words is not worth a sheet */
   body::after, .copied, .essay-nav kbd, .nx kbd { display: none !important; }
   [data-rise] { opacity: 1 !important; }
   img[data-dev] { filter: none !important; animation: none !important; }
   * { box-shadow: none !important; text-shadow: none !important; }
   .essay-text a[href^="http"]::after, .ch-text a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .8em; overflow-wrap: anywhere; }
-  h1, h2, h3 { break-after: avoid; }
-  figure, blockquote, tr, img { break-inside: avoid; }
-  /* controls are for the screen: copy, "#", fold-all and search buttons, and the Archive's side column */
-  button, .h-link, .ax-part-link, .cite-copy, .ax-all, .ax-deep-side, .search-btn, [data-search-open] { display: none !important; }
+  h1, h2, h3, h4, summary, .kicker { break-after: avoid; }
+  h1, h2, h3, h4, figure, blockquote, tr, img, li, dd { break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  .notes-list, .essay-text .sources .notes-list { columns: auto; }   /* a single column over two sheets loses the notes on the second */
+  .notes-list a { padding-block: 0; }
+  details::details-content { display: block !important; content-visibility: visible !important; block-size: auto !important; overflow: visible !important; opacity: 1 !important; }
+  /* controls are for the screen: buttons that lead on, copy, "#", fold-all and search buttons, and the Archive's side column */
+  button, .cta, .h-link, .ax-part-link, .cite-copy, .ax-all, .ax-deep-side, .search-btn, [data-search-open] { display: none !important; }
   .ax-deep-grid { display: block !important; }
+  .cx-actions:not(:has(.text-link)), .ev-tabs { display: none; }
+  .fr, .sp, sup { break-inside: avoid; }
   /* an essay starts on its first page: the cover shrinks beside the title instead of taking a page */
   .essay-head { min-height: 0 !important; padding-block: 0 12pt !important; }
   .essay-head .essay-grid { display: block !important; }
