@@ -298,4 +298,5 @@
 
   order();
   update({ quiet: true });
+  results.setAttribute("data-live", "");   // from here on the script says which cards show (cases.css)
 })();

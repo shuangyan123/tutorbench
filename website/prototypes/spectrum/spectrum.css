@@ -618,6 +618,8 @@ img[data-dev="in"] { animation: develop 1.25s cubic-bezier(.35, .1, .25, 1) both
 /* titles break between words: the published Chinese pages mark the places (breakChineseTitles in
    src/cli/spectrum-site.ts), and nothing else in a title breaks unless a piece is longer than its line */
 html[data-route-lang="zh"] :is(h1, h2, h3, h4, .cf-q, .cx-msg, .ax-finding, .jx-say, .jx-title, .jx-ex, .essay-dek, .ab-quote, .pull, .ax-pull, .ch-first, .pp-line, .qd-q, .hd-q, .ls-name, .mr-said, .wk-price, .d-turn, .m-deck, .t, .zh-keep) { word-break: keep-all; overflow-wrap: anywhere; }
+/* a title of two or three parts breaks where they meet, in every browser: each part is a box that goes to the next line whole (partsOfTitle) */
+zh-part { display: inline-block; text-indent: 0; text-decoration: inherit; }
 /* and so do short lines: the publish step marks where a caption, a label or a card may break (breakShortChinese) */
 html[data-route-lang="zh"] :has(> wbr) { word-break: keep-all; overflow-wrap: anywhere; }
 html[data-route-lang="zh"] :is(td, th):has(wbr), html[data-route-lang="zh"] :is(td, th) :has(> wbr) { overflow-wrap: break-word; }   /* a column is at least as wide as its longest phrase */
@@ -660,6 +662,11 @@ pre, .tbl-wrap { scrollbar-width: thin; scrollbar-color: rgba(43, 35, 80, .3) tr
 .nav a { padding-block: 5px; margin-block: -5px; }   /* 32px */
 .wordmark { display: inline-flex; align-items: center; min-height: 44px; }
 .text-link { padding-top: 7px; margin-top: -7px; }
+/* under a finger the short links answer about 40 px of height, not only their one line; nothing on the page moves */
+@media (pointer: coarse) {
+  :is(.text-link, .ax-more, .ax-open, .cf-both, .rn-all, .ch-show, .cx-scope button, .ch-ledger dd a) { position: relative; }
+  :is(.text-link, .ax-more, .ax-open, .cf-both, .rn-all, .ch-show, .cx-scope button, .ch-ledger dd a)::before { content: ""; position: absolute; inset: -7px -4px; }
+}
 .notes-list a, .essay-meta a.issue { padding-block: 5px; }
 
 /* phones: no small label under 11px (the desktop sizes stay as they are; the home page's own start at 12) */
@@ -700,7 +707,10 @@ a:hover :is(.kicker, .nx-k) kbd { color: var(--ink); border-color: currentColor;
   :root[data-lang="zh"] .lang-opt[data-opt="zh"], :root[data-lang="en"] .lang-opt[data-opt="en"],
   [aria-pressed="true"], [aria-current="page"], [aria-selected="true"] { text-decoration: underline 2px; text-underline-offset: 3px; }
   .lang-opt { opacity: 1; }
+  .wk-title em { background: Canvas; }
 }
+/* the name in the bar is a dark drawing: on a dark system colour it is drawn light */
+@media (forced-colors: active) and (prefers-color-scheme: dark) { .wordmark img { filter: brightness(0) invert(1); } }
 /* a reader who asks for more contrast gets darker hairlines and secondary text, and solid sheets; one
    who asks for less transparency gets the sheets solid too */
 @media (prefers-contrast: more) { :root { --ink-2: #14161d; --ink-3: #262a36; --hair: rgba(14, 15, 20, .5); --hair-2: rgba(14, 15, 20, .72); --lead-line: currentColor; } }

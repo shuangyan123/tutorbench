@@ -792,7 +792,9 @@ ${p.sources ? "        " + sources(p.sources) : ""}
 const FOCUS = { "chalk.webp": 64, "compass.webp": 54, "doorbells.webp": 56, "eraser.webp": 62, "hooks.webp": 28, "hourglass.webp": 48, "ladder.webp": 46, "lens.webp": 44, "musicbox.webp": 42, "piano.webp": 38, "podium.webp": 60, "pool.webp": 46, "stones.webp": 72, "timeclock.webp": 42, "vine.webp": 32 };
 /** the size a title is set at, in hundredths of the window's width: the longer it is, the smaller */
 const titleSize = (length, steps, sizes) => sizes[steps.filter((n) => length > n).length];
-const titleStyle = (p) => `--en:${titleSize(p.title.length, [30, 46, 60], [6.6, 5.5, 4.6, 4])};--zh:${titleSize(zhWords(Z(p.title)), [10, 16, 22], [6, 5, 4.2, 3.6])}`;
+// a short title in quotation marks is a hair too long for one line at the largest size: it stays on one, a little smaller
+const zhSize = (title) => { const size = titleSize(zhWords(title), [10, 16, 22], [6, 5, 4.2, 3.6]); return size === 6 && title.startsWith("“") ? 5.5 : size; };
+const titleStyle = (p) => `--en:${titleSize(p.title.length, [30, 46, 60], [6.6, 5.5, 4.6, 4])};--zh:${zhSize(Z(p.title))}`;
 
 // a cover's 440px-wide copy, for the small plates (the contents list, the essay on the same subject)
 // (declared with function: used by the figures above as well) the large copy, for 4K and high-density screens

@@ -220,6 +220,12 @@
   .tr-open { grid-template-columns: minmax(0, 1fr); }
   .tr-pic { min-height: 0; aspect-ratio: 76 / 70; }
   .tr-open-t { padding: 26px var(--gutter) 0; }
+  /* a phone held sideways keeps the desk's two columns: the title stands beside the pen, on the first screen */
+  @media (max-height: 500px) and (min-aspect-ratio: 16/10) {
+    .tr-open { grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
+    .tr-pic { aspect-ratio: auto; min-height: calc(100svh - var(--bar-h) - 56px); }
+    .tr-open-t { padding: 18px var(--gutter) 18px 28px; }
+  }
   /* the paper hangs down the left edge of the page and the pen passes a station at each name */
   .tr-strip { --pen-0: 14%; --pen-1: 59%; --wide: clamp(76px, 20vw, 150px); display: grid; grid-template-columns: var(--wide) minmax(0, 1fr); }
   .tr-paper { display: none; }
@@ -259,7 +265,7 @@
 }
 
 /* ---- 简体中文 */
-:root[data-lang="zh"] .rs-title { font-weight: 600; font-size: var(--d6); line-height: 1.16; letter-spacing: 0; }
+:root[data-lang="zh"] .rs-title { max-width: 7.8em; font-weight: 600; font-size: var(--d6); line-height: 1.16; letter-spacing: 0; }
 :root[data-lang="zh"] :is(.rs-dek, .rs-none) { font-size: clamp(16px, 1.15vw, 18px); line-height: 1.85; font-style: normal; }
 :root[data-lang="zh"] :is(.rs-env-cap, .rs-swipe, .rs-state) { font-style: normal; font-size: 14px; }
 :root[data-lang="zh"] .rs-slip h2 { font-weight: 600; font-size: var(--d1); line-height: 1.4; }
