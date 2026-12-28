@@ -5,8 +5,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, MOTION, commonCut, sampleOn, shelfBook, openFromSpine, DOS, GLASS, M, SEEN, calm, renderRail, svg, catEntry, catWhen, catalogueNow, clear, code, colon, el, eligWord, fmtInt, goChapter,
-  goWarnings, leadTitle, openDossier, render, scaleWord, setView, st, statusWord, systemWord, t, tOr, when, capital */
+/* global $, calm, capital, catalogueNow, catEntry, catWhen, clear, code, colon, commonCut, DEMO, DOS, el, eligWord, fmtInt,
+  GLASS, goChapter, goWarnings, leadTitle, M, MOTION, openDossier, openFromSpine, render, renderRail, sampleOn, scaleWord,
+  SEEN, setView, shelfBook, st, statusWord, svg, systemWord, t, tOr, when, yearIn */
 /* exported deskHour, deskLight, setDeskLight, tryDeskLight, deskNow, deskWaiting, renderDesk */
 
 const DESK_SHOWN = 12;
@@ -267,9 +268,10 @@ function deskLine(x, words, onOpen, chapter) {
   li.addEventListener("click", ev => { if (ev.target.closest("button, a") || String(window.getSelection() || "")) return; onOpen(li); });
   return li;
 }
-// A day with its hour; a narrow line keeps the day alone, but for today and yesterday.
+// A day with its hour; a narrow line keeps the day alone, but for today and yesterday, and so does a day long past, which has its year.
 function dayHour(iso) {
   const s = catWhen(iso), cut = s.search(/[, ]+\d\d:\d\d$/u);
+  if (cut > 0 && yearIn(iso)) return s.slice(0, cut);
   return cut > 0 && /\d/u.test(s.slice(0, cut)) ? [s.slice(0, cut), el("span", { class: "desk-hour", text: s.slice(cut) })] : s;
 }
 // One dot for a case that was run, black where it ended in an error: thirteen of thirteen looks like what it is.

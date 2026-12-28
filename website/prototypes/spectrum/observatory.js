@@ -36,15 +36,28 @@
     return lean;
   }
   function plant(d) { return { n: d.n, kind: d.k, levels: d.h, leaks: new Set(d.x), left: !!d.left, seed: d.s }; }
-  /* one plant on one canvas of w by h: its foot at x, y; k is the size of its parts, step the length of one turn */
+  /* one plant on one canvas of w by h: its foot at x, y; k is the size of its parts, step the length of one turn.
+     A plant that stands on no line was cut (o.cut): it shows the cut, and its shadow falls on below its foot. */
   function paint(canvas, d, o) {
-    var size = Math.min(3, window.devicePixelRatio || 1) * (o.sharp || 1), W = Math.round(o.w * size), H = Math.round(o.h * size), out = canvas.getContext("2d"), g = sheet.getContext("2d");
-    canvas.width = sheet.width = W; canvas.height = sheet.height = H; canvas.style.width = o.w + "px"; canvas.style.height = o.h + "px";
+    var h = o.h + (o.cut ? Math.ceil(o.k * .4) : 0), size = Math.min(3, window.devicePixelRatio || 1) * (o.sharp || 1), W = Math.round(o.w * size), H = Math.round(h * size), out = canvas.getContext("2d"), g = sheet.getContext("2d");
+    canvas.width = sheet.width = W; canvas.height = sheet.height = H; canvas.style.width = o.w + "px"; canvas.style.height = h + "px";
     g.setTransform(size, 0, 0, size, 0, 0); g.imageSmoothingQuality = "high";
     var at = glass.draw(g, d, { x: o.x, y: o.y, step: o.step, k: o.k, dpr: size, seed: d.seed, lean: o.lean || 0, grow: o.grow, alpha: d.kind === "needs_review" ? .8 : 1 });
+    if (o.cut && at && at[1]) cutStem(g, at, o.k);
     out.setTransform(size, 0, 0, size, 0, 0);
-    if (o.over) o.over(out, at);
-    else { glass.shade(out, sheet, o.w, o.h, o.k * .42, o.k * .16, .3); out.drawImage(sheet, 0, 0, o.w, o.h); }
+    if (o.over) o.over(out, at, h);
+    else { glass.shade(out, sheet, o.w, h, o.k * .42, o.k * .16, .3); out.drawImage(sheet, 0, 0, o.w, h); }
+  }
+  // the end of a cut stem: taken off at a slant, as scissors do it, with the pale inside to be seen
+  function cutStem(g, at, k) {
+    var x = at[0].x, y = at[0].y, r = k * .0385, slant = .62, light;
+    g.save(); g.translate(x, y - r * 1.1); g.rotate(at[1].a);
+    g.globalCompositeOperation = "destination-out"; g.beginPath(); g.moveTo(-k, k * slant); g.lineTo(k, -k * slant); g.lineTo(k, k); g.lineTo(-k, k); g.fill();
+    g.globalCompositeOperation = "source-over"; g.rotate(-Math.atan(slant));
+    light = g.createLinearGradient(-r, 0, r, 0); light.addColorStop(0, "#dfe7c2"); light.addColorStop(.55, "#cbd8a8"); light.addColorStop(1, "#a6ba7e");
+    g.beginPath(); g.ellipse(0, 0, r * 1.17, r * .46, 0, 0, Math.PI * 2); g.fillStyle = "#8ba566"; g.fill();
+    g.beginPath(); g.ellipse(0, 0, r * .98, r * .33, 0, 0, Math.PI * 2); g.fillStyle = light; g.fill();
+    g.restore();
   }
   function canvasOf(box) { var c = box.querySelector("canvas"); if (!c) { c = document.createElement("canvas"); c.setAttribute("aria-hidden", "true"); box.appendChild(c); } return c; }
   /* a small plant stands on the foot of its box and leans out of it on both sides */
@@ -85,7 +98,7 @@
     (function frame(now) {
       from = from || now || 0;
       var u = grow && !calm.matches ? Math.min(1, ((now || from) - from) / 760) : 1;
-      paint(c, d, { w: w + 2 * wide, h: h, x: x + wide, y: h - foot, step: step, k: k, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
+      paint(c, d, { w: w + 2 * wide, h: h, x: x + wide, y: h - foot, step: step, k: k, cut: true, grow: u === 1 ? 1 : 1 - Math.pow(1 - u, 2) });
       if (u < 1) c.growing = requestAnimationFrame(frame);
     })(grow ? window.performance.now() : 0);
   }
@@ -241,7 +254,7 @@
     if (!glass || !glass.isReady() || !keyBox.parentNode.offsetWidth) return;
     var raw = JSON.parse(keyBox.getAttribute("data-key-plant")), d = plant(raw), w = keyBox.parentNode.offsetWidth, h = parseFloat(getComputedStyle(keyBox.parentNode).height), U = unit(), room4 = h - 40 * U, foot = h - 26 * U;
     var k = Math.min(w * .26, room4 / (d.n * .5 + 1.5)), step = Math.min(k * .8, (room4 - k * 1.4) / d.n), u = calm.matches || !lit ? 1 : Math.min(1, (window.performance.now() - litFrom) / 240);
-    paint(keyBox, d, { w: w, h: h, x: w * .44, y: foot, step: step, k: k, grow: grown, over: function (out, at) {
+    paint(keyBox, d, { w: w, h: h, x: w * .44, y: foot, step: step, k: k, cut: true, grow: grown, over: function (out, at, h) {
       keyAt = { at: at, k: k, d: d };
       out.globalAlpha = lit ? 1 - .66 * u : 1;
       glass.shade(out, sheet, w, h, k * .42, k * .16, lit ? .3 * (1 - u) : .3); out.globalAlpha = lit ? 1 - .66 * u : 1; out.drawImage(sheet, 0, 0, w, h);

@@ -19,7 +19,7 @@
 //   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global allNotes, casePicks, document, Event, File, GLASS, HEADS, kindOf, loadFiles, loadSampleScripts, openRun, paintPlant, render, ROOM, SEEN, setTimeout, setView, st, Storage, views, window */
+/* global allNotes, casePicks, document, Event, File, getComputedStyle, GLASS, HEADS, kindOf, loadFiles, loadSampleScripts, openRun, paintPlant, render, ROOM, SEEN, setTimeout, setView, st, Storage, textBox, views, window */
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -1102,7 +1102,7 @@ test("a thread along a provider's line takes every bottle back to that day; the 
     await h.eval("document.querySelector('.qchart').focus(); true");
     for (let i = 0; i < 3; i++) await h.key("ArrowLeft");
     const then = await now(), words = await h.eval("[document.querySelector('.thread').hidden, document.querySelector('.thread-n').textContent, document.querySelector('.qchart').getAttribute('aria-valuetext')]");
-    assert.equal(words[0], false); assert.equal(words[1], words[2]); assert.match(words[1], /^1 Dec · \$[\d.]+ left$/u);
+    assert.equal(words[0], false); assert.equal(words[1], words[2]); assert.match(words[1], /^1 Dec(?: 2026)? · \$[\d.]+ left$/u);
     // Every bottle against the model's own line, three days back.
     assert.deepEqual(await h.eval(`(() => { const q = quotaView(), at = q.asOf - 3 * 86400000; return q.providers.filter(p => p.state !== "none").map(p => { const x = p.line.filter(l => l.t <= at).at(-1); return [p.id, x ? Math.max(0, Math.min(1, x.v / p.baseUsd)).toFixed(4) : "0.0000"]; }).sort((a, b) => a[0].localeCompare(b[0])); })()`),
       then.filter(x => x[1] !== "").map(x => [x[0], x[1]]).sort((a, b) => a[0].localeCompare(b[0])));
@@ -2014,6 +2014,8 @@ test("two windows on the same data keep each other's notes, picks and marks, and
     await write(other, "from the second window"); await until(other, "allNotes().length === 2", "the second note to be kept beside it");
     assert.deepEqual(await kept(h.page), ["from the first window", "from the second window"]);
     await h.eval("document.getElementById('case-toggle').click(); SEEN.set('run:' + openRunId, true); true");
+    // A browser hands what one window keeps to the next a moment later; nobody presses in two windows in the same one.
+    await until(other, "Object.values(casePicks()).flat().length === 1 && SEEN.has('run:' + RUNS.order[0])", "the first window's pick and mark to be heard of in the other");
     await other.evaluate("document.getElementById('case-toggle').click(); SEEN.set('run:' + openRunId, true); true");
     for (const page of [h.page, other]) await until(page, "Object.values(casePicks()).flat().length === 2 && RUNS.order.slice(0, 2).every(id => SEEN.has('run:' + id))", "both picks and both marks in each window");
     // The button beside a conversation says what the other window did to it.
@@ -2050,5 +2052,45 @@ test("a finger reads what a mouse rests on: a tap opens the words over the thing
     const why = "[...document.querySelectorAll('.rules-read li.fail .rule-why')].map(n => n.textContent)";
     const said = await h.eval(why);
     assert.ok(said.length && said.every(x => x.startsWith("Synthetic review: the learner says")), said.join(" | "));
+  });
+});
+
+test("New Year's Day changes no date; a day more than ten months back carries its year, and has the room for it", async () => {
+  await withPage({ width: 1920, height: 970, lang: "zh" }, async h => {
+    await h.sample();
+    const today = day => h.page.call(day => {
+      const D = globalThis.trueDate || (globalThis.trueDate = Date), now = D.parse(day);
+      globalThis.Date = class extends D { constructor(...of) { if (of.length) super(...of); else super(now); } static now() { return now; } };
+    }, day);
+    const words = view => h.page.call(view => {
+      setView(view); render();
+      const over = [...document.querySelectorAll(".desk-when, .cs-meta, .cat-mo, td.when")].filter(e => {
+        const r = document.createRange(); r.selectNodeContents(e); const at = r.getBoundingClientRect(), next = e.nextElementSibling && e.nextElementSibling.getBoundingClientRect();
+        return e.matches(".desk-when") ? !!(next && next.top < at.bottom && next.bottom > at.top && next.left < at.right && next.right > at.left && next.width > 0 && !e.nextElementSibling.matches(".desk-ch")) : e.scrollWidth > e.clientWidth + 1;
+      }).map(e => e.className + ": " + e.textContent.trim());
+      return [document.querySelector("main").innerText.match(/20\d\d年/gu)?.length || 0, over];
+    }, view);
+    for (const day of ["2026-12-28T10:00:00Z", "2027-01-02T10:00:00Z", "2027-06-30T10:00:00Z"]) {
+      await today(day);
+      for (const view of ["desk", "catalogue", "checks", "runs"]) assert.deepEqual(await words(view), [0, []], day + " " + view);
+    }
+    await today("2028-03-01T10:00:00Z");
+    for (const view of ["desk", "catalogue", "checks", "runs"]) {
+      const [years, over] = await words(view);
+      assert.ok(years > 0, view); assert.deepEqual(over, [], view);
+    }
+  });
+});
+
+test("words written from the right are read from the right, code inside them from the left", async () => {
+  await withPage({ width: 1920, height: 970 }, async h => {
+    await h.sample();
+    const [arabic, latin] = await h.page.call(() => [
+      "\u0645\u0627 \u0647\u0648 \u0623\u0648\u0644 \u0631\u0642\u0645\u061f\n\n- `range(5)`\n- \u0641\u0643\u0631\n\n```python\nprint(1)\n```", "What is the first number?\n\n- `range(5)`"].map(text => {
+      const box = textBox(text, false); document.querySelector("main").append(box);
+      const dir = q => getComputedStyle(box.querySelector(q)).direction, out = [getComputedStyle(box).direction, dir("ul"), dir(".said-code"), box.querySelector(".said-pre") && dir(".said-pre")]; box.remove(); return out;
+    }));
+    assert.deepEqual(arabic, ["rtl", "rtl", "ltr", "ltr"]);
+    assert.deepEqual(latin, ["ltr", "ltr", "ltr", null]);
   });
 });

@@ -825,12 +825,13 @@ function slideFade(n) {
 function slideHint(n, kind) {
   if (slideSeen.has(kind) || calm() || !window.matchMedia("(pointer: coarse)").matches || n.scrollLeft > 1 || slideFade(n) < 40) return;
   slideSeen.add(kind);
-  const t0 = window.performance.now(), snap = n.style.scrollSnapType; let stop = false;
+  const t0 = window.performance.now(), snap = n.style.scrollSnapType; let stop = false, at = n.scrollLeft;
   const end = () => { stop = true; n.style.scrollSnapType = snap; };
   n.style.scrollSnapType = "none"; n.addEventListener("pointerdown", end, { once: true }); n.addEventListener("touchstart", end, { once: true, passive: true });
   window.requestAnimationFrame(function step(now) {
     if (stop || !n.isConnected) return;
-    const q = Math.min(1, Math.max(0, now - t0 - 260) / 1100); n.scrollLeft = Math.round(34 * Math.sin(Math.PI * q ** .72) ** 1.4);
+    if (Math.abs(n.scrollLeft - at) > 2) { end(); return; }     // moved by someone else: it is theirs
+    const q = Math.min(1, Math.max(0, now - t0 - 260) / 1100); n.scrollLeft = at = Math.round(34 * Math.sin(Math.PI * q ** .72) ** 1.4);
     if (q < 1) window.requestAnimationFrame(step); else end();
   });
 }

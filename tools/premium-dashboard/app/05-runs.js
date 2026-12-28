@@ -2,9 +2,11 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global WALL, plateNo, $, nextSort, slideRows, sortHead, topsOf, GLASS, M, calm, catWhen, clear, code, colon, el, flowerMark, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
-  leadTitle, mark, openRun, openRunId, renderRail, render, saveFile, secs, specimen, specimenData, st, studentData, studentSpecimen,
-  syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField, answerLine, answerRuns, cardName, renderTutorPage, tutorName, askText, briefText, select, plainSaid, saidBody */
+/* global $, answerLine, answerRuns, askText, briefText, calm, cardName, catWhen, clear, code, colon, el, flowerMark,
+  fmtInt, GLASS, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort, leadTitle, M, mark, nextSort, openRun,
+  openRunId, plainSaid, plateNo, render, renderRail, renderTutorPage, saidBody, saveFile, secs, select, slideRows, sortHead,
+  specimen, specimenData, st, studentData, studentSpecimen, syncHash, t, topsOf, tOr, tutorName, usd, views, WALL,
+  whenShort, whoOf, whyText, wireField, yearIn */
 /* exported notesElsewhere, NOTES_KEY, noteUi, textBox, timelineSection */
 
 // ---------- notes ----------
@@ -368,7 +370,7 @@ const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.d
 // spots: places in the text marked already (what the judges quoted).
 const textBox = (text, light, spots = []) => {
   const query = drawerQuery(), { set, nodes } = saidBody(text, { light, marks: [...spots, ...(query && !query.empty ? M.hitRanges(String(text ?? ""), query).map(([a, b]) => ({ a, b, cls: spots.length ? "found" : "" })) : [])] });
-  return el("div", { class: "text" + (set ? " set" : "") }, nodes);
+  return el("div", { class: "text" + (set ? " set" : ""), dir: "auto" }, nodes);     // words written from the right keep their own order
 };
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
 // Its sheet reaches a little over the line's two rules (spill). On a narrower sheet the plants come smaller, so the columns after them stay in sight.
@@ -399,7 +401,7 @@ const drawBeds = () => { const size = bedSize(); bedsWidth = size.w; bedsDrawn.f
 window.addEventListener("resize", () => { if (bedsWidth && bedSize().w !== bedsWidth) drawBeds(); });
 // A day is written once: over its batch, or at the first line of it; after that the lines say the hour only.
 const runTime = (iso, how) => { const at = new Date(iso); return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", how); };
-const runDay = iso => runTime(iso, { year: new Date(iso).getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric" }) || "—", runClock = iso => runTime(iso, { hour: "2-digit", minute: "2-digit" });
+const runDay = iso => runTime(iso, { year: yearIn(iso), month: "short", day: "numeric" }) || "—", runClock = iso => runTime(iso, { hour: "2-digit", minute: "2-digit" });
 function renderRunsOnly() { clear($("runs")); renderRuns(views()); if (st.wall) { glassFields($("runs")); sayWallSize(); } }
 // ---------- a look at the conversation pointed at ----------
 // Beside the list stands its plant, larger, and how it began: the first three things said in it. It follows the pointer
@@ -429,7 +431,7 @@ function drawPeek(pane, v, row) {
   const open = pane.go || (() => openRun(r.runId, false, null, pane.stands ? { ...pane.stands(), seed } : null));
   clear(pane).append(el("button", { type: "button", class: "peek-plant", tabindex: "-1", "aria-label": t("peekOpen"), onclick: open }, c),
     el("div", { class: "peek-words" }, el("p", { class: "peek-what" }, mark(v), el("span", { class: "peek-turns" }, d.n ? t("turnsN", { n: r.end.tutorTurns }) : code(r.end.reason))),
-      said.map(l => el("div", { class: "peek-line by-" + l.role }, el("span", { class: "peek-who", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("p", { text: plainSaid(l) }))),
+      said.map(l => el("div", { class: "peek-line by-" + l.role }, el("span", { class: "peek-who", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("p", { dir: "auto", text: plainSaid(l) }))),
       el("button", { type: "button", class: "btn-quiet peek-open", tabindex: "-1", onclick: open }, t("peekOpen"))));
   pane.classList.add("on");
   if (row && window.getComputedStyle(pane).position === "fixed") { const q = row.getBoundingClientRect(); pane.style.top = Math.max(84, Math.min(window.innerHeight - pane.offsetHeight - 20, q.top + q.height / 2 - pane.offsetHeight / 2)) + "px"; } else pane.style.top = "";
@@ -607,6 +609,7 @@ function renderRuns(vs) {
     const open = () => openRun(r.runId, false, hit ? { attempt: hit.attempt, n: hit.role === "student" ? hit.n : null, turn: hit.role === "tutor" ? hit.turn : null } : null);
     const asks = v.state === "needs_review" || (rf.spot && isSpot(v)), why = asks ? briefText(v) : whyText(v);
     const noteN = notesOf(r.runId).length, today = runDay(r.createdAt), sameDay = today === day || (!how && batches.size > 1 && runDay(batches.get(group).from) === runDay(batches.get(group).to));
+    const far = !sameDay && !!yearIn(r.createdAt);     // a day long past has its year under it, where the hour stands
     day = today;
     const again = sameOf(v) === same, nth = tries.get(sameOf(v)) > 1 ? t("tryN", { n: r.repeat.index }) : "";
     same = sameOf(v);
@@ -624,10 +627,10 @@ function renderRuns(vs) {
       el("td", { class: "card" }, el("span", { text: cardName(r.card.id) }), v.olderCard ? el("span", { class: "older", text: "v" + r.card.version + " · " + t("olderCard") }) : null),
       el("td", { class: "lang" }, again && nth ? null : el("span", null, langWord(r.card.lang), nth ? el("span", { class: "lang-sep", text: t("listComma") }) : null), nth ? el("span", { class: "nth", text: nth }) : null),
       el("td", { class: "muted end", text: code(r.end.reason) }),
-      el("td", { class: "muted when", "data-tip": sameDay ? catWhen(r.createdAt) : null }, sameDay ? null : el("span", { class: "when-day", text: today + " " }), runClock(r.createdAt))));
+      el("td", { class: "muted when", "data-tip": sameDay || far ? catWhen(r.createdAt) : null }, sameDay ? null : el("span", { class: "when-day" + (far ? " far" : ""), text: far ? runTime(r.createdAt, { month: "short", day: "numeric" }) + "\n" + runTime(r.createdAt, { year: "numeric" }) : today + " " }), far ? null : runClock(r.createdAt))));
     // Where the words were found, across the whole row; clicking it opens the conversation there too.
     if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: span },
-      el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit, query), query))))));
+      el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text", dir: "auto" }, marked(snippet(hit, query), query))))));
   }
   const pane = el("aside", { class: "peek", id: "runs-peek", "aria-label": t("peekLabel") });
   box.append(el("div", { class: "runs-body", onpointerleave: () => { if (window.getComputedStyle(pane).position === "fixed") peekAt(null); } }, el("div", { class: "scroll-x" }, el("table", { class: "runs" + (how ? " sorted" : "") + (oneWho ? " one-who" : "") + (reasonsLead(rf) ? " reasons" : "") }, el("thead", null, el("tr", null, head.map((h, i) => {

@@ -121,10 +121,13 @@ const usd = x => (x == null ? "—" : "$" + (x < 1 ? x.toFixed(4) : x.toFixed(2)
 const usdSet = x => { if (typeof x !== "number") return "—"; const [whole, part = ""] = String(Number(x.toFixed(6))).split("."); return "$" + whole + "." + part.padEnd(2, "0"); };
 const usdDiff = x => (x == null ? "—" : (x < 0 ? "−" : "+") + usd(Math.abs(x)));
 const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "medium" }); } catch { return String(iso); } };
+// A date carries its year where one could take it for another: more than ten months back, or two ahead. By the calendar alone
+// every date of the last weeks would gain a year on New Year's Day, and a column its width with it.
+const yearIn = at => { const days = (Date.now() - new Date(at)) / 86400000; return days > 300 || days < -60 ? "numeric" : undefined; };
 // One of a thing: "1 tutor", where the line's words are written for several. Chinese has one form.
 const ONES = /\b1 ((?:other|more|scored|case) )?(batch(?=es\b)|tutor|card|case|language|position|conversation|override|evaluation|version|group|record|dimension|plan|judge|item|file|message|note|probe|turn|call|line|error)(?:e?s)\b/gu;
 const oneOf = text => (st.lang === "en" ? text.replace(ONES, "1 $1$2") : text);
-// A time as one says it: today and yesterday by name, another year's day with its year, to the minute. The second stands in the
+// A time as one says it: today and yesterday by name, a day long past with its year, to the minute. The second stands in the
 // hover (timed), where a line has room for one.
 const whenShort = iso => {
   const at = new Date(iso);
@@ -132,7 +135,7 @@ const whenShort = iso => {
   const loc = st.lang === "zh" ? "zh-CN" : "en-GB", now = new Date(), clock = at.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const ago = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(at.getFullYear(), at.getMonth(), at.getDate())) / 86400000);
   if (ago === 0 || ago === 1) return t(ago ? "timeYesterday" : "timeToday", { t: clock });
-  const day = at.toLocaleDateString(loc, { year: at.getFullYear() === now.getFullYear() ? undefined : "numeric", month: "short", day: "numeric" });
+  const day = at.toLocaleDateString(loc, { year: yearIn(at), month: "short", day: "numeric" });
   return day + (st.lang === "zh" ? " " : ", ") + clock;
 };
 const timeEl = iso => el("span", timed(iso));

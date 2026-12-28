@@ -3,8 +3,8 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, afterReview, batchIll, ciBar, clear, code, colon, CX, dimName, el, flowerMark, foreignFolders, GLASS, isEval,
-  judgeName, keyExchange, kindOf, langWord, M, openRun, pct, plateHead, render, secs, setView, sortRows, st, svg, t,
-  tutorKeys, usd, views, whyText, rateSays, plainSaid, saidBody, saidLong, SAID */
+  judgeName, keyExchange, kindOf, langWord, M, openRun, pct, plainSaid, plateHead, rateSays, render, SAID, saidBody,
+  saidLong, secs, setView, sortRows, st, svg, t, tutorKeys, usd, views, whyText, yearIn */
 /* exported answerAgreement, answerBatches, answerBoard, answerCalibration, answerCards, answerCatalogue, answerCompare, answerJudges, answerLine, answerProbes, answerRuns, answerTrends, answerValue, cardName, layTurns, renderTurns, renderTutorPage, sampleMark, tutorName, leakQuotes, leakSpots */
 
 // ---------- names ----------
@@ -174,7 +174,7 @@ function answerProbes(pv) {
 // The catalogue: the newest on file, and how many stopped halfway.
 function answerCatalogue(entries) {
   const dated = entries.filter(e => e.at).sort((a, b) => String(b.at).localeCompare(String(a.at))), k = entries.filter(e => e.status.stopped).length;
-  const day = dated.length ? new Date(dated[0].at).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "long", day: "numeric" }) : "";
+  const day = dated.length ? new Date(dated[0].at).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: yearIn(dated[0].at), month: "long", day: "numeric" }) : "";
   return [dated.length ? sayIt("ansCat", { d: day, b: cardName(dated[0].batchId || dated[0].title || dated[0].id) }) : null, k ? t(k === 1 ? "ansCatStoppedOne" : "ansCatStopped", { k }) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ") || null;
 }
 // The conversations listed: how many pass, and what goes wrong most in the rest.
@@ -338,7 +338,7 @@ const leakSpots = v => new Map(M.failureEvidence(v).filter(e => e.kind === "leak
 function leakQuotes(e, panel) {
   // Of a long reply what was quoted is enough here: the whole of it stands in the conversation.
   const { text, list, marks } = quotedIn(e), one = list.length === 1 && !!list[0].at, { set, nodes } = saidBody(text, { near: true, marks });
-  const said = el("blockquote", { class: set ? "set" : null }, nodes);
+  const said = el("blockquote", { class: set ? "set" : null, dir: "auto" }, nodes);
   const lines = list.map(({ s, qs }) => {
     const all = qs.length > 1 && qs.length === panel, h = [...new Set(qs.map(q => q.helpLevel))].join(st.lang === "zh" ? "、" : ", ");
     const who = t(all ? "quoteAll" : one ? "quoteOne" : "judgeQuote", { j: qs.map(q => judgeName(q.judgeId)).join(st.lang === "zh" ? "、" : ", "), n: allJudges(qs.length), h });

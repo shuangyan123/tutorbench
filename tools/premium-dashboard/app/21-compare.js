@@ -12,9 +12,11 @@
 // repeat, and never grants research eligibility or a causal reading. Calibration and probe batches are compared in
 // app/07 (unchanged).
 "use strict";
-/* global backUp, plateNo, kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
-  collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
-  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField, answerCompare, answerLine, cardName, tutorName, leakQuotes, leakSpots, kindLabel, setView */
+/* global $, answerCompare, answerLine, backUp, byCard, cardName, catalogueNow, cellButton, cellPick, ciText, clear, code,
+  collectInstruments, colon, DROPS, dropTabs, el, focusCell, judgeEl, judgeName, kindLabel, kindOf, langShort, leakQuotes,
+  leakSpots, load, loadSample, M, mark, openRun, PAGE_BASE, pct, plateHead, plateNo, promptName, relayout, render, select,
+  setView, shortHash, specimen, st, steady, svg, t, textBox, tOr, tutorName, VERDICT_ORDER, verdictMark, whyText, wireField,
+  yearIn */
 /* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, cmpTake, renderCompare, foldRest, sideStrip */
 
 const CX = globalThis.ObservatoryCompare;
@@ -38,7 +40,7 @@ const listJoin = xs => xs.join(st.lang === "zh" ? "、" : ", ");
 const signed = d => (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(Math.round(d * 100));
 // A contract dimension by the page's word for it, else its id as the contract writes it.
 const dimName = id => tOr("cmpDim_" + id, tOr("part_" + id, id));
-const dayOf = iso => { try { return new Date(iso).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric" }); } catch { return String(iso).slice(0, 10); } };
+const dayOf = iso => { try { return new Date(iso).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: yearIn(iso), month: "short", day: "numeric" }); } catch { return String(iso).slice(0, 10); } };
 const daySpan = g => dayOf(g.firstAt) + (g.firstAt.slice(0, 10) !== g.lastAt.slice(0, 10) ? "–" + dayOf(g.lastAt) : "");
 // A run id short enough for a list: "run-" and its first 12 characters after it.
 const cmpRunId = id => String(id).replace(/^(run-)?(.{12}).*$/u, "$1$2");

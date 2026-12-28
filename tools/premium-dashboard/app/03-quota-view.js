@@ -2,7 +2,8 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global barSlip, foldRest, $, sortable, colon, el, plateHead, render, setView, st, svg, t, tOr, when, whenShort, fmtInt, railMark */
+/* global $, barSlip, colon, el, fmtInt, foldRest, plateHead, railMark, render, setView, sortable, st, svg, t, tOr, when,
+  whenShort, yearIn */
 /* exported quotaChip, renderQuota */
 
 // ---------- Quota ----------
@@ -13,7 +14,7 @@ const money = x => (x == null ? "—" : (x < -0.005 ? "−$" : "$") + Math.abs(x
 const moneySigned = x => (x == null ? "—" : (x < -0.005 ? "−" : x > 0.005 ? "+" : "") + "$" + Math.abs(x).toFixed(2));
 const nativeMoney = (x, cur) => (x == null ? "—" : (x < -0.005 ? "−" : "") + (cur === "CNY" ? "¥" : cur === "EUR" ? "€" : "$") + Math.abs(x).toFixed(2));
 const pname = id => { const p = globalThis.PremiumQuota.providerOf(id); return p ? p.name : id; };
-const dayText = ms => new Date(ms).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric" });
+const dayText = ms => new Date(ms).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: yearIn(ms), month: "short", day: "numeric" });
 const listText = xs => xs.join(st.lang === "zh" ? "、" : ", ");
 const pctWord = x => Math.max(0, Math.round(x * 100)) + "%";
 const qErr = e => tOr("qErr_" + e, e);
