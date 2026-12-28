@@ -28,6 +28,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 import { writeDemo } from "./demo-page.mjs";
 import { createWorkbench } from "./workbench-server.mjs";
 
@@ -78,19 +79,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
       page,
       eval: expr => page.evaluate(expr),
       call: (fn, ...args) => page.call(fn, ...args),
-      click: async selector => {
-        const r = await page.call(s => {
-          const n = document.querySelector(s);
-          if (!n) return null;
-          n.scrollIntoView({ block: "center" });
-          const b = n.getBoundingClientRect();
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, selector);
-        assert.ok(r, "on the page: " + selector);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(150);
-      },
+      click: selector => pressOn(page, selector, { after: 150 }),
       until: async (fn, label, args = [], tries = 100) => {
         for (let i = 0; i < tries; i++) { if (await page.call(fn, ...args)) return; await sleep(100); }
         assert.fail("waited for " + label);

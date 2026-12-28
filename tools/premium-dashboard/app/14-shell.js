@@ -7,8 +7,8 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global render, $, calm, deskLight, setDeskLight, tryDeskLight, AbortController, catEntry, openDossier, spineMark, systemWord, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
-  folderLine, langName, quotaChip, railMode, relayout, setView, st, svg, t, turnChapter, wbApi, wbCopy, workbenchAvailable, sampleOn */
-/* exported barSlip, nameCut, crossMark, keyOfView, railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
+  folderLine, langName, quotaChip, railMode, relayout, setView, st, svg, t, turnChapter, wbApi, wbCopy, workbenchAvailable, sampleOn, CSS */
+/* exported BACKS, backUp, barSlip, nameCut, crossMark, keyOfView, railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
 // ---------- the rail ----------
 // The views, grouped by what a person is doing: running an evaluation, reading its results, checking the instruments
@@ -107,7 +107,6 @@ function renderRail(vs) {
   const sub = list.querySelector(".rail-sub");
   if (sub && open) { sub.setAttribute("aria-label", t("dosChapters", { e: open.title })); sub.querySelector(".rail-sub-name").textContent = open.title; }
   railTips();
-  placeTab(true);
 }
 // The open view's tab is one slip of paper that glides along the rail to the view (or the chapter) chosen next.
 const TAB = { n: el("span", { class: "rail-mark", "aria-hidden": "true" }), at: null };
@@ -163,14 +162,16 @@ function railCount(n) {
   try { return new Intl.NumberFormat(st.lang === "zh" ? "zh-CN" : "en", st.lang === "zh" ? { notation: "compact", maximumSignificantDigits: 3 } : { notation: "compact", maximumFractionDigits: 0 }).format(n); } catch { return String(n); }
 }
 // Folded, the rail shows marks alone: each names its view on hover and focus (its name stays for screen readers). Full,
-// the names are on screen, so no hover repeats them.
+// the names are on screen, so no hover repeats them; in a low window a dossier's chapters are their numbers alone (index.html).
+const RAIL_LOW = window.matchMedia("(max-height: 1139px)");
 function railTips() {
-  const folded = document.documentElement.getAttribute("data-rail") === "compact";
+  const form = document.documentElement.getAttribute("data-rail"), folded = form === "compact", low = form !== "drawer" && RAIL_LOW.matches;
   for (const b of document.querySelectorAll("#rail .rail-item, #rail .rail-tool, #rail .rail-ch")) {
     const word = b.querySelector(".label, .word"), no = b.querySelector(".no");
-    if (word && (folded || word.offsetWidth < 2)) b.setAttribute("data-tip", (no ? no.textContent + " · " : "") + word.textContent + (b.dataset.view && keyOfView(b.dataset.view) ? "　" + keyOfView(b.dataset.view) : "")); else b.removeAttribute("data-tip");
+    if (word && (folded || (no && low))) b.setAttribute("data-tip", (no ? no.textContent + " · " : "") + word.textContent + (b.dataset.view && keyOfView(b.dataset.view) ? "　" + keyOfView(b.dataset.view) : "")); else b.removeAttribute("data-tip");
   }
 }
+try { RAIL_LOW.addEventListener("change", railTips); } catch { /* an old browser: told anew with the next view */ }
 // A view chosen in the rail. The open view again: back to its top.
 function railGo(view) {
   const drawer = navIsOpen();
@@ -218,9 +219,10 @@ function activeFilters() {
 }
 // The data that is open and its state, at every scroll position: what it is (synthetic or a folder), how much, whether
 // filters narrow it, whether a link waits for other data, and how many kinds of problem were found reading it.
+let statusRaw = "";
 function renderStatus() {
   if (shutBar) shutBar(false);
-  const box = clear($("source")), d = st.dataset;
+  const box = el("p"), d = st.dataset;
   let short = null, kind = "none", text = t("statusNone");
   if (st.reading) { kind = "loading"; text = t("readingFolder", { name: st.reading.name, n: fmtInt(st.reading.files) }); }
   else if (!d && st.sampleLoading === true) { kind = "loading"; text = t("demoLoading"); }
@@ -254,28 +256,49 @@ function renderStatus() {
   if (quota) box.append(quota);
   const filters = d ? activeFilters() : [];
   if (filters.length) box.append(el("button", { type: "button", class: "st-chip", "data-tip": t("statusFilteredTip", { f: filters.join(" · ") }), onclick: goFilters }, t("statusFiltered")));
-  document.documentElement.style.setProperty("--head-data", JSON.stringify(text));
-  fitStatus();
+  HEADS.data = text;
+  // The same words as before stay as they stand: nothing to measure again.
+  const raw = box.innerHTML;
+  if (raw === statusRaw) return;
+  statusRaw = raw;
+  $("source").replaceChildren(...box.childNodes);
+  barOne();
+  if (!statusSize) { fitStatus(); return; }
+  statusSize.disconnect(); statusSize.observe($("source")); // measured once more, when the page is laid out for the next frame
+}
+// The drawer's bar is one line (look.css) while there is no more to say than the data's name and how many quota
+// reminders there are. So opening the sample or a folder does not push the page down; only the narrowest phones need the second for the reminder.
+function barOne() {
+  const n = $("source").children;
+  document.documentElement.classList.toggle("bar-one", n.length === 1 || (n.length === 2 && n[1].classList.contains("quota") && window.innerWidth >= 360));
 }
 // A full bar: the source keeps a few words and the less serious chips step aside whole (never cut, never focusable
 // while unseen); what they say is also at the top of the view. The most serious chip always stays.
 function fitStatus() {
   const box = $("source"), src = box.querySelector(".st-src"), chips = [...box.querySelectorAll(".st-chip")];
   if (!src) return;
+  barOne();
   for (const c of chips) { c.hidden = false; c.removeAttribute("data-say"); }
+  src.classList.remove("mark");
   const full = () => box.scrollWidth > box.clientWidth + 1 || src.clientWidth < 96;
   const quota = chips.find(c => c.classList.contains("quota"));
   const quiet = chips.filter(c => !c.classList.contains("trouble") && !c.classList.contains("stays"));
-  // The quota's alert has three lengths: it says less before anything is hidden, and is itself the last to go.
+  // The quota's alert has four lengths: it says less before anything is hidden, and is itself the last to go.
   if (quota && full()) quota.setAttribute("data-say", "m");
   for (let i = quiet.length - 1; i >= 0 && full(); i--) quiet[i].hidden = true;
   if (quota && full()) quota.setAttribute("data-say", "s");
   if (quota && full() && chips.some(c => c !== quota && !c.hidden)) quota.hidden = true;
+  // On a phone's one line the data's name is its mark before the quota's words go, and the quota its own mark and the number after that.
+  const one = document.documentElement.classList.contains("bar-one") && !!quota;
+  if (one && full()) { src.classList.add("mark"); if (box.scrollWidth > box.clientWidth) quota.setAttribute("data-say", "x"); }
   // Cut short, the source line keeps its full words as a hover; whole, it needs none.
-  const words = src.firstChild;
-  if (words && words.scrollWidth > words.clientWidth + 1) src.setAttribute("data-tip", words.textContent); else src.removeAttribute("data-tip");
+  const words = src.firstChild, cut = !!words && words.scrollWidth > words.clientWidth + 1;
+  if (cut) src.setAttribute("data-tip", words.textContent); else src.removeAttribute("data-tip");
+  // Beside a long name on a phone the sample is its mark alone rather than half a word; a folder's name still says something cut.
+  if (cut && !one && document.documentElement.classList.contains("bar-one")) src.classList.toggle("mark", src.classList.contains("sample") || words.clientWidth < 56);
 }
-if (window.ResizeObserver) new window.ResizeObserver(() => fitStatus()).observe($("source"));
+const statusSize = window.ResizeObserver ? new window.ResizeObserver(() => fitStatus()) : null;
+if (statusSize) statusSize.observe($("source"));
 function goWarnings() {
   const w = $("warnings");
   if (w.hidden) return;
@@ -334,30 +357,30 @@ function renderShell(y) {
   // A dossier's page is its chapter; the dossier itself is named at the top of the chapter and in the tab's title.
   const name = dos ? chapterName(st.dossier.ch) : t(VIEW_WORD[view] || "title");
   SHELL.restored = false;
-  // What the page has no notes for takes no room, and that before a kept place is measured against its height.
-  notesShown();
-  if (SHELL.reset) { SHELL.reset = false; SHELL.memo.clear(); window.scrollTo(0, 0); }
-  else if (SHELL.shown && place !== SHELL.shown) {
-    SHELL.memo.set(SHELL.shown, { y, sig: SHELL.sig });
-    const kept = SHELL.memo.get(place), max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    if (kept && kept.y > 0 && kept.sig === scrollSig()) { window.scrollTo(0, Math.min(kept.y, max)); SHELL.restored = true; }
-    else window.scrollTo(0, 0);
-  }
-  SHELL.shown = place;
-  SHELL.sig = scrollSig();
+  // First all that is written, then all that is measured, so that the page is laid out once and not after every part.
   $("view-title").textContent = name;
   document.title = name + (dos ? " · " + dos.title : "") + " · " + BASE_TITLE;
-  // The running heads of a printed page (look.css, "on paper").
-  document.documentElement.style.setProperty("--head-view", JSON.stringify(t("title") + " · " + name + (dos ? " · " + dos.title : "")));
+  HEADS.view = t("title") + " · " + name + (dos ? " · " + dos.title : "");
   $("rail").setAttribute("aria-label", t("navLabel"));
   $("nav-close").setAttribute("aria-label", t("navClose"));
   renderStatus();
   renderRailFoot();
   renderFold();
+  // What the page has no notes for takes no room, and that before a kept place is measured against its height.
   notesShown();
+  if (SHELL.reset) { SHELL.reset = false; SHELL.memo.clear(); window.scrollTo(0, 0); }
+  else if (SHELL.shown && place !== SHELL.shown) {
+    SHELL.memo.set(SHELL.shown, { y, sig: SHELL.sig });
+    const kept = SHELL.memo.get(place);
+    if (kept && kept.y > 0 && kept.sig === scrollSig()) { window.scrollTo(0, Math.min(kept.y, Math.max(0, document.documentElement.scrollHeight - window.innerHeight))); SHELL.restored = true; }
+    else window.scrollTo(0, 0);
+  }
+  SHELL.shown = place;
+  SHELL.sig = scrollSig();
   findTitle();
-  onScrollNow();
   secRebuild();
+  placeTab(true);
+  onScrollNow();
 }
 // Draws a part of the page again without moving the page. find names what was pressed (it may be made anew): it stays where it
 // is on the screen, whatever opened or shut above it.
@@ -369,6 +392,17 @@ function steady(draw, find) {
   main.style.minHeight = "";
   const now = at();
   window.scrollTo(0, was === null || now === null ? y : window.scrollY + now - was);
+}
+// On a phone what only backs an answer up stands shut under its title until that is pressed (look.css, .backs); on a wider page,
+// and on paper, it is all there and the button is not. key: what it is remembered by, as long as the page is open.
+const BACKS = new Set();
+function backUp(key, head, rest) {
+  const on = () => BACKS.has(key), title = head.querySelector("h2, h3"), say = () => {
+    b.setAttribute("aria-expanded", String(on()));
+    for (const n of [head, ...rest]) n.classList.toggle("backs-off", !on());
+  };
+  const b = el("button", { type: "button", class: "backs-b", "aria-label": title.firstChild.textContent.trim(), onclick: () => { if (on()) BACKS.delete(key); else BACKS.add(key); say(); relayout(); } });
+  head.classList.add("backs"); head.append(b); say();
 }
 // The plate being read and how far into it, for the same place in the other language, whose plates have other heights.
 function readingAt() {
@@ -385,10 +419,19 @@ function readOnAt(at) {
 // A printed page is laid out at its own width: the plants find their places again on it, and once more on the screen after.
 // The browser counts its sheets before it says so, on what stands there then. So the rows take the paper's width already when it
 // is about to print, or rows as tall as the screen's would leave blank sheets at the end.
-const toPaper = on => { if (document.documentElement.classList.toggle("to-paper", on) || !on) { GLASS.press(on); relayout(); } };
+// The running heads of a printed page (look.css, "on paper") are written only then: on the root they would have every element
+// of the page read its style again at each change of view.
+const HEADS = { view: "", data: "" };
+const toPaper = on => {
+  if (on) for (const k of ["view", "data"]) document.documentElement.style.setProperty("--head-" + k, JSON.stringify(HEADS[k]));
+  if (document.documentElement.classList.toggle("to-paper", on) || !on) { GLASS.press(on); relayout(); }
+};
 window.addEventListener("beforeprint", () => toPaper(true));
 window.addEventListener("afterprint", () => toPaper(false));
-try { window.matchMedia("print").addEventListener("change", e => { document.documentElement.classList.remove("to-paper"); GLASS.press(e.matches); relayout(); }); } catch { /* an old browser prints what the screen shows */ }
+// Firefox prints a copy of the page as it stands now, at the window's width: there the paper's own width stays, and the plants
+// are set once more under the print rules.
+const COPIES = Boolean(window.CSS && CSS.supports("-moz-appearance", "none"));
+try { window.matchMedia("print").addEventListener("change", e => { if (COPIES) { if (e.matches) relayout(); return; } document.documentElement.classList.remove("to-paper"); GLASS.press(e.matches); relayout(); }); } catch { /* an old browser prints what the screen shows */ }
 let scrollLast = 0;
 // The view's name stands in the bar once the view's own large title has gone under it, not beside it.
 let bigTitle = null;
@@ -545,8 +588,10 @@ function secLabel(n) {
 }
 function secRebuild() {
   const nav = $("secnav"), list = $("secnav-list");
-  const nodes = secPlates();
-  const labels = nodes.map(secLabel);
+  const nodes = secPlates(), at = n => { const no = n.querySelector(".plate-no"); return Number(no ? no.dataset.no.split(".")[1] : 0) || 0; };
+  // A chapter's plates in the order of their numbers, which is the order they are read in.
+  if (st.view === "dossier") nodes.sort((a, b) => at(a) - at(b));
+  const labels = nodes.map(secLabel), rows = nodes.map(n => Math.round(n.getBoundingClientRect().top + window.scrollY)), bar = $("bar").offsetHeight;
   const tall = document.documentElement.scrollHeight > window.innerHeight * 1.5;
   const key = JSON.stringify([labels, st.lang]);
   const same = key === SEC.key && nodes.length === SEC.list.length && nodes.every((n, i) => SEC.list[i].node === n);
@@ -561,7 +606,7 @@ function secRebuild() {
   nav.hidden = false;
   if (same) return;
   SEC.key = key;
-  SEC.list = nodes.map((node, i) => ({ node, row: Math.round(node.getBoundingClientRect().top + window.scrollY), ...labels[i] }));
+  SEC.list = nodes.map((node, i) => ({ node, row: rows[i], ...labels[i] }));
   SEC.band = nodes.map(() => false);
   SEC.current = -1;
   SEC.pin = null;
@@ -572,13 +617,13 @@ function secRebuild() {
       el("span", { class: "lab", "aria-hidden": "true" }, s.no ? el("span", { class: "no", text: s.no }) : null, el("span", { text: s.name })),
       el("span", { class: "dash", "aria-hidden": "true" }))));
   });
-  secObserve();
+  secObserve(bar);
 }
-function secObserve() {
+function secObserve(bar = $("bar").offsetHeight) {
   if (SEC.io) SEC.io.disconnect();
   if (!SEC.list.length) return;
   if (!window.IntersectionObserver) { secSet(0); return; }
-  const bar = $("bar").offsetHeight, line = Math.round(bar + (window.innerHeight - bar) * SEC_EYE), below = Math.max(0, window.innerHeight - line - 1);
+  const line = Math.round(bar + (window.innerHeight - bar) * SEC_EYE), below = Math.max(0, window.innerHeight - line - 1);
   SEC.io = new window.IntersectionObserver(entries => {
     for (const e of entries) {
       if (e.target === SEC.end) SEC.atBottom = e.isIntersecting;
@@ -925,6 +970,8 @@ function closeKeys() {
   keysReturn = null;
 }
 $("keys").addEventListener("pointerdown", e => { if (!$("keys-card").contains(e.target)) closeKeys(); });
+// With Alt, Ctrl or ⌘ an arrow is the browser's own (Alt+← is Back): no plate takes it for a step along its row.
+window.addEventListener("keydown", e => { if ((e.altKey || e.ctrlKey || e.metaKey) && /^(?:Arrow|Page|Home$|End$)/u.test(e.key)) e.stopImmediatePropagation(); }, true);
 // The key that is pressed goes down on the card, too, and what it does follows a moment later.
 const KEY_NAMES = { "⌘": "meta", Ctrl: "control", Esc: "escape", "↵": "enter", "←": "arrowleft", "→": "arrowright", "↑": "arrowup", "↓": "arrowdown" }, KEY_DOWN_MS = 150;
 const cardKeys = key => [...$("keys-card").querySelectorAll("kbd")].filter(k => k.dataset.key === key.toLowerCase());

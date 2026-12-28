@@ -28,7 +28,7 @@ function intakeFiles(files) {
 function renderIntake() {
   const box = clear($("intake"));
   const x = st.intake;
-  box.hidden = !x || !st.dataset;
+  box.hidden = !x || (!st.dataset && !!x.tally.byClass.read);
   if (box.hidden) return;
   const n = x.tally.byClass, open = st.intakeOpen ?? intakeTrouble(x);
   box.classList.toggle("trouble", intakeTrouble(x));
@@ -53,8 +53,8 @@ function renderIntake() {
   }
   if (n.skipped) {
     row("skipped", [el("p", null, x.tally.reasons.map((r, i) => [i ? (st.lang === "zh" ? "；" : "; ") : "", t("inWhy_" + r.reason) + " " + r.n,
-      r.reason === "not-json" && x.tally.extensions.length ? el("span", { class: "faint", text: "（" + x.tally.extensions.slice(0, 6).map(e => e.ext + " " + e.n).join(" · ")
-        + (x.tally.extensions.length > 6 ? " …" : "") + "）" }) : null]).flat()), intakeFiles(of("skipped"))]);
+      r.reason === "not-json" && x.tally.extensions.length ? el("span", { class: "faint", text: (st.lang === "zh" ? "（" : " (") + x.tally.extensions.slice(0, 6).map(e => e.ext + " " + e.n).join(" · ")
+        + (x.tally.extensions.length > 6 ? " …" : "") + (st.lang === "zh" ? "）" : ")") }) : null]).flat()), intakeFiles(of("skipped"))]);
   }
   for (const cls of ["invalid", "duplicate", "conflict"]) if (n[cls]) row(cls, [el("p", { class: "small muted", text: t("inClsTip_" + cls) }), intakeFiles(of(cls))]);
   box.append(rows);

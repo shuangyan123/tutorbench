@@ -540,7 +540,7 @@
     ];
     if (holds(tier, "analysis")) lines.push(
       "- analysis.json: reliability, rule reasons by subject, what was not done / 可靠性、各受测对象的规则原因、未做项",
-      "- cells.csv: subject × case × language counts, " + nCells + " rows, no row per record / 受测对象 × 案例 × 语言的计数，" + nCells + " 行，没有逐条记录");
+      "- cells.csv: subject × case × language counts, " + nCells + " rows, no row per record / 受测对象 × 题目 × 语言的计数，" + nCells + " 行，没有逐条记录");
     if (tier === "case") lines.push(
       "- cases/: " + nCases + " conversations picked by hand, role and text only, each confirmed after reading / " + nCases + " 段手选对话，只有角色和正文，逐段读过并确认");
     lines.push("- SHA256SUMS.txt: SHA-256 of every other file / 其余文件的 SHA-256", "",

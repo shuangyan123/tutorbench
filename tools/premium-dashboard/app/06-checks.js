@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global calm, colon, nameCut, timed, usdColumn, plateNo, judgeEl, judgeShort, $, sortable, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
-  openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort, answerAgreement, answerBatches, answerJudges, answerLine, usdSet */
+  openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort, answerAgreement, answerBatches, answerJudges, answerLine, usdSet, usdShort, inWhole */
 /* exported renderOps */
 
 // ---------- Run checks ----------
@@ -25,8 +25,8 @@ function renderOps(vs) {
   const maxMin = Math.max(0, ...judges.map(j => (sum.byJudge[j] || {}).minority || 0));
   // Every judge is a drop of ink on a line that begins where all agree: the more often a judge stood alone, the further out.
   const away = (n, max, i) => el("div", { class: "away", style: "--at:" + (max > 0 ? n / max : 0).toFixed(4) }, el("i", { class: "blot", "aria-hidden": "true", style: `--d:19px;--i:${i % 6}` }), el("span", { class: "num", text: String(n) }));
-  const part = (no, kind, title, about) => [dossier ? null : plateNo(no, t("pk_" + kind)), h3(title, about)];
-  const left = el("div", { class: "block plate-part" }, part("I", "judges", t("judgesTitle")), answerLine(answerJudges(sum, judges)),
+  const part = (no, kind, title, about) => [plateNo(no, dossier ? null : t("pk_" + kind)), h3(title, about)];
+  const left = el("div", { class: "block plate-part" }, part("II", "judges", t("judgesTitle")), answerLine(answerJudges(sum, judges)),
     el("p", { class: "small muted", text: t("judgesSummary", { n: sum.total, runs: sum.runsWith }) + (maxMin > 0 ? " " + t("awayNote") : "") }),
     judges.length ? el("div", { class: "scroll-x" }, sortable(el("table", { class: "judges-table" },
       el("thead", null, el("tr", null, el("th", { text: t("judge") }), el("th", { class: "away-head", text: t("minority") }), el("th", { class: "num", text: t("ties") }), el("th", { class: "num", text: t("invalidOutputs") }))),
@@ -37,11 +37,14 @@ function renderOps(vs) {
   const rows = st.dataset.batches.filter(b => !dossier || b.batchId === st.f.batch).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const runCost = vs.reduce((n, v) => n + (M.costs(v.record).run || 0), 0);
   const reCost = vs.reduce((n, v) => n + M.costs(v.record).rescoring.reduce((m, x) => m + (x.usd || 0), 0), 0);
-  const right = el("div", { class: "block batches-block" + (dossier ? "" : " plate-part") }, part("II", "batches", t("batchesTitle")), dossier ? null : answerLine(answerBatches(rows, runCost + reCost)),
-    el("p", { class: "small muted", text: t("costLine", { cost: usd(runCost + reCost), re: usd(reCost) }) + (dossier ? "" : " " + t("batchesOpen")) + " " + t("ruleNote") }),
+  // What the lines below say each batch spent, added up; where a file leaves it out, what its conversations cost.
+  const own = rows.map(raw => M.batchInfo(raw).spentUsd), spent = own.every(x => x != null) ? own.reduce((n, x) => n + x, 0) : runCost + reCost;
+  const right = el("div", { class: "block batches-block plate-part" }, part("I", "batches", t(dossier ? "batchesTitleOne" : "batchesTitle")), dossier ? null : answerLine(answerBatches(rows, spent)),
+    el("p", { class: "small muted", text: t(reCost ? dossier ? "costLine" : "costLineRe" : dossier ? "costLineAll" : "costLineNone", { cost: usd(runCost + reCost), re: usd(reCost) }) + (dossier ? "" : " " + t("batchesOpen")) + " " + t("ruleNote") }),
     batchTable(rows));
   if (dossier) box.append(right);
-  else { box.append(el("div", { class: "cols" }, left), right); box.append(judgeAgreementBlock(M.judgeAgreement(vs))); }
+  // The page asks whether the runs hold: which finished comes first, then what the judges made of them.
+  else box.append(right, el("div", { class: "cols" }, left), judgeAgreementBlock(M.judgeAgreement(vs)));
 }
 
 // ---------- Run checks: the batch list (OBS-002 B1R-UX-08) ----------
@@ -131,18 +134,21 @@ function batchTable(list) {
     const own = of.map(raw => groups[rows.indexOf(raw)]), on = () => DAYS_OPEN.has(day);
     if (st.callsOpen && of.some(raw => raw.batchId === st.callsOpen)) DAYS_OPEN.add(day);
     const b = el("button", { type: "button", class: "day-open", "aria-controls": own.map(g => g.id).filter(Boolean).join(" ") || null, onclick: () => { if (on()) DAYS_OPEN.delete(day); else DAYS_OPEN.add(day); say(); if (on()) own.forEach((g, i) => { if (!calm()) g.animate([{ opacity: 0, transform: "translateY(-10px)" }, { opacity: 1, transform: "none" }], { duration: 260, delay: i * 30, easing: "ease-out", fill: "backwards" }); }); } },
-      el("span", { class: "bc-chev", "aria-hidden": "true" }), el("span", { class: "day-name", text: day }), el("span", { class: "day-of" }, el("span", { class: "day-count", text: t("dayCount", { n: of.length }) }), el("span", { class: "day-ids", text: of.map(raw => raw.batchId.slice(cut.length)).join(st.lang === "zh" ? "、" : ", ") })));
+      el("span", { class: "bc-chev", "aria-hidden": "true" }), el("span", { class: "day-name", text: day }), el("span", { class: "day-of" }, el("span", { class: "day-count", text: t("dayCount", { n: of.length }) }), el("span", { class: "day-ids" }, inWhole(of.map(raw => raw.batchId.slice(cut.length)).join(st.lang === "zh" ? "、" : ", ")))));
     const say = () => { b.setAttribute("aria-expanded", String(on())); own.forEach(g => g.classList.toggle("tucked", !on())); };
     say(); line(b, of.reduce((n, raw) => n + (M.batchInfo(raw).spentUsd || 0), 0), own[0]);
   }
-  const table = el("table", { class: "aligned batch-table bcalls-table" }, head, groups), place = () => { for (const [g, at] of heads) at.before(g); };
+  // One dossier's own line leaves out the columns it has nothing for, and so does a list no day divides.
+  const bare = heads.length ? "" : (list.some(raw => M.isCalibrationKind(raw.kind)) ? "" : " no-cls") + (list.every(raw => M.batchInfo(raw).status === "complete") ? " no-state" : "");
+  const table = el("table", { class: "aligned batch-table bcalls-table" + bare }, head, groups), place = () => { for (const [g, at] of heads) at.before(g); };
   place();
   return el("div", { class: "scroll-x" }, sortable(table, "batches", { units: () => groups.slice(), cell: { 4: 5 }, not: [6], laid: how => { if (!how) place(); } }));
 }
 
-// Each pair of judges, item by item: Cohen's kappa for the verdict and the five checks, Spearman's rho for the help level,
-// each with its plain agreement and count in the hover. The fuller the ring of ink, the better the two agree; one that
-// cannot be worked out is dashed. Pairs that never scored the same conversation are left out.
+// Each pair of judges, item by item: how often the two said the same (the figure, and how far the ring is drawn round), and in
+// ink how much of that is more than chance: Cohen's kappa for the verdict and the five checks, Spearman's rho for the help
+// level. Where nearly every answer is the same one, chance alone gives the agreement and the ring stays empty; one that cannot
+// be worked out has no ring. Pairs that never scored the same conversation are left out.
 function judgeAgreementBlock(ja) {
   const own = st.view !== "dossier", block = el("div", { class: "block agree-block" + (own ? " plate-part" : "") }, own ? plateNo("III", t("pk_agree")) : null, h3(t("jaTitle"), t("jaNote")), own ? answerLine(answerAgreement(ja)) : null);
   const pairs = ja.pairs.filter(p => p.runs).map(p => (byPanel(p.a, p.b) > 0 ? { ...p, a: p.b, b: p.a } : p)).sort((p, q) => byPanel(p.b, q.b) && (standIn(p.b) !== standIn(q.b)) ? byPanel(p.b, q.b) : byPanel(p.a, q.a) || byPanel(p.b, q.b));
@@ -150,7 +156,7 @@ function judgeAgreementBlock(ja) {
   const label = k => (k === "verdict" ? t("agree_verdict") : code(k));
   const pairName = p => judgeShort(p.a) + " · " + judgeShort(p.b);
   // A drop of ink in a ring: full agreement fills it (the area is the figure), agreement by chance leaves it empty.
-  const drop = (v, i) => el("span", { class: "ja-ring" + (v == null ? " none" : ""), "aria-hidden": "true" }, v > 0 ? el("i", { class: "blot", style: `--d:${Math.round(41 * Math.sqrt(Math.min(1, v)))}px;--i:${i % 6}` }) : null);
+  const drop = (v, i, share) => el("span", { class: "ja-ring" + (share == null ? " none" : ""), style: share == null ? null : `--s:${(share * 100).toFixed(1)}%`, "aria-hidden": "true" }, v > 0 ? el("i", { class: "blot", style: `--d:${Math.round(41 * Math.sqrt(Math.min(1, v)))}px;--i:${i % 6}` }) : null);
   const cell = (p, k) => {
     const x = p.items[k], name = pairName(p) + " · " + label(k);
     if (!x.n) return el("td", { class: "ja", "data-col": label(k), "data-tip": name + colon() + t("jaNever"), tabindex: "0", "aria-label": name + colon() + t("jaNever") }, drop(null, 0));
@@ -158,14 +164,25 @@ function judgeAgreementBlock(ja) {
     const tip = rho ? t("jaRhoTip", { p: name, r: kappaText(x.rho), a: x.agree, n: x.n, o: pct0(x.observed) })
       : t("jaKappaTip", { p: name, k: x.kappa == null ? t("agreeKappaNull") : kappaText(x.kappa), a: x.agree, n: x.n, o: pct0(x.observed), c: pct0(x.chance) });
     return el("td", { class: "ja", "data-col": label(k), "data-tip": tip, tabindex: "0", "aria-label": tip },
-      drop(v, k.length + p.a.length), el("span", { class: "ja-n", text: v == null ? "" : kappaText(v) }));
+      drop(v, k.length + p.a.length, x.observed), el("span", { class: "ja-n", text: pct0(x.observed) }));
   };
   const grid = el("table", { class: "ja-table" },
     el("thead", null, el("tr", null, el("th", { text: t("jaPair") }), el("th", { class: "num", text: t("jaRuns") }), ja.items.map(k => el("th", { class: "num", text: label(k) })))),
-    el("tbody", null, pairs.map(p => el("tr", null, el("th", { scope: "row", "data-tip": p.a + " · " + p.b, text: pairName(p) }), el("td", { class: "num", "data-col": t("jaRuns"), text: String(p.runs) }),
+    el("tbody", null, pairs.map(p => el("tr", null, el("th", { scope: "row", "data-tip": p.a + " · " + p.b }, el("span", { text: judgeShort(p.a) + " · " }), el("span", { text: judgeShort(p.b) })), el("td", { class: "num", "data-col": t("jaRuns"), text: String(p.runs) }),
       ja.items.map(k => cell(p, k))))));
+  // One stop for the Tab key; the arrow keys go from ring to ring.
+  const rings = [...grid.tBodies[0].rows].map(tr => [...tr.querySelectorAll(".ja")]);
+  for (const c of rings.flat().slice(1)) c.tabIndex = -1;
+  grid.addEventListener("focusin", e => { if (e.target.classList.contains("ja")) for (const c of rings.flat()) c.tabIndex = c === e.target ? 0 : -1; });
+  grid.addEventListener("keydown", e => {
+    const by = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] }[e.key], y = rings.findIndex(r => r.includes(e.target));
+    if (!by || y < 0) return;
+    e.preventDefault();
+    const to = (rings[y + by[0]] || [])[rings[y].indexOf(e.target) + by[1]];
+    if (to) to.focus();
+  });
   block.append(crossLight(el("div", { class: "scroll-x" }, grid), [...grid.querySelectorAll("tr")]),
-    el("p", { class: "ja-key small muted" }, el("span", null, drop(0, 0), t("jaKey0")), el("span", null, drop(1, 1), t("jaKey1")), el("span", null, drop(null, 0), t("jaKey"))));
+    el("p", { class: "ja-key small muted" }, el("span", null, drop(null, 0, .7), t("jaKeyRing")), el("span", null, drop(.7, 1, .9), t("jaKey1")), el("span", null, drop(0, 0, .97), t("jaKey0"))));
   return block;
 }
 
@@ -174,6 +191,11 @@ const fmtInt = n => (n == null ? "—" : Number(n).toLocaleString(st.lang === "z
 const pct1 = x => (x == null ? "—" : (x * 100).toFixed(1) + "%");
 const shortRun = id => String(id).replace(/^run-/u, "").slice(0, 8);
 const fpText = v => (v === undefined ? t("notRecorded") : v === null ? t("fpNull") : v);
+// From one time to another: the day once, where both are of the same one.
+const whenSpan = (a, b) => {
+  const from = whenShort(a), to = b && b !== a ? whenShort(b) : from, day = to.replace(/\d\d:\d\d$/u, "");
+  return to === from ? from : from.startsWith(day) ? from + "–" + to.slice(day.length) : from + " – " + to;
+};
 const runButton = id => el("button", { type: "button", class: "btn-quiet mono run-link", onclick: () => openRun(id), "data-tip": id }, shortRun(id));
 const smallTable = (head, rows, cls) => el("div", { class: "scroll-x" }, el("table", { class: "mini" + (cls ? " " + cls : "") },
   head ? el("thead", null, el("tr", null, head.map(h => el("th", { class: h.num ? "num" : null, text: h.text || h })))) : null, el("tbody", null, rows)));
@@ -182,22 +204,29 @@ function batchCalls(raw) {
   const d = st.dataset, recs = d.runs.filter(r => r.batchId === raw.batchId);
   const id = M.identityOf(raw, recs, d.supersededBy), cache = M.cacheOf(raw, recs), tr = M.transportOf(recs, d.supersededBy);
 
+  // What records of an older format do not hold is said once, together, instead of tables of dashes.
+  const gone = [];
   // Who answered.
+  const asked = id.roles.some(g => g.requested.length), timedAt = id.roles.some(g => g.first);
   const idRows = id.roles.map(g => el("tr", null, el("td", { text: t("role_" + g.role) }),
-    el("td", { class: "mono small", text: g.requested.join(", ") || "—" }),
+    asked ? el("td", { class: "mono small", text: g.requested.join(", ") || "—" }) : null,
     el("td", { class: "mono small", text: g.unrecorded === g.calls ? t("notRecordedV4") : [g.returned.join(", "), g.returnedNull ? t("returnedNull", { n: g.returnedNull }) : null].filter(Boolean).join(" · ") || "—" }),
-    el("td", { class: "small muted", text: g.first ? whenShort(g.first) + (g.last && g.last !== g.first ? " – " + whenShort(g.last) : "") : "—" })));
+    timedAt ? el("td", { class: "small muted", text: g.first ? whenSpan(g.first, g.last) : "—" }) : null));
   const si = id.servingIdentity;
   const ev = id.evidence;
-  const idBlock = el("div", { class: "block" }, el("h4", { text: t("identityTitle") }),
+  const noId = !si && !ev && !id.configured && !asked && !timedAt && id.roles.length > 0 && id.roles.every(g => g.unrecorded === g.calls);
+  if (noId) gone.push(t("identityTitle"));
+  const idBlock = noId ? null : el("div", { class: "block" }, el("h4", { text: t("identityTitle") }),
     el("p", { class: "small" }, t("servingIdentity", { r: t("role_" + id.target) }) + " ", hint(el("strong", { text: si ? code(si) : t("notRecorded") }), si === "alias" ? t("aliasNote") : null),
       id.configured && id.configured !== si ? el("span", { class: "muted", text: " · " + t("configured", { v: code(id.configured) }) }) : null),
     ev ? el("p", { class: "small muted" }, t("identityEvidence") + " ", ev.url ? el("span", { class: "mono", text: ev.url }) : null, ev.retrievedAt ? " · " + ev.retrievedAt : null, ev.quote ? el("q", { text: ev.quote }) : null) : null,
-    idRows.length ? smallTable([t("role"), t("requestedModel"), t("returnedModel"), t("calledAt")], idRows) : null);
+    idRows.length ? smallTable([t("role"), asked ? t("requestedModel") : null, t("returnedModel"), timedAt ? t("calledAt") : null].filter(Boolean), idRows) : null);
 
   // Fingerprints of the observed role (the student in calibration, the tutor in evaluation).
   const target = id.roles.find(g => g.role === id.target);
-  const fpBlock = el("div", { class: "block" }, el("h4", { text: t("fingerprintTitle", { r: t("role_" + id.target) }) }),
+  const noFp = !!target && target.fingerprints.length === 1 && target.fingerprints[0].value === undefined && !id.multipleFingerprints;
+  if (noFp) gone.push(t("fingerprint"));
+  const fpBlock = noFp ? null : el("div", { class: "block" }, el("h4", { text: t("fingerprintTitle", { r: t("role_" + id.target) }) }),
     !target ? el("p", { class: "small muted", text: t("none") }) :
       smallTable([t("fingerprint"), { text: t("conversations"), num: true }, { text: t("adopted"), num: true }, { text: t("supersededCol"), num: true }],
         target.fingerprints.map(f => el("tr", null, el("td", { class: "mono small", text: fpText(f.value) }), el("td", { class: "num", text: f.conversations }),
@@ -211,31 +240,37 @@ function batchCalls(raw) {
     el("td", { class: "num", text: m.observed ? fmtInt(m.hitTokens) : "—" }), el("td", { class: "num", text: m.observed ? fmtInt(m.missTokens) : "—" }),
     el("td", { class: "num", text: pct1(m.hitRate) }),
     el("td", { class: "num small", "data-tip": t("batchCacheTip"), text: !m.batch ? "—" : m.batch.hitRate != null ? pct1(m.batch.hitRate) : t("unknownWhole") })));
-  const cacheBlock = el("div", { class: "block" }, el("h4", { text: t("cacheTitle") }),
-    !recs.length ? el("p", { class: "small muted", text: t("noBatchRecords") }) : !cache.recorded ? el("p", { class: "small muted", text: t("cacheNotRecorded") }) :
+  const noCache = recs.length > 0 && !cache.recorded;
+  if (noCache) gone.push(t("cacheTitle"));
+  const cacheBlock = noCache ? null : el("div", { class: "block" }, el("h4", { text: t("cacheTitle") }),
+    !recs.length ? el("p", { class: "small muted", text: t("noBatchRecords") }) :
       smallTable([t("model"), { text: t("observed"), num: true }, { text: t("hitTokens"), num: true }, { text: t("missTokens"), num: true }, { text: t("hitRateObserved"), num: true }, { text: t("batchSummary"), num: true }], cRows),
     scripted.length ? el("p", { class: "small faint", text: t("scriptedNoInput", { m: scripted.map(m => m.model).join(", ") }) }) : null);
 
   // Transport errors and retries, with what became of the conversation.
   // What went wrong and what came of it lead, in the width the plate has; the numbers of the call stand behind.
+  const waited = tr.some(x => x.retry);
   const tRows = tr.map(x => el("tr", null, el("td", { class: "tr-what " + (x.error ? "stopped" : "muted"), text: x.error ? code(x.error) : t("retryOk") }),
     el("td", null, x.replacedBy ? [t("replacedBy") + " ", runButton(x.replacedBy)] : code(x.status === "unscored" ? x.endReason : x.status)),
     el("td", null, runButton(x.runId)), el("td", { class: "small", text: t("role_" + x.role) }), el("td", { class: "num small", text: "#" + x.n }),
-    el("td", { class: "num small", text: x.retry ? (x.retryDelayMs / 1000).toFixed(1) + " s" : "—" }),
+    waited ? el("td", { class: "num small", text: x.retry ? (x.retryDelayMs / 1000).toFixed(1) + " s" : "—" }) : null,
     el("td", { class: "num small", text: x.costEstimated ? t("atReservation", { v: usd(x.usd) }) : usd(x.usd) })));
   const trBlock = el("div", { class: "block" + (tr.length ? " bc-wide" : "") }, el("h4", { text: t("transportTitle") }),
-    tr.length ? smallTable([t("error"), t("then"), t("conversation"), t("role"), { text: t("call"), num: true }, { text: t("retryWait"), num: true }, { text: t("charged"), num: true }], tRows, "tr-table")
+    tr.length ? smallTable([t("error"), t("then"), t("conversation"), t("role"), { text: t("call"), num: true }, waited ? { text: t("retryWait"), num: true } : null, { text: t("charged"), num: true }].filter(Boolean), tRows, "tr-table")
       : el("p", { class: "small muted", text: t("noTransport") }));
 
   // What the observed role's calls used (the student in calibration, the tutor in evaluation); "not measured" is never 0.
   const u = M.usageOf(recs, id.target);
-  const uKv = (k, v, tip) => el("tr", null, el("th", { scope: "row", class: "small", text: k }), el("td", { class: "num", text: v, "data-tip": tip || null }));
-  const useBlock = el("div", { class: "block" }, el("h4", { text: t("u_tutorTitle", { r: t("role_" + id.target) }) }),
-    !u.calls ? el("p", { class: "small muted", text: t("none") }) : smallTable(null, [uKv(t("u_calls"), String(u.calls)),
-      uKv(t("cu_output"), sumText(u.output), covText(u.output, u.calls)), uKv(t("cu_reasoning"), sumText(u.reasoning), covText(u.reasoning, u.calls)),
-      uKv(t("cu_visible"), sumText(u.visible), covText(u.visible, u.calls)), uKv(t("cu_truncated"), u.truncated.known ? String(u.truncated.total) : t("notMeasured"), covText(u.truncated, u.calls)),
-      uKv(t("cu_usd"), usdFine(u.usd.total), covText(u.usd, u.calls)), uKv(t("cu_latency"), latText(u.latency.median), covText(u.latency, u.calls)), uKv(t("cu_p90"), latText(u.latency.p90))], "usage-table"));
+  const uKv = (k, v, tip) => el("div", null, el("dt", { text: k }), el("dd", { class: "num", text: v, "data-tip": tip || null }));
+  const noSplit = !u.reasoning.known && !u.visible.known;
+  const useBlock = el("div", { class: "block bc-wide" }, el("h4", { text: t("u_tutorTitle", { r: t("role_" + id.target) }) }),
+    !u.calls ? el("p", { class: "small muted", text: t("none") }) : el("dl", { class: "use-line" }, uKv(t("u_calls"), fmtInt(u.calls)),
+      uKv(t("cu_output"), sumText(u.output), covText(u.output, u.calls)), noSplit ? null : [uKv(t("cu_reasoning"), sumText(u.reasoning), covText(u.reasoning, u.calls)),
+        uKv(t("cu_visible"), sumText(u.visible), covText(u.visible, u.calls))], uKv(t("cu_truncated"), u.truncated.known ? String(u.truncated.total) : t("notMeasured"), covText(u.truncated, u.calls)),
+      uKv(t("cu_usd"), usdShort(u.usd.total), [u.usd.total == null ? null : usdFine(u.usd.total), covText(u.usd, u.calls)].filter(Boolean).join(" · ")), uKv(t("cu_latency"), latText(u.latency.median), covText(u.latency, u.calls)), uKv(t("cu_p90"), latText(u.latency.p90))));
+  if (u.calls && noSplit) gone.push(t("u_split"));
   return el("div", { class: "bcalls-body" }, idBlock, fpBlock, cacheBlock, trBlock, useBlock,
+    gone.length ? el("p", { class: "small muted bc-wide bc-gone", text: t("goneList", { l: st.lang === "zh" ? gone.join("、") : gone.join(", ").toLowerCase() }) }) : null,
     el("div", { class: "bcalls-foot" }, el("button", { type: "button", class: "btn-quiet", "data-tip": t("exportNote"), onclick: () => exportPack(raw.batchId) }, t("exportPack") + " ↓")));
 }
 
@@ -302,7 +337,7 @@ async function exportPack(batchId) {
     "TutorBench Observatory · review pack / 复核包",
     "Batch / 批次: " + batchId + (batch && batch.kind ? " (" + batch.kind + (L.gate ? ", gate " + L.gate : "") + (L.phase ? ", " + L.phase : "") + ")" : ""),
     "Class / 类别: " + L.class + " / " + { diagnostic: "诊断", calibration: "正式校准", evaluation: "导师评测" }[L.class],
-    "Cards / 卡片: " + (L.cards.length ? L.cards.map(x => x.id + "@" + x.version + " (" + x.records + ")").join(", ") : "none / 没有")
+    "Cards / 题目: " + (L.cards.length ? L.cards.map(x => x.id + "@" + x.version + " (" + x.records + ")").join(", ") : "none / 没有")
       + (L.cards.length > 1 ? " · manifest.card is only " + (L.cardFrom === "report" ? "the card the report names" : "the first record's card") + "; manifest.cards lists all / manifest.card 只是" + (L.cardFrom === "report" ? "报告写的那张" : "第一条记录的那张") + "，全部见 manifest.cards" : ""),
     "Exported / 导出: " + exportedAt,
     "Source / 来源: " + (synthetic ? "synthetic sample bundled with the page; JSON re-serialised, NOT original bytes / 合成示例，重新序列化，不是原始字节"
@@ -346,7 +381,7 @@ async function exportPack(batchId) {
   else lines.push("- (no other files in the opened folder / 打开的文件夹里没有其他文件)");
   if (!report && batch && M.isCalibrationKind(batch.kind)) lines.push("- No calibration report was loaded for this batch / 这个批次没有载入校准报告");
   lines.push(
-    "- Cards, student prompts, the checker, build outputs and launch evidence are not part of a runs folder; attach them separately if the reviewer needs them. / 卡片、学生提示、检查器、编译产物和启动证据不在 runs 文件夹里，需要时另附。",
+    "- Cards, student prompts, the checker, build outputs and launch evidence are not part of a runs folder; attach them separately if the reviewer needs them. / 题目、学生提示、检查器、编译产物和启动证据不在 runs 文件夹里，需要时另附。",
     "",
     "Limits / 限制",
     ...notes,

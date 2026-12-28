@@ -25,7 +25,7 @@
 /* global $, svg, fig, NURSERY, fmtInt, oneOf, langShort, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
   preBlock, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd,
   wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate,
-  wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
+  wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable, judgeEl, judgeName */
 /* exported neApplyHash, neConfirmPlate, neHash, neModeNow, neModes, neStage, neRefresh, neTouch, newAvailable, renderNew, renderNewLive */
 
 const NE_MODES = ["quick", "full", "import"];
@@ -601,8 +601,8 @@ function neJudgeRow(d, r) {
 // What the config fixes and this form does not change: who plays the student, who judges, by which contract, at which
 // prices, under which budget. Never replaced behind the person's back; changing them is choosing another config.
 function neFixed(c, d, withBudget) {
-  const who = m => (m ? el("span", { class: "ne-who" }, el("span", { class: "mono", text: m.id }), el("span", { class: "faint", text: m.provider + "/" + m.model + " @" + m.version })) : "—");
-  const judges = el("div", { class: "ne-whos" }, ...c.judges.map(who), ...c.alternates.map(j => el("span", { class: "ne-alt" }, who(j), el("span", { class: "faint small", text: t("neAlternate") }))));
+  const who = (m, judge) => (m ? el("span", { class: "ne-who" }, judge === true ? judgeEl(m.id) : el("span", { class: "mono", text: m.id }), el("span", { class: "faint", text: m.provider + "/" + m.model + " @" + m.version })) : "—");
+  const judges = el("div", { class: "ne-whos" }, ...c.judges.map(j => who(j, true)), ...c.alternates.map(j => el("span", { class: "ne-alt" }, who(j, true), judgeName(j.id) === j.id ? el("span", { class: "faint small", text: t("neAlternate") }) : null)));
   // In a full evaluation the group heading above names these already.
   const quick = d.mode === "quick", ne = neState();
   const box = el(quick ? "details" : "div", { class: "ne-fixed-box", open: quick && ne.fixedOpen ? true : null, ontoggle: quick ? e => { ne.fixedOpen = e.currentTarget.open; } : null }, quick ? el("summary", null, el("span", { class: "ne-sub", text: t("neFixedQuick") }),

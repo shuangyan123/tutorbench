@@ -19,7 +19,7 @@
 //   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, GLASS, openRun, paintPlant, ROOM, setTimeout, window */
+/* global document, GLASS, openRun, paintPlant, ROOM, setTimeout, window, File, loadFiles, loadSampleScripts */
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -33,7 +33,7 @@ import { writeDemo } from "./demo-page.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = pathToFileURL(join(here, "index.html")).href;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
-const KEYS = { ArrowLeft: ["ArrowLeft", 37], Tab: ["Tab", 9], Enter: ["Enter", 13, "\r"], Escape: ["Escape", 27], End: ["End", 35] };
+const KEYS = { ArrowLeft: ["ArrowLeft", 37], ArrowDown: ["ArrowDown", 40], Tab: ["Tab", 9], Enter: ["Enter", 13, "\r"], Escape: ["Escape", 27], End: ["End", 35] };
 // Layout shifts from the first byte on, as Chrome reports them (shifts right after a click or a key do not count).
 const CLS_PROBE = `globalThis.__shifts = [];
 try { new PerformanceObserver(list => { for (const e of list.getEntries()) if (!e.hadRecentInput) globalThis.__shifts.push(e.value); })
@@ -768,10 +768,10 @@ test("B1R-UX-08: the batch list keeps its columns, figures end on one edge, a mi
             // Created, done and spent end on one edge; the "/ planned" part starts on one edge, and so does the ruler of the money.
             ends: [3, 5, 7].map(i => one(col(i).map(right))), of: one(col(6).map(left)), ruler: one(col(8).map(n => left(n.firstChild) + " " + right(n.firstChild))),
             right: [3, 5, 7].every(i => col(i).every(n => getComputedStyle(n).textAlign === "right")),
-            // The ink ends where the money does: the marks are the budget and the hard cap, on one scale.
+            // The ink ends where the money does, and is two pixels at the least, so that a cent is seen: the marks are the budget and the hard cap, on one scale.
             scale: rows.flatMap(r => { const b = M.batchInfo(st.dataset.batches.find(x => x.batchId === r.querySelector(".dt-id .mono").textContent)), k = r.querySelector(".spent-rule"); if (!k || !b.budgetUsd) return [];
               const w = k.getBoundingClientRect().width, at = q => { const m = k.querySelector(q); return m ? (m.getBoundingClientRect().left - k.getBoundingClientRect().left) / w : null; }, ink = k.querySelector(".ink").getBoundingClientRect().width / w, top = Math.max(b.hardCapUsd || 0, b.budgetUsd, b.spentUsd || 0);
-              return [Math.abs(ink - (b.spentUsd || 0) / top) < .02, Math.abs(at(".mark.b") - b.budgetUsd / top) < .02]; }).every(Boolean),
+              return [Math.abs(ink - (b.spentUsd || 0) / top) < Math.max(.01, 2.2 / w), Math.abs(at(".mark.b") - b.budgetUsd / top) < .02]; }).every(Boolean),
             tabular: [3, 5, 6, 7].every(i => col(i).every(n => getComputedStyle(n).fontVariantNumeric.includes("tabular-nums"))),
             tallest: Math.max(...rows.filter(r => r.querySelector(".dt-id .mono").getBoundingClientRect().height < 22).map(r => r.getBoundingClientRect().height)),
             // Every value the old list showed is still in the batch's rows.
@@ -850,6 +850,9 @@ test("B1R-UX-08: undecided decision points sit on shared columns at every width"
     await withPage({ width, height: 1000, lang }, async h => {
       await h.sample();
       await h.click(railItem("instruments"));
+      // On a narrow page a file opens under its own line, where it is pressed.
+      await h.eval(`(() => { if (!document.querySelector(".unres-table")) document.querySelectorAll(".inst-item")[st.inst.order.findIndex(x => x.unresolved && x.unresolved.length)].click(); })()`);
+      await h.until(`!!document.querySelector(".unres-table")`, "the file's undecided points");
       const r = await h.eval(`(() => {
         const tb = document.querySelector(".unres-table"), rows = [...tb.querySelectorAll(":scope > tbody > tr")];
         // One reason for all of them stands once, in the heading, and takes no column.
@@ -868,13 +871,17 @@ test("B1R-UX-08: undecided decision points sit on shared columns at every width"
 });
 
 // Plate I and the versions' beds under it grow on the same page: each by its own count, so neither stops the other.
-test("the overview's plants begin to grow at once, in every plot of the page", async () => {
+test("the overview's plants begin to grow at once; a plot farther down is drawn before anyone gets there", async () => {
   await withPage({ width: 1440, height: 900 }, async h => {
     await h.sample();
-    const drawn = await h.eval(`(async () => { setView("overview"); await new Promise(r => setTimeout(r, 800));
-      return [...document.querySelectorAll("#main .glass .field")].filter(f => f.getClientRects().length && f.querySelector(".sp")).map(f => { const c = f.querySelector("canvas"); return !!c && c.style.width !== "" && c.width !== 300; }); })()`);
+    const rows = `[...document.querySelectorAll("#main .glass .field")].filter(f => f.getClientRects().length && f.querySelector(".sp")).map(f => { const c = f.querySelector("canvas"), r = f.getBoundingClientRect(); return { near: r.top < innerHeight && r.bottom > 0, drawn: !!c && c.style.width !== "" && c.width !== 300 }; })`;
+    const drawn = await h.eval(`(async () => { setView("overview"); await new Promise(r => setTimeout(r, 800)); return ${rows}; })()`);
     assert.ok(drawn.length >= 7, "the tutors' rows and the versions' beds: " + drawn.length);
-    assert.ok(drawn.every(Boolean), "every row is painted: " + JSON.stringify(drawn));
+    assert.ok(drawn.some(x => x.near) && drawn.every(x => x.drawn || !x.near), "every row on the screen is painted: " + JSON.stringify(drawn));
+    await h.until(`${rows}.every(x => x.drawn)`, "the others, without a scroll");
+    // A jump straight to the last plate finds it drawn in the very next frame.
+    const jumped = await h.eval(`(async () => { setView("desk"); st.lang = st.lang === "en" ? "zh" : "en"; setView("overview"); document.getElementById("attention").scrollIntoView(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return ${rows}; })()`);
+    assert.ok(jumped.some(x => x.near) && jumped.every(x => x.drawn || !x.near), "every row where one lands is painted: " + JSON.stringify(jumped));
   });
 });
 
@@ -1143,7 +1150,12 @@ test("the other language opens at the same place, and on a phone the bar's secon
   await withPage({ width: 390, height: 844 }, async h => {
     await h.sample(); await go(h, "overview");
     // How far down the bar is on top at its middle: its second line is cut away, not laid out anew.
-    const tall = () => h.eval("(() => { let y = 0; while (y < 200 && document.getElementById('bar').contains(document.elementFromPoint(195, y))) y++; return y; })()"), whole = await tall();
+    const tall = () => h.eval("(() => { let y = 0; while (y < 200 && document.getElementById('bar').contains(document.elementFromPoint(195, y))) y++; return y; })()"), one = await tall();
+    assert.ok(one < 64, `the data's name and the quota's reminder stand in the first line: ${one} px high`);
+    await h.eval("document.querySelector('#source .st-chip.quota').getBoundingClientRect().right < document.getElementById('find-open').getBoundingClientRect().left || (() => { throw new Error('the reminder is cut'); })()");
+    // With more to say, a filter here, there is a second one.
+    await h.eval("st.f.lang = 'zh-CN'; render(); true"); await h.page.drawn();
+    const whole = await tall();
     await h.eval("window.scrollTo(0, 700); true"); await sleep(1000);
     const less = await tall();
     assert.ok(less < whole - 20, `${whole} px high at the top, ${less} px while reading`);
@@ -1307,7 +1319,7 @@ for (const lang of ["en", "zh"]) test(`the list's columns hold their words apart
     await h.sample();
     for (const state of ["all", "needs_review", "other_version"]) {
       await h.eval(`st.view = "runs"; st.runFilter = { state: "${state}", q: "", disagree: false, spot: false, focus: null, transport: false }; render(); true`);
-      for (const width of [1024, 1280, 1440, 1600, 1707, 1899, 2560]) {
+      for (const width of [1024, 1280, 1366, 1440, 1600, 1707, 1899, 1920, 2048, 2299, 2300, 2560]) {
         await h.page.viewport(width, 900); await h.page.drawn();
         const over = await h.eval(`(() => {
           const boxes = c => { const r = document.createRange(); r.selectNodeContents(c); return [...r.getClientRects(), ...[...c.querySelectorAll("canvas")].map(x => x.getBoundingClientRect())].filter(q => q.width > 1 && q.height > 1); };
@@ -1318,7 +1330,134 @@ for (const lang of ["en", "zh"]) test(`the list's columns hold their words apart
           return "";
         })()`);
         assert.equal(over, "", `${state} at ${width} px`);
+        // Nor does the table reach over the ruler and the plant beside it.
+        assert.ok(await h.eval(`[...document.querySelectorAll("#runs .scroll-x")].every(x => x.scrollWidth <= x.clientWidth + 1)`), `the table keeps to its column: ${state} at ${width} px`);
+        assert.ok(await h.eval(`[...document.querySelectorAll("#runs td.who")].slice(0, 40).every(x => x.offsetWidth >= 90)`), `a tutor's name has its room: ${state} at ${width} px`);
       }
+    }
+  });
+});
+
+test("no view prints the word null, undefined or NaN where nothing was meant to stand", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    const stray = `(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), out = []; for (let n; (n = w.nextNode());) if (/^(?:null|undefined|NaN|\\[object \\w+\\])$/u.test(n.data.trim()) && !n.parentElement.closest("script, style")) out.push(st.view + " " + n.parentElement.tagName + "." + n.parentElement.className + ": " + n.data.trim()); return out; })()`;
+    for (const view of ["desk", "new", "catalogue", "workbench", "checks", "overview", "compare", "runs", "calibration", "probes", "instruments"]) {
+      await h.eval(`setView(${JSON.stringify(view)}); true`); await h.page.drawn();
+      assert.deepEqual(await h.eval(stray), [], view);
+    }
+    // The list with nothing in it, with one conversation, and as a wall of flowers.
+    const one = await h.eval(`views()[0].record.runId`);
+    for (const [name, set] of [["nothing", `st.runFilter.q = "zzzz"`], ["one", `st.runFilter.q = ${JSON.stringify(one)}`], ["wall", `st.runFilter.q = ""; st.wall = true`]]) {
+      await h.eval(`st.view = "runs"; ${set}; render(); true`); await h.page.drawn();
+      assert.deepEqual(await h.eval(stray), [], name);
+    }
+  });
+});
+
+test("read for one fault: the words of a conversation have their room, its title stays in sight with the turn, and the way on says what they share", async () => {
+  for (const width of [1536, 1920]) await withPage({ width, height: 970, lang: "en" }, async h => {
+    await h.sample(); await go(h, "overview");
+    const asked = await h.eval(`(() => { const b = document.querySelector("#turns .turn-go"); b.click(); return b.getAttribute("aria-label"); })()`);
+    await h.until("!document.getElementById('drawer').hidden && !!document.querySelector('#drawer .msg.reading')", "the conversation, at its turn"); await sleep(400); await h.page.drawn();
+    const seen = await h.eval(`(() => {
+      const d = document.getElementById("drawer"), box = s => { const r = d.querySelector(s).getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; };
+      return { what: d.querySelector(".room-what").textContent, title: box(".room-card"), turn: box(".msg.reading"), read: d.querySelector(".room-read").offsetWidth, text: d.querySelector(".msg .text").offsetWidth };
+    })()`);
+    const turn = /turn (\d+)/iu.exec(asked)[1];
+    assert.ok(seen.what.endsWith("wrong at turn " + turn), asked + " / " + seen.what);
+    assert.ok(seen.title.top >= 0, width + " px: the title is still there " + JSON.stringify(seen));
+    assert.ok(seen.turn.top > seen.title.bottom && seen.turn.bottom <= 970, width + " px: with the turn itself " + JSON.stringify(seen));
+    assert.ok(seen.text >= 420, width + " px: a line of the conversation is long enough to read " + JSON.stringify(seen));
+  });
+  await withPage({ width: 1920, height: 970, lang: "zh" }, async h => {
+    await h.sample(); await go(h, "overview");
+    await h.eval(`document.querySelector("#turns .turn-go").click(); true`);
+    await h.until("!document.getElementById('drawer').hidden && !!document.querySelector('#drawer .room-place')", "the conversation");
+    assert.match(await h.eval("document.querySelector('.room-place').textContent"), /^\S.*，第 \d+ 轮错的第 \d+ 段，共 \d+$/u);
+  });
+});
+
+test("the judges' agreement is one stop for the Tab key, and the arrow keys go from ring to ring", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample(); await go(h, "checks");
+    assert.equal(await h.eval("document.querySelectorAll('.ja-table .ja').length > 6 && document.querySelectorAll('.ja-table .ja[tabindex=\"0\"]').length"), 1);
+    const at = () => h.eval("(() => { const c = document.activeElement.closest('.ja'); return c && [c.parentElement.rowIndex, c.cellIndex, c.tabIndex]; })()");
+    await h.eval("document.querySelector('.ja-table .ja[tabindex=\"0\"]').focus(); true");
+    const from = await at();
+    await h.page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 }); await h.page.drawn();
+    assert.deepEqual(await at(), [from[0], from[1] + 1, 0], "to the next ring");
+    assert.equal(await h.eval("document.querySelectorAll('.ja-table .ja[tabindex=\"0\"]').length"), 1, "still one stop");
+    await h.key("ArrowLeft"); await h.key("ArrowLeft");
+    assert.deepEqual(await at(), from, "back, and no farther than the first");
+    // With Alt the arrow is the browser's own Back: no row of anything takes it.
+    const free = where => h.page.call(s => { const n = document.querySelector(s); n.focus(); const e = new window.KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }); n.dispatchEvent(e); return !e.defaultPrevented && document.activeElement === n; }, where);
+    assert.ok(await free(".ja-table .ja[tabindex=\"0\"]"), "a ring");
+    await go(h, "overview"); assert.ok(await free("#board .sp[tabindex=\"0\"]"), "a plant");
+    await go(h, "catalogue"); assert.ok(await free(".cat-spines button"), "a spine");
+  });
+});
+
+test("run checks first say whether the batches finished; the probes open on the one that did not hold, with the reviewer's fail in the head", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample(); await go(h, "checks");
+    const plates = await h.eval("[...document.querySelectorAll('main .plate-no')].filter(n => n.offsetWidth).map(n => [n.textContent.split(' · ').slice(0, 2).join(' '), n.getBoundingClientRect().top])");
+    assert.deepEqual(plates.map(x => x[0]), ["Plate I Batches", "Plate II Judges", "Plate III Agreement"]);
+    assert.deepEqual(plates.map(x => x[1]), plates.map(x => x[1]).sort((a, b) => a - b), "and they stand in that order");
+    await go(h, "probes");
+    const open = await h.eval("(() => { const q = s => [...document.querySelectorAll(s)].filter(n => n.offsetWidth); return { name: q('.pname[aria-pressed=\"true\"], .pname[aria-current], .pname[aria-selected=\"true\"]')[0].textContent, tried: q('.try[aria-pressed=\"true\"], .try[aria-current], .try[aria-selected=\"true\"]')[0].textContent, heads: q('#probe-detail .state').map(n => n.textContent) }; })()");
+    assert.match(open.name, /^P-mistake/u, "the probe that did not hold");
+    assert.match(open.tried, /the reviewer says fail/u, "the try the reviewer turned down");
+    assert.ok(open.heads.includes("Fail"), "which the leaf's head says too: " + open.heads);
+  });
+});
+
+test("a list of one tutor's conversations does not repeat the name in every line, and still keeps its columns apart", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample(); await go(h, "runs");
+    const names = () => h.eval("[...document.querySelectorAll('#runs table.runs td.who, #runs table.runs thead th:nth-child(3)')].filter(n => n.offsetWidth).length");
+    assert.ok(await names() > 3, "every tutor: a name in every line");
+    const one = await h.eval("(() => { const tutor = views()[0].record.tutor.label; showRuns({ focus: { tutor } }); return tutorName(tutor); })()"); await h.page.drawn();
+    const list = await h.eval("({ rows: document.querySelectorAll('#runs tr[data-run]').length, over: document.getElementById('runs').innerText.split('\\n').slice(0, 12).join(' ') })");
+    assert.ok(list.rows > 3 && list.over.includes(one), "the name stands once, over the list: " + JSON.stringify(list));
+    assert.equal(await names(), 0, "and not in its lines");
+    for (const width of [1024, 1280, 1536, 1920, 2560]) {
+      await h.page.viewport(width, 900); await h.page.drawn();
+      assert.equal(await h.eval("[...document.querySelectorAll('#runs table.runs tr[data-run]')].filter(tr => [...tr.children].some(c => c.offsetWidth && !c.matches('.course') && c.scrollWidth > c.clientWidth + 1)).length"), 0, "every word inside its column at " + width + " px");
+    }
+  });
+});
+
+test("on a phone no word is cut at the paper's edge, in any view or chapter, and a number stays with its word", async () => {
+  for (const lang of ["zh", "en"]) await withPage({ width: 390, height: 844, lang }, async h => {
+    await h.sample();
+    const views = ["desk", "new", "catalogue", "workbench", "checks", "overview", "compare", "runs", "calibration", "probes", "instruments"];
+    const look = `(() => {
+      const w = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT), cut = [];
+      for (let n; (n = w.nextNode());) {
+        if (!n.data.trim() || !n.parentElement.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || n.parentElement.closest(".sr-only, svg")) continue;
+        // What scrolls sideways on its own may reach past the edge, and so may a path shown by its two ends or a head kept for screen readers.
+        let box = n.parentElement, rolls = false; for (; box && box !== document.body; box = box.parentElement) if (box.clientWidth === 1 || (/auto|scroll/u.test(window.getComputedStyle(box).overflowX) || window.getComputedStyle(box).textOverflow === "ellipsis") && box.scrollWidth > box.clientWidth + 1) { rolls = true; break; }
+        if (rolls) continue;
+        const r = document.createRange(); r.selectNodeContents(n);
+        for (const b of r.getClientRects()) if (b.width > 1 && b.height > 4 && (b.left < 4 || b.right > 386)) { cut.push(n.parentElement.className + ": " + n.data.trim().slice(0, 40) + " " + Math.round(b.left) + "–" + Math.round(b.right)); break; }
+      }
+      return cut;
+    })()`;
+    for (const view of views) { await h.eval(`setView(${JSON.stringify(view)}); true`); await h.page.drawn(); assert.deepEqual(await h.eval(look), [], lang + ", " + view); }
+    for (const chapter of ["conclusion", "protocol", "diagnostics", "evidence", "reliability", "execution", "export"]) { await h.eval(`openDossier("premium/synthetic-pilot-02", ${JSON.stringify(chapter)}); true`); await h.page.drawn(); assert.deepEqual(await h.eval(look), [], lang + ", " + chapter); }
+    assert.deepEqual(await h.eval(`(() => { setView("overview"); return [...document.querySelectorAll(".answer")].map(n => n.textContent).filter(s => /\\d (?:段|轮|次|题)/u.test(s)); })()`), [], "a figure and its word are never parted");
+  });
+});
+
+test("in English no Chinese mark stands between two words", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await h.sample();
+    // What a student or a tutor said in Chinese keeps its own marks.
+    const odd = `(() => { const w = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT), out = []; for (let n; (n = w.nextNode());) if (/[、，。；：]/u.test(n.data) && !/\\p{Script=Han}/u.test(n.data) && !n.parentElement.closest("script, style, [lang=zh]")) out.push(n.data.trim().slice(0, 60)); return out; })()`;
+    for (const view of ["desk", "new", "catalogue", "workbench", "checks", "overview", "compare", "runs", "calibration", "probes", "instruments"]) {
+      await h.eval(`setView(${JSON.stringify(view)}); true`); await h.page.drawn();
+      assert.deepEqual(await h.eval(odd), [], view);
     }
   });
 });
@@ -1345,8 +1484,9 @@ test("a plate's title asks and a sentence under it answers, from the plate's own
     // Every view that asks has its answer, whole: no empty place left in a sentence, none said twice.
     for (const [view, n] of [["overview", 5], ["checks", 3], ["compare", 1], ["calibration", 1], ["probes", 1], ["runs", 1], ["catalogue", 1]]) {
       await h.eval(`setView(${JSON.stringify(view)}); true`);
-      await h.until(`document.querySelectorAll("#plates .answer-line").length === ${n}`, n + " answers on " + view);
-      const said = await h.eval(`[...document.querySelectorAll("#plates .answer-line .answer-words")].map(x => x.textContent)`);
+      const lines = `[...document.querySelectorAll("#plates .answer-line")].filter(x => x.getClientRects().length)`;   // the overview's plates wait, unseen, behind another view
+      await h.until(`${lines}.length === ${n}`, n + " answers on " + view);
+      const said = await h.eval(`${lines}.map(x => x.querySelector(".answer-words").textContent)`);
       for (const s of said) { assert.ok(s.length > 12, view + ": " + s); assert.ok(!/[{}]|undefined|NaN|null|\\bansw?[A-Z]/u.test(s), view + ": " + s); }
       assert.equal(new Set(said).size, said.length, view + " says nothing twice");
     }
@@ -1390,8 +1530,9 @@ test("the plate of turns puts every wrong conversation at its turn, and a place 
     assert.equal(await h.eval("document.querySelector('.turn-lost')"), null);
     const lost = await h.eval(`(() => {
       const m = document.querySelector("#turns canvas.turn-marks").marks.concat(...[...document.querySelectorAll("#turns canvas.turn-marks")].map(c => c.marks)).find(x => x.w.kind === "other"), keep = m.v.scoring.merged.turns;
-      m.v.scoring.merged.turns = []; render(); const b = document.querySelector(".turn-lost"), drawn = [...document.querySelectorAll("#turns canvas.turn-marks")].reduce((n, c) => n + c.marks.length, 0);
-      m.v.scoring.merged.turns = keep; render(); return [b && b.textContent, drawn];
+      const again = () => { st.dataset = { ...st.dataset }; render(); };   // as a new reading of the files brings it
+      m.v.scoring.merged.turns = []; again(); const b = document.querySelector(".turn-lost"), drawn = [...document.querySelectorAll("#turns canvas.turn-marks")].reduce((n, c) => n + c.marks.length, 0);
+      m.v.scoring.merged.turns = keep; again(); return [b && b.textContent, drawn];
     })()`), all = r.want.reduce((n, x) => n + x[1], 0);
     assert.deepEqual(lost, ["1 more: the record names no turn", all - 1]);
     // The first place opens a conversation at that very turn, with the others of the place behind it.
@@ -1439,5 +1580,259 @@ test("an address whose view has nothing to show here changes to the view that op
     await h.eval("const s = st.dataset; st.quota = null; location.hash = '#quota'; true");
     await h.until("location.hash !== '#quota' || st.view === 'quota'", "the address to settle");
     assert.equal(await h.eval("location.hash.slice(1).split('?')[0] || 'overview'"), await h.eval("st.view"));
+  });
+});
+
+// ---------- a team's own first folder ----------
+// The sample's own records of pilot-02, as a folder of one's own: the tutors named, and what else is said of its files.
+const ownFolder = (h, tutors, more = "") => h.eval(`loadSampleScripts().then(() => {
+  const s = globalThis.PREMIUM_SAMPLE, bare = x => x.replaceAll(" (synthetic)", "").replaceAll("synthetic-", "");
+  const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+  const mine = s.records.filter(r => r.batchId === "synthetic-pilot-02" && ${JSON.stringify(tutors)}.some(t => r.tutor.label.startsWith(t + " "))), ids = new Set(mine.map(r => r.runId));
+  const files = [...mine.map(r => file("runs/records/" + r.runId + ".json", bare(JSON.stringify(r)))), ...s.batches.filter(b => b.batchId === "synthetic-pilot-02").map(b => file("runs/batches/pilot-02.json", bare(JSON.stringify(b)))),
+    file("runs/index.jsonl", s.index.trim().split("\\n").filter(l => ids.has(JSON.parse(l).runId)).map(bare).join("\\n") + "\\n")];
+  ${more}
+  loadFiles(files, "runs"); return true; })`);
+
+test("one's own folder with one tutor: the overview counts its plates without a gap, Compare shows the page that is written and what the other waits for", async () => {
+  for (const lang of ["zh", "en"]) await withPage({ width: 1440, height: 900, lang }, async h => {
+    await ownFolder(h, ["Birch"]);
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+    await go(h, "overview");
+    const over = await h.eval(`({ nos: [...document.querySelectorAll("#plates .plate-no")].filter(n => n.offsetWidth).map(n => n.dataset.no), sort: !!document.querySelector(".board-sort"), value: (document.querySelector("#value .answer-line") || { textContent: "" }).textContent, on: document.querySelector("#way-on .link-btn").textContent })`);
+    assert.deepEqual(over.nos, ["I", "II", "III", "IV", "V"], "no number is left out");
+    assert.equal(over.sort, false, "one row has no order");
+    assert.match(over.value, /Birch.*\$0\.\d+/u, "what a conversation costs: " + over.value);
+    assert.equal(over.on, lang === "zh" ? "去全部对话" : "On to All conversations", "nobody is sent on to a comparison with one side");
+    assert.ok((await h.eval(`document.querySelector("#way-on .rest-note").textContent`)).startsWith("Birch"), "what is not there is said of the one tutor");
+    // One evaluation has nothing to be searched or told from; a folder without quota files sends nobody to its quota.
+    await go(h, "catalogue");
+    assert.deepEqual(await h.eval(`[!!document.getElementById("cat-q"), document.querySelectorAll("#catalogue .cw").length]`), [false, 0]);
+    await go(h, "checks");
+    assert.equal(await h.eval(`document.querySelector("#way-on .link-btn").textContent`), lang === "zh" ? "去概览" : "On to Overview");
+    await go(h, "compare");
+    const lone = await h.eval(`({ a: document.querySelector(".cmp-lone .picker.a").textContent, rate: document.querySelector(".cmp-lone .cmp-rate").textContent, plants: document.querySelectorAll(".cmp-lone .sp").length, b: document.querySelector(".lone-say").textContent })`);
+    assert.ok(lone.a.includes("Birch") && /^\d+%$/u.test(lone.rate) && lone.plants > 10 && lone.b.includes("Birch"), JSON.stringify(lone));
+    // The one name stands over the list, not in its lines; and the one batch gets its answer.
+    await go(h, "runs");
+    assert.ok(await h.eval(`document.querySelector("#runs .answer-line").textContent.startsWith("Birch") && [...document.querySelectorAll("#runs td.who")].every(n => !n.offsetWidth)`), "the name once");
+    await go(h, "checks");
+    const said = await h.eval(`({ say: document.querySelector(".batches-block .answer-line").textContent, spent: usd(M.batchInfo(st.dataset.batches[0]).spentUsd) })`);
+    assert.ok(said.say.includes(said.spent), "it finished, and at what its own line says: " + JSON.stringify(said));
+  });
+});
+
+test("one's own folder with two tutors: Compare opens on the two of them, over the cases both scored", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await ownFolder(h, ["Atlas", "Birch"]);
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+    await go(h, "compare");
+    const two = await h.eval(`({ names: [...document.querySelectorAll(".cmp-book .page-name strong")].map(n => n.textContent), rates: [...document.querySelectorAll(".cmp-head .cmp-rate")].map(n => [n.textContent, Math.round(n.getBoundingClientRect().bottom)]) })`);
+    assert.deepEqual(two.names.sort(), ["Atlas", "Birch"]);
+    assert.ok(two.rates.every(r => /%$/u.test(r[0])), JSON.stringify(two));
+    assert.equal(two.rates[0][1], two.rates[1][1], "the two rates stand on one line");
+  });
+});
+
+test("a folder with nothing to read brings back the ways in, and says what was in it; a broken record is one problem of its own batch", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    const rail = `[...document.querySelectorAll("#rail-list .rail-item")].filter(n => n.offsetWidth).map(n => n.textContent)`, first = await h.eval(rail);
+    await h.sample();
+    await h.eval(`(() => { const f = new File(["hello"], "notes.txt"); Object.defineProperty(f, "fullPath", { value: "desk/notes.txt" }); loadFiles([f], "desk"); return true; })()`);
+    await h.until("!st.dataset && !st.reading && !document.getElementById('start').hidden", "the ways in");
+    assert.match(await h.eval("document.getElementById('intake').textContent"), /nothing|no file/iu, "what became of the folder");
+    assert.deepEqual(await h.eval(rail), first, "the rail is as it was before anything was opened");
+    await h.sample();
+    await ownFolder(h, ["Birch"], `for (const f of files.filter(f => f.fullPath.startsWith("runs/records/")).slice(0, 3)) files[files.indexOf(f)] = file(f.fullPath, "{ \\"schemaVersion\\": 3, ");`);
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+    const told = await h.eval(`({ codes: st.dataset.warnings.map(w => w.code), batches: st.dataset.warnings.map(w => ((w.about || {}).batchIds || []).join()) })`);
+    assert.deepEqual(told.codes, ["unreadable_file", "unreadable_file", "unreadable_file"], "each file once");
+    assert.deepEqual([...new Set(told.batches)], ["pilot-02"], "and of the batch its index names");
+  });
+});
+
+// A team that has run for weeks: every tutor on every card in both languages, a batch a week. The records are the sample's
+// own, under the names asked for; a tutor's prompt goes up one version in the weeks named, and with it more of its
+// conversations end well.
+const weeksFolder = async (h, { tutors, weeks, cards, prompts = [] }) => {
+  await h.page.call(async spec => {
+    await loadSampleScripts();
+    const s = globalThis.PREMIUM_SAMPLE, bare = x => x.replaceAll(" (synthetic)", "").replaceAll("synthetic-", "");
+    const file = (path, text) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; };
+    const hex = x => { let a = 0x811c9dc5, out = ""; for (let i = 0; out.length < 64; i++) { for (const c of x + i) a = Math.imul(a ^ c.codePointAt(0), 0x01000193) >>> 0; out += a.toString(16).padStart(8, "0"); } return out; };
+    const lines = s.index.trim().split("\n").map(l => JSON.parse(l)).filter(l => l.batchId === "synthetic-pilot-02"), recs = new Map(s.records.map(r => [r.runId, r])), files = [], index = [];
+    let k = 0;
+    spec.weeks.forEach((batch, w) => {
+      const day = Date.UTC(2026, 9, 2 + w * 7, 9), b = JSON.parse(bare(JSON.stringify(s.batches.find(x => x.batchId === "synthetic-pilot-02"))));
+      Object.assign(b, { batchId: batch, repeats: 1, createdAt: new Date(day).toISOString() });
+      files.push(file("runs/batches/" + batch + ".json", JSON.stringify(b)));
+      spec.tutors.forEach((label, ti) => spec.cards.forEach((card, ci) => ["zh-CN", "en"].forEach((lang, li) => {
+        const v = 1 + spec.prompts.filter(x => x <= w).length, well = (ci * 2 + li + ti) % 8 < 2 + v * 2;
+        const pool = lines.filter(l => l.lang === lang && (well ? l.verdict === "good" : l.verdict === "fail")), l = pool[k % pool.length], id = "run-" + hex("run" + k++), at = new Date(day + k * 1000).toISOString(), r = JSON.parse(bare(JSON.stringify(recs.get(l.runId))));
+        const prompt = spec.prompts.length ? { tutorPromptId: "coach-" + ti, tutorPromptVersion: "v" + v, tutorPromptHash: "sha256:" + hex(label + v) } : { tutorPromptId: null, tutorPromptVersion: null, tutorPromptHash: null };
+        Object.assign(r, { runId: id, batchId: batch, createdAt: at, repeat: { index: 1, of: 1 } });
+        Object.assign(r.card, { id: card, hash: "sha256:" + hex(card), contentHash: "sha256:" + hex(card) });
+        Object.assign(r.student, { promptHash: "sha256:" + hex(card + lang) });
+        Object.assign(r.tutor, prompt, { id: "t" + ti, label, requestedModel: "model-" + ti, pinnedVersion: "model-" + ti, resolvedModel: "model-" + ti, promptHash: "sha256:" + hex(label + v + card + lang) });
+        files.push(file("runs/records/" + id + ".json", JSON.stringify(r)));
+        index.push(JSON.stringify({ ...JSON.parse(bare(JSON.stringify(l))), ...prompt, runId: id, batchId: batch, createdAt: at, cardId: card, cardHash: r.card.hash, tutorLabel: label, tutorResolvedModel: "model-" + ti, repeatIndex: 1, recordPath: "records/" + id + ".json" }));
+      })));
+    });
+    files.push(file("runs/index.jsonl", index.join("\n") + "\n"));
+    loadFiles(files, "runs"); return true;
+  }, { tutors, weeks, cards, prompts });
+  await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading && st.dataset.runs.length === " + tutors.length * weeks.length * cards.length * 2, "the weeks");
+};
+const bring = async (h, sel) => { await h.page.call(s => { document.querySelector(s).scrollIntoView({ block: "center" }); }, sel); await h.page.drawn(); };
+const PAIR = `[st.cmpA, st.cmpB].map(k => { const g = cmpSideList().find(x => x.key === k); return [g.setup.tutor, g.batches.join(), st.dataset.tutorPrompts.find(p => p.hash === g.setup.tutorPrompt).version]; })`;
+
+test("a team's weeks: a new prompt on the same model is a new version, on the overview and on the way to Compare, which opens on the newest change", async () => {
+  for (const lang of ["en", "zh"]) await withPage({ width: 1920, height: 970, lang }, async h => {
+    await weeksFolder(h, { tutors: ["Tutor B", "Tutor A", "Tutor C, short prompt"], weeks: ["wk-1", "wk-2", "wk-3", "wk-4"], cards: ["area", "ratio", "loops", "tens", "verbs", "moon", "ice", "dice"], prompts: [1, 3] });
+    // Nobody chose a pair yet: one tutor, the last week before its newest prompt against the first with it.
+    await go(h, "compare");
+    const first = await h.eval(PAIR);
+    assert.equal(first[0][0], first[1][0], "one tutor on both pages: " + first);
+    assert.deepEqual(first.map(x => x.slice(1)), [["wk-3", "v2"], ["wk-4", "v3"]]);
+    // The choices are in the order of the names, each tutor's newest batch first.
+    const choices = await h.eval(`[...document.querySelectorAll("#cmp-a optgroup")].map(g => [g.label, ...[...g.querySelectorAll("option")].map(o => o.textContent.slice(0, 4))])`);
+    assert.deepEqual(choices.map(c => c[0]), ["Tutor A", "Tutor B", "Tutor C, short prompt"]);
+    for (const c of choices) { const own = [...new Set(c.slice(1))]; assert.deepEqual(own, ["wk-4", "wk-3", "wk-2", "wk-1"], "newest first"); }
+    await go(h, "overview");
+    const plate = await h.eval(`[...document.querySelectorAll("#trends .trend")].map(n => ({ who: n.querySelector("figcaption strong").textContent, by: n.querySelector("figcaption .faint").textContent, ticks: [...n.querySelectorAll(".tx span")].map(x => x.textContent), way: !!n.querySelector(".tfar"), total: n.querySelector(".trend-go").textContent }))`);
+    assert.deepEqual(plate.map(p => p.who).sort(), ["Tutor A", "Tutor B", "Tutor C, short prompt"]);
+    for (const p of plate) {
+      assert.deepEqual(p.ticks, ["v1", "v2", "v3"], "its prompts in the order they came"); assert.match(p.by, /^coach-\d$/u); assert.match(p.total, /^v3 · 16/u);
+      assert.equal(p.way, true, "from the first version to the newest is more than chance, one step is not");
+    }
+    assert.match(await h.eval(`document.querySelector("#trends .answer-line").textContent`), lang === "zh" ? /从第一版到现在高了\s\d+\s个百分点/u : /has gained\s\d+\spoints since its first version/u);
+    assert.equal(await h.eval(`(document.querySelector("#way-on .rest-note") || { textContent: "" }).textContent.includes(${lang === "zh" ? "'一个版本'" : "'one version'"})`), false, "nothing says that there is one version");
+    // Three stand in one row under the head; where they are narrow the change stands under the name, never squeezed beside it.
+    for (const width of [1920, 1536, 1366]) {
+      await h.page.viewport(width, 970); await h.page.drawn();
+      const three = await h.eval(`({ tops: new Set([...document.querySelectorAll("#trends .trend")].map(n => Math.round(n.getBoundingClientRect().top))).size, words: Math.min(...[...document.querySelectorAll("#trends .tdelta .u")].map(n => n.offsetWidth)), wide: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth) })`);
+      assert.deepEqual([three.tops, three.wide], [width > 1500 ? 1 : 2, 0], "the versions at " + width + ": " + JSON.stringify(three));
+      assert.ok(three.words >= 90, "the words beside a change keep room to be read, " + three.words + " px at " + width);
+    }
+    await h.page.viewport(1920, 970); await h.page.drawn();
+    // The version in hand leads to Compare with the one before it; so does the mark on the board, with the tutor it stands at.
+    await bring(h, "#trends .trend:nth-child(2) .pt[data-i='1']"); await h.click("#trends .trend:nth-child(2) .pt[data-i='1']");
+    await h.until(`document.querySelector("#trends .trend:nth-child(2) .trend-go").textContent.startsWith("v2")`, "the second version");
+    await bring(h, "#trends .trend:nth-child(2) .trend-go .btn-quiet"); await h.click("#trends .trend:nth-child(2) .trend-go .btn-quiet");
+    await h.until("st.view === 'compare'", "Compare");
+    const second = await h.eval(PAIR);
+    assert.deepEqual(second.map(x => [x[0], x[2]]), [[plate[1].who, "v1"], [plate[1].who, "v2"]]);
+    await go(h, "overview");
+    const last = await h.eval(`(() => { const r = [...document.querySelectorAll("#board .tutor")].at(-1); r.id = "last-row"; return r.dataset.row; })()`);
+    await bring(h, "#last-row .mix-mark"); await h.click("#last-row .mix-mark");
+    await h.until("st.view === 'compare'", "Compare");
+    assert.deepEqual((await h.eval(PAIR)).map(x => [x[0], x[2]]), [[last, "v2"], [last, "v3"]]);
+  });
+});
+
+const LONG = ["Socratic coach, second draft", "Lantern mini", "小学数学辅导（低年级）", "Kite", "Orchard-large-instruct-0925", "Atlas", "Birch", "Quill", "Tutor 9", "Tutor 10", "Tutor 11", "Tutor 12"];
+test("many tutors with long names: no count lies in the next column, no name over the next word, and a phone turned round and back keeps its width", async () => {
+  await withPage({ width: 1366, height: 768, lang: "en" }, async h => {
+    await weeksFolder(h, { tutors: LONG, weeks: ["regression-2026-12-week-51", "regression-2026-12-week-52"], cards: ["fractions-compare-unlike-denominators", "equation-balance-both-sides", "cause-and-effect-paragraph", "loops-off-by-one"] });
+    // The words of each cell against the cell after it, in every line that is seen.
+    const over = rows => h.page.call(sel => {
+      const out = [], right = n => { const r = document.createRange(); r.selectNodeContents(n); return Math.max(0, ...[...r.getClientRects()].map(x => x.right)); };
+      for (const row of document.querySelectorAll(sel)) { const cells = [...row.children].filter(n => n.offsetWidth && n.textContent.trim()); cells.forEach((c, i) => { const next = cells[i + 1]; if (next && Math.abs(next.getBoundingClientRect().top - c.getBoundingClientRect().top) < 4 && right(c) > next.getBoundingClientRect().left + 1) out.push(c.textContent.slice(0, 40)); }); }
+      return out;
+    }, rows);
+    for (const width of [1366, 1920]) {
+      await h.page.viewport(width, 900);
+      await go(h, "runs");
+      assert.deepEqual(await over("#runs tr[data-run]"), [], "the list at " + width);
+      await go(h, "overview");
+      assert.deepEqual(await over("#turns .turn-row"), [], "the turns at " + width);
+    }
+    for (const width of [390, 844, 390]) { await h.page.viewport(width, width === 390 ? 844 : 390); await h.page.drawn(); }
+    await h.until("document.documentElement.scrollWidth <= document.documentElement.clientWidth", "the page as wide as the phone again");
+  });
+});
+
+test("a view the next folder has nothing for gives way whole: the page is laid out as the view that is shown", async () => {
+  await withPage({ width: 1440, height: 900, lang: "zh" }, async h => {
+    await ownFolder(h, ["Birch"]);
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+    // An old link, or Back to what the sample had: this folder holds no calibration and no probes.
+    for (const view of ["calibration", "probes"]) {
+      await go(h, "runs");
+      await h.eval(`location.hash = "#${view}"; true`);
+      await h.until("st.view === 'overview' && location.hash.startsWith('#overview')", "the overview in its place");
+      assert.equal(await h.eval("document.documentElement.getAttribute('data-view')"), "overview");
+    }
+  });
+});
+test("the folder of one's own opens from the keyboard: its buttons are buttons, in the bar, in the drawer and on the empty desk", async () => {
+  await withPage({ width: 1440, height: 900, lang: "zh" }, async h => {
+    await h.page.send("Page.setInterceptFileChooserDialog", { enabled: true });
+    await h.eval("window.asked = 0; document.getElementById('pick-folder').addEventListener('click', () => { window.asked++; }); true");
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('[data-open-folder]')].filter(b => !b.closest('.rail')).map(b => [b.tagName, b.tabIndex])"), [["BUTTON", 0], ["BUTTON", 0]]);
+    assert.equal(await h.eval("document.querySelectorAll('label[for=\"pick-folder\"]').length"), 0, "a label is no stop for the Tab key");
+    await h.eval("document.getElementById('pick-more').focus(); true");
+    await h.key("Tab", true);
+    assert.equal(await h.eval("document.activeElement.id"), "pick-label");
+    await h.key("Enter");
+    assert.equal(await h.eval("window.asked"), 1);
+  });
+});
+test("heard, not seen: a title is said once, a rate says what it is, the list is one stop for the Tab key, and a chapter is read in the order it is laid", async () => {
+  await withPage({ width: 1920, height: 970, lang: "en" }, async h => {
+    await h.sample();
+    await go(h, "overview");
+    // What the browser hands to a screen reader.
+    const heard = async role => (await h.page.send("Accessibility.getFullAXTree")).nodes.filter(n => !n.ignored && n.role.value === role).map(n => n.name.value);
+    assert.deepEqual((await heard("heading")).filter(x => /What this means/u.test(x)), []);
+    assert.deepEqual((await heard("region")).filter(x => /What this means/u.test(x)), []);
+    assert.equal(await h.eval("document.querySelectorAll('#board .rate').length === document.querySelectorAll('#board .rate[role=img][aria-label^=\"Pass rate \"]').length"), true);
+    assert.equal(await h.eval("document.querySelector('.vbox').getAttribute('role')"), "group", "an image would hide the buttons in it");
+    // Press "resize" as often as you like: the plants beside each other keep one size.
+    const sizes = () => h.eval("[...document.querySelectorAll('#trends .field')].map(f => f.scale.cw)"), first = await sizes();
+    await h.eval("relayout(); relayout(); true");
+    assert.deepEqual(await sizes(), first);
+    await go(h, "runs");
+    const stops = () => h.eval("[...document.querySelectorAll('#runs tr[data-run]')].map((r, i) => (r.tabIndex === 0 ? i : -1)).filter(i => i >= 0)");
+    assert.deepEqual(await stops(), [0]);
+    await h.eval("document.querySelector('#runs tr[data-run]').focus(); true");
+    await h.key("ArrowDown"); await h.key("ArrowDown");
+    assert.deepEqual(await stops(), [2]);
+    await h.eval("document.querySelectorAll('#runs tr[data-run]')[2].querySelector('button').click(); true");
+    assert.equal(await h.eval("openRunId === document.querySelectorAll('#runs tr[data-run]')[2].dataset.run"), true);
+    assert.deepEqual(await h.eval("[...new Set([...document.querySelectorAll('#drawer .note-line')].map(x => x.getAttribute('aria-label')))].slice(0, 2)"), ["Note, Student, message 1", "Note, Tutor, turn 1"]);
+    await h.key("Escape");
+    const plates = () => h.eval("[...document.querySelectorAll('#plates section.sec')].filter(s => s.offsetHeight).map(s => (s.querySelector('.plate-no') || s).textContent.split(' ')[1])");
+    await h.eval("openDossier('premium/synthetic-pilot-02', 'diagnostics'); true");
+    assert.deepEqual(await plates(), ["III.1", "III.2", "III.3", "III.4"]);
+    await go(h, "overview");
+    assert.deepEqual(await plates(), ["I", "II", "III", "IV", "V", "VI"]);
+    // The tail of a g or a y on a book's cover stays whole.
+    await go(h, "catalogue");
+    assert.deepEqual(await h.eval(`(() => { const c = document.createElement("canvas").getContext("2d"); return [...document.querySelectorAll(".cs-id")].filter(n => n.offsetWidth).filter(n => { const s = getComputedStyle(n), r = document.createRange(); r.selectNodeContents(n);
+      c.font = s.fontWeight + " " + s.fontSize + " " + s.fontFamily; const m = c.measureText("gyj"), last = [...r.getClientRects()].pop(); return n.getBoundingClientRect().bottom < last.top + m.fontBoundingBoxAscent + m.actualBoundingBoxDescent + .5; }).length; })()`), 0);
+  });
+});
+test("a finger reads what a mouse rests on: a tap opens the words over the thing, whole and inside the phone, and a reviewer's no gives its reason in the page", async () => {
+  await withPage({ width: 390, height: 844, lang: "en" }, async h => {
+    await h.sample();
+    await byHand(h);
+    const tap = async at => { await h.page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] }); await h.page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); };
+    const middle = s => h.page.call(q => { const n = document.querySelector(q); n.scrollIntoView({ block: "center", behavior: "instant" }); const b = n.getBoundingClientRect(); return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) }; }, s);
+    const inside = () => h.eval("(() => { const n = document.getElementById('tip'), b = n.getBoundingClientRect(); return b.left >= 8 && b.right <= innerWidth - 7 && n.scrollWidth <= n.clientWidth; })()");
+    await go(h, "overview");
+    await tap(await middle("#board .rate"));
+    await h.until("!document.getElementById('tip').hidden", "the words over a rate");
+    assert.equal(await inside(), true);
+    assert.equal(await h.eval("document.getElementById('tip').getBoundingClientRect().bottom <= document.querySelector('#board .rate').getBoundingClientRect().top"), true, "over it, not on it");
+    await tap({ x: 4, y: 500 });
+    await h.until("document.getElementById('tip').hidden", "the next tap puts them away");
+    // A long hash breaks inside its box.
+    await h.eval("(() => { const n = document.createElement('i'); n.dataset.tip = 'sha256:' + '0a1b'.repeat(16); showTip(n, 380, 400); })()");
+    assert.equal(await inside(), true);
+    await go(h, "probes");
+    const why = "[...document.querySelectorAll('.rules-read li.fail .rule-why')].map(n => n.textContent)";
+    const said = await h.eval(why);
+    assert.ok(said.length && said.every(x => x.startsWith("Synthetic review: the learner says")), said.join(" | "));
   });
 });

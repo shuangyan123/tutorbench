@@ -13,7 +13,7 @@
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job, after
 // `npm run build`.
-/* global document, Event, neNow, neProto, setTimeout, spOwnsDrop, st, wbState, window */
+/* global document, Event, neNow, neProto, setTimeout, spOwnsDrop, st, wbState */
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +21,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 import { writeDemo } from "./demo-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,20 +57,7 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
       page, errors, requests,
       eval: expr => page.evaluate(expr),
       call: (fn, ...args) => page.call(fn, ...args),
-      click: async selector => {
-        const r = await page.call(s => {
-          const n = document.querySelector(s);
-          if (!n) return null;
-          let b = n.getBoundingClientRect();
-          if (b.top < 70 || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, selector);
-        assert.ok(r, "on the page: " + selector);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      click: selector => pressOn(page, selector),
       fill: async (selector, value) => {
         assert.ok(await page.call((q, v) => { const n = document.querySelector(q); if (!n) return false; n.value = v; n.dispatchEvent(new Event("input", { bubbles: true })); return true; }, selector, value), selector);
         await sleep(150);
@@ -122,8 +110,8 @@ test("the protocol is chosen inside the new evaluation: no new rail entry, Premi
     assert.equal(await h.eval("[...document.querySelectorAll('#rail-list .rail-item')].some(b => /tutoreval/i.test(b.textContent + b.dataset.view))"), false, "no rail entry for a protocol");
     assert.deepEqual(await h.eval("[...document.querySelectorAll('#pr-choose .pr-opt')].map(b => [b.dataset.proto, b.getAttribute('aria-pressed')])"), [["premium", "true"], ["tutoreval", "false"]]);
     assert.equal(await h.text("#pr-choose-k"), "Evaluation protocol");
-    assert.match(await h.text('.pr-opt[data-proto="premium"]'), /Premium set.*Multi-turn conversations · counted in conversations.*On Core's contracts/u);
-    assert.match(await h.text('.pr-opt[data-proto="tutoreval"]'), /TutorEval.*Single-turn responses · counted in case runs.*On Core's contracts · offline replay in the local helper/u);
+    assert.match(await h.text('.pr-opt[data-proto="premium"]'), /Premium set.*Multi-turn conversations · counted in conversations.*Ready to use/u);
+    assert.match(await h.text('.pr-opt[data-proto="tutoreval"]'), /TutorEval.*Single-turn responses · counted in case runs.*Ready to use · offline replay in the local helper/u);
     // Premium's three ways in, its Plate I and its live plates, as before.
     assert.deepEqual(await h.eval("[...document.querySelectorAll('.ne-mode')].map(b => [b.dataset.mode, b.getAttribute('aria-pressed')])"), [["quick", "true"], ["full", "false"], ["import", "false"]]);
     assert.equal(await h.eval("!!document.getElementById('ne-1') && !!document.getElementById('ne-live') && !!document.getElementById('wb-2')"), true);

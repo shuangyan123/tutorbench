@@ -23,3 +23,4 @@ function railMode() {
   return matches(RAIL_QUERIES[2]) ? "compact" : "full";
 }
 document.documentElement.setAttribute("data-rail", railMode());
+document.documentElement.classList.add("bar-one"); // until there is more to say than the data's name (renderStatus, app/14)

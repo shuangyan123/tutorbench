@@ -32,6 +32,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 import { writeDemo } from "./demo-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -63,35 +64,9 @@ async function withPage({ width = 1440, height = 900, lang = "en", url = PAGE, o
       page, errors,
       eval: expr => page.evaluate(expr),
       call: (fn, ...args) => page.call(fn, ...args),
-      click: async selector => {
-        const r = await page.call(s => {
-          const n = document.querySelector(s);
-          if (!n) return null;
-          let b = n.getBoundingClientRect();
-          if (b.top < 70 || b.bottom > window.innerHeight) { n.scrollIntoView({ block: "center" }); b = n.getBoundingClientRect(); }
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, selector);
-        assert.ok(r, "on the page: " + selector);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      click: selector => pressOn(page, selector),
       // A button inside scope whose words match, pressed with the mouse.
-      press: async (scope, re) => {
-        const r = await page.call((q, src) => {
-          const rx = new RegExp(src, "u"), n = [...document.querySelectorAll(q + " button")].find(b => rx.test(b.textContent.trim()));
-          if (!n) return null;
-          n.scrollIntoView({ block: "center" });
-          const b = n.getBoundingClientRect();
-          return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
-        }, scope, re.source);
-        assert.ok(r, "a button " + re + " in " + scope);
-        await sleep(60);
-        await page.click(r.x, r.y);
-        await page.drawn();
-        await sleep(200);
-      },
+      press: (scope, re) => pressOn(page, { scope, re }),
       // The text typed or pasted as a person would: the value set, then the input event the page listens to.
       fill: async (selector, value) => {
         assert.ok(await page.call((q, v) => { const n = document.querySelector(q); if (!n) return false; n.focus(); n.value = v; n.dispatchEvent(new Event("input", { bubbles: true })); return true; }, selector, value), selector);
@@ -405,7 +380,9 @@ function specOf(name, change = () => {}) {
   change(s);
   return JSON.stringify(s, null, 2) + "\n";
 }
-const ready = "!!(st.wb && st.wb.helper && st.wb.helper.hello) && !!document.getElementById('sp-text')";
+// The helper has answered and the page has asked it all it asks by itself: its heartbeat is set last (app/11). The spy starts
+// after that, so what it writes down is what the person's presses asked for.
+const ready = "!!(st.wb && st.wb.helper && st.wb.helper.hello) && st.wb.beat !== undefined && !!document.getElementById('sp-text')";
 async function openHelper(h) {
   await h.until(ready, "the helper", 200);
   await h.eval(SPY);

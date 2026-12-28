@@ -4,14 +4,14 @@
 "use strict";
 /* global $, afterReview, batchIll, ciBar, clear, code, colon, CX, dimName, el, flowerMark, foreignFolders, GLASS, isEval,
   judgeName, keyExchange, kindOf, langWord, M, openRun, pct, plateHead, render, secs, setView, sortRows, st, svg, t,
-  tutorKeys, usd, views, whyText */
-/* exported answerAgreement, answerBatches, answerBoard, answerCalibration, answerCards, answerCatalogue, answerCompare, answerJudges, answerLine, answerProbes, answerRuns, answerTrends, answerValue, cardName, layTurns, renderTurns, renderTutorPage, sampleMark, tutorName, wholeSentence */
+  tutorKeys, usd, views, whyText, rateSays */
+/* exported answerAgreement, answerBatches, answerBoard, answerCalibration, answerCards, answerCatalogue, answerCompare, answerJudges, answerLine, answerProbes, answerRuns, answerTrends, answerValue, cardName, layTurns, renderTurns, renderTutorPage, sampleMark, tutorName, leakQuotes */
 
 // ---------- names ----------
 // The sample marks every tutor and card of its own as synthetic. The page says so once, beside the number of every plate and
 // in its bar; the names themselves are read without it. Files, exports and saved pictures keep the full names.
 const sampleOn = () => !!(st.source && st.source.kind === "sample");
-const tutorName = label => (sampleOn() ? String(label).replace(/ \(synthetic\)$/u, "") : String(label));
+const tutorName = label => (sampleOn() ? String(label).replace(/ \(synthetic(?: demo)?\)$/u, "").replace(" · synthetic-", " · ") : String(label));
 const cardName = id => (sampleOn() ? String(id).replace(/^synthetic-/u, "") : String(id));
 const sampleMark = () => (sampleOn() ? " · " + t("sampleMark") : "");
 // Two or three names in a sentence, or the first two and how many more.
@@ -56,6 +56,8 @@ function answerLine(text) {
   // The button stays on the line of the last words.
   const cut = st.lang === "zh" ? text.length - 3 : text.lastIndexOf(" ") + 1;
   b.answer = text;
+  // A number and the word that counts with it ("6 段", "第 2 轮") are never parted by the end of a line.
+  if (st.lang === "zh") text = text.replace(/(\d%?) (?=\p{Script=Han})/gu, "$1\u00a0").replace(/第 (?=\d)/gu, "第\u00a0");
   return el("p", { class: "answer-line" }, el("span", { class: "answer-words" }, text.slice(0, cut), el("span", { class: "answer-end" }, text.slice(cut), b)));
 }
 
@@ -88,25 +90,39 @@ function answerCards(cards) {
 // Plate on cost: among the tutors nobody can tell apart from the best, the one that asks least.
 function answerValue(points, mode) {
   const s = M.standings(points), worth = p => (mode === "cost" ? usd(p.x) : secs(p.x));
-  if (!s || points.length < 2) return null;
+  if (points.length === 1) return sayIt(mode === "cost" ? "ansValueOne" : "ansWaitOne", { t: tutorName(points[0].tutor), c: worth(points[0]) });
+  if (!s) return null;
   const least = [...s.lead].sort((a, b) => a.x - b.x)[0], name = tutorName(least.tutor), cost = mode === "cost";
-  if (least === s.best) return points.every(p => p.x >= least.x) ? sayIt(cost ? "ansValueBoth" : "ansWaitBoth", { t: name, c: worth(least) }) : null;
+  if (least === s.best) {
+    if (points.every(p => p.x >= least.x)) return sayIt(cost ? "ansValueBoth" : "ansWaitBoth", { t: name, c: worth(least) });
+    // Somebody costs less, and is clearly behind.
+    const less = [...points].sort((a, b) => a.x - b.x)[0];
+    return sayIt(cost ? "ansValueLess" : "ansWaitLess", { u: name, d: worth(least), t: tutorName(less.tutor), c: worth(less) });
+  }
   return sayIt(cost ? "ansValue" : "ansWait", { t: name, c: worth(least), u: tutorName(s.best.tutor), d: worth(s.best) });
 }
 // Plate on versions: what is more than luck comes first.
+// How far a tutor came from its first version to its newest, where that says more than the last step: three versions or
+// more, and two ranges that stand apart.
+function trendWay(x) {
+  const a = x.points[0].s, b = x.points.at(-1).s;
+  return x.points.length < 3 || x.clear || a.passRate == null || b.passRate == null || (a.passRange.lo <= b.passRange.hi && b.passRange.lo <= a.passRange.hi) ? null : b.passRate - a.passRate;
+}
 function answerTrends(trend) {
   const known = trend.filter(x => x.delta != null).sort((a, b) => b.clear - a.clear || Math.abs(b.delta) - Math.abs(a.delta)), said = known.filter(x => x.clear).slice(0, 2);
   const signed = d => (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(Math.round(d * 100));
   const lines = said.map(x => sayIt(x.delta < 0 ? "ansDrop" : "ansRise", { t: tutorName(x.tutor), d: Math.abs(Math.round(x.delta * 100)) }));
-  if (known.length > said.length && lines.length < 2) lines.push(sayIt("ansNoise", { t: tutorName(known[said.length].tutor), d: signed(known[said.length].delta) }));
+  const way = known.filter(x => trendWay(x) != null).sort((a, b) => Math.abs(trendWay(b)) - Math.abs(trendWay(a)))[0];
+  if (way && lines.length < 2) lines.push(sayIt(trendWay(way) > 0 ? "ansFarUp" : "ansFarDown", { t: tutorName(way.tutor), d: Math.abs(Math.round(trendWay(way) * 100)), e: signed(way.delta) }));
+  else if (known.length > said.length && lines.length < 2) lines.push(sayIt("ansNoise", { t: tutorName(known[said.length].tutor), d: signed(known[said.length].delta) }));
   return lines.join(st.lang === "zh" ? "" : " ") || null;
 }
 
 // Compare: what the contract's status lets anybody say about the two rates, and no more.
 function answerCompare(res, read) {
   const { a, b, cells } = res.matched, x = a.passRate, y = b.passRate, n = { unknown: res.unknown.length, incomparable: res.conflicts.length, multiple: res.changes.length }[res.status];
-  if (res.status === "incomparable") return sayIt("ansCmpConflict", { n });
-  if (res.status === "unknown") return sayIt("ansCmpUnknown", { n });
+  if (res.status === "incomparable") return sayIt(n === 1 ? "ansCmpConflictOne" : "ansCmpConflict", { n });
+  if (res.status === "unknown") return sayIt(n === 1 ? "ansCmpUnknownOne" : "ansCmpUnknown", { n });
   if (!cells || x == null || y == null) return t("ansCmpNone");
   if (read === "descriptive") return sayIt("ansCmpMany", { x: pct(x), y: pct(y), n });
   const apart = a.passRange.lo > b.passRange.hi || b.passRange.lo > a.passRange.hi, up = x > y;
@@ -121,8 +137,9 @@ function answerJudges(sum, judges) {
   return !n ? t("ansJudgeNone") : first.length > 1 ? sayIt("ansJudgeTie", { j: nameList(names, 4), n }) : sayIt("ansJudge", { j: names[0], n, m: alone(by[1]) });
 }
 function answerBatches(rows, spent) {
-  const ill = rows.filter(raw => batchIll(M.batchInfo(raw))).length;
-  return rows.length < 2 ? null : sayIt(ill ? "ansBatches" : "ansBatchesOk", { n: rows.length, k: ill, c: usd(spent) });
+  const info = rows.map(raw => M.batchInfo(raw)), ill = info.filter(batchIll).length;
+  if (rows.length === 1) return ill ? sayIt("ansBatchIll", { c: usd(spent) }) : info[0].status === "complete" ? sayIt("ansBatchOk", { c: usd(spent) }) : null;
+  return rows.length ? sayIt(ill ? "ansBatches" : "ansBatchesOk", { n: rows.length, k: ill, c: usd(spent) }) : null;
 }
 function answerAgreement(ja) {
   const share = ja.items.map(k => { const xs = ja.pairs.map(p => p.items[k]).filter(x => x && x.n), n = xs.reduce((s, x) => s + x.n, 0); return { k, n, v: n ? xs.reduce((s, x) => s + x.agree, 0) / n : 1 }; }).filter(x => x.n);
@@ -161,11 +178,13 @@ function answerCatalogue(entries) {
   return [dated.length ? sayIt("ansCat", { d: day, b: cardName(dated[0].batchId || dated[0].title || dated[0].id) }) : null, k ? t(k === 1 ? "ansCatStoppedOne" : "ansCatStopped", { k }) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ") || null;
 }
 // The conversations listed: how many pass, and what goes wrong most in the rest.
-function answerRuns(vs) {
+// who: the one tutor all of them are of, where the list does not repeat the name in its lines.
+function answerRuns(vs, who) {
   const scored = vs.filter(v => v.state === "scored" && isEval(v)), bad = scored.filter(v => v.verdict !== "good"), pass = scored.filter(v => v.verdict !== "fail").length;
   if (scored.length < 2) return null;
   const why = [...M.groupBy(bad.filter(v => v.reasons.length), v => v.reasons[0])].sort((a, b) => b[1].length - a[1].length)[0];
-  return !bad.length ? sayIt("ansRunsFine", { n: scored.length }) : why ? sayIt("ansRuns", { n: scored.length, p: pass, w: code(why[0]), k: why[1].length }) : null;
+  const say = !bad.length ? sayIt("ansRunsFine", { n: scored.length }) : why ? sayIt("ansRuns", { n: scored.length, p: pass, w: code(why[0]), k: why[1].length }) : null;
+  return say && who ? tutorName(who) + colon() + say : say;
 }
 
 // ---------- which turn it goes wrong ----------
@@ -188,18 +207,41 @@ function drawMark(g, kind, x, y, dpr, seed) {
 }
 // Where a mark's joint stands in its own square, so that every kind sits in the middle of it and on the same ground.
 const MARK_AT = { leak: [3, 28], left: [17.5, 30], stuck: [4, 20], flawed: [18.5, 27], fail: [4, 20] };
+// c.room is the width they have (beside their number, or over it on a phone), c.size how large all of the plate's marks are.
+const marksPer = (c, z) => Math.max(1, Math.min(c.marks.length, Math.floor(c.room / (WRONG.W * z))));
 function drawMarks(c) {
-  const list = c.marks, w = c.parentElement.clientWidth;
-  if (!w) return;
-  const per = Math.max(1, Math.min(list.length, Math.floor(w / WRONG.W))), lines = Math.ceil(list.length / per), { g, dpr } = GLASS.fit(c, per * WRONG.W, lines * WRONG.H + 3);
-  list.forEach((x, i) => { const kind = wrongMark(x), at = MARK_AT[kind]; drawMark(g, kind, (i % per) * WRONG.W + at[0], (lines - 1 - Math.floor(i / per)) * WRONG.H + at[1], dpr, GLASS.seedOf(x.v.record.runId)); });
+  const list = c.marks, z = c.size, W = WRONG.W * z, H = WRONG.H * z, per = marksPer(c, z), lines = Math.ceil(list.length / per), { g, dpr } = GLASS.fit(c, per * W, lines * H + 3);
+  if (!GLASS.isReady()) return;
+  g.scale(z, z);
+  list.forEach((x, i) => { const kind = wrongMark(x), at = MARK_AT[kind]; drawMark(g, kind, (i % per) * WRONG.W + at[0], (lines - 1 - Math.floor(i / per)) * WRONG.H + at[1], dpr * z, GLASS.seedOf(x.v.record.runId)); });
 }
-function layTurns(root) { for (const c of (root || document).querySelectorAll("canvas.turn-marks")) GLASS.whenReady(() => { if (c.isConnected) drawMarks(c); }); }
+// Every column is as wide as its fullest cell needs, all of them with the same number of lines: the fewest that fit, so that
+// no turn's marks stand in a tower beside another's long line. Past four lines the marks of the whole plate become smaller,
+// all alike, so that one row still compares with another; a little smaller also where that saves a line. Returns their size.
+function turnColumns(plot, wraps) {
+  // The room is asked for anew: columns laid for a wider window would hold the plot open in a narrower one.
+  plot.style.setProperty("--cols", `repeat(${plot.most.length}, minmax(0, 1fr))`);
+  const css = window.getComputedStyle(plot), least = n => parseFloat(css.getPropertyValue(n > 1 ? "--two" : "--one")), gap = wraps ? 60 : 76, room = plot.clientWidth - (wraps ? 0 : plot.querySelector(".turn-who").offsetWidth);
+  const wide = (n, z, lines) => Math.max(least(n), (n > 3 || wraps ? Math.ceil(n / lines) : n) * WRONG.W * z + (wraps ? 14 : 26 + 9 * String(n).length)), cols = (z, lines) => plot.most.map(n => (n ? wide(n, z, lines) : gap));
+  const fits = (z, lines) => cols(z, lines).reduce((a, b) => a + b, 0) <= room;
+  let [z, lines] = [...[1, 2, 3, 4].flatMap(n => [1, .9, .8].map(s => [s, n])), [.7, 4]].find(x => fits(...x)) || [.6, 4];
+  while (lines < 40 && !fits(z, lines)) lines++;
+  plot.style.setProperty("--cols", cols(z, lines).map((w, i) => `minmax(${Math.floor(w)}px, ${plot.most[i] ? Math.ceil(w) : 44}fr)`).join(" "));
+  return z;
+}
+// They take their places at once, and are drawn when the flowers are there: the rows never move for them.
+function layTurns(root) {
+  const all = [...(root || document).querySelectorAll("canvas.turn-marks")].filter(c => c.parentElement.clientWidth);
+  if (!all.length) return;
+  const wraps = window.getComputedStyle(all[0].parentElement).flexWrap === "wrap", plot = all[0].closest(".turn-plot"), size = turnColumns(plot, wraps);
+  for (const c of all) c.room = c.parentElement.clientWidth - 14 - (wraps ? 0 : c.nextElementSibling.offsetWidth + 8);
+  for (const c of all) { c.size = size; drawMarks(c); if (!GLASS.isReady()) GLASS.whenReady(() => { if (c.isConnected) drawMarks(c); }); }
+}
 // What a group of them comes to, in words: "8 leaked the answer, 2 flawed".
 const wrongTell = xs => [...M.groupBy(xs, wrongMark)].map(([k, g]) => t("turnsTell", { n: g.length, w: t("wrong_" + k) })).join(t("listComma"));
 // One to quote: said in the reader's own language, where there is one.
 const inTongue = xs => xs.find(x => String(x.v.record.card.lang).startsWith(st.lang)) || xs[0];
-const readWrong = xs => openRun(xs[0].v.record.runId, false, xs[0].w.turn ? { attempt: null, n: null, turn: xs[0].w.turn } : null, null, xs.map(x => x.v.record.runId));
+const readWrong = (xs, what) => openRun(xs[0].v.record.runId, false, xs[0].w.turn ? { attempt: null, n: null, turn: xs[0].w.turn } : null, null, xs.map(x => x.v.record.runId), { say: t("whatAre", { w: what }), turns: new Map(xs.map(x => [x.v.record.runId, x.w.turn])) });
 const shortSay = s => { const one = String(s).replace(/\s+/gu, " ").trim(); return one.length > 90 ? one.slice(0, 88).replace(/[\s，。,.]*$/u, "") + "…" : one; };
 const exchangeLines = v => keyExchange(v).map(l => t(l.role === "tutor" ? "roomTeacher" : "roomStudent") + colon() + shortSay(l.text));
 function renderTurns(vs, rows, keys) {
@@ -208,13 +250,14 @@ function renderTurns(vs, rows, keys) {
   const say = placed.length ? [sayIt(placed.length === 1 ? "ansTurnsOne" : "ansTurns", { n: placed.length, k: n, w: turnWords(turns) }), leaks.length > 1 ? sayIt(!pushed ? "ansPushedNone" : pushed === leaks.length ? "ansPushedAll" : "ansPushed", { l: leaks.length, m: pushed }) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ") : null;
   box.append(plateHead("II", "turns-title", t("chartTurns"), null, t("turnsNote"), t("pk_turns"), say));
   // A record that names no turn is counted, never guessed at.
-  const rest = lost.length ? el("button", { type: "button", class: "link-btn turn-lost", onclick: () => readWrong(lost) }, t("turnsLost", { n: lost.length })) : null;
+  const rest = lost.length ? el("button", { type: "button", class: "link-btn turn-lost", onclick: () => readWrong(lost, t("whatLost")) }, t("turnsLost", { n: lost.length })) : null;
   if (!placed.length) { box.append(el("p", { class: "empty-note" }, rest || t("turnsNone"))); return; }
   // A column for every turn in which anything went wrong; a stretch where nothing did is one narrow column.
   const used = [...new Set(placed.map(x => x.w.turn))].sort((a, b) => a - b), cols = [];
   for (let i = 1; i <= used.at(-1); i++) { if (used.includes(i)) { cols.push({ turn: i }); continue; } let to = i; while (!used.includes(to + 1)) to++; cols.push(to > i ? { gap: [i, to] } : { turn: i }); i = to; }
   const most = n => Math.max(...sortRows(rows).map(r => wrongOf(r.group).filter(x => x.w.turn === n).length));
-  const plot = el("div", { class: "turn-plot", role: "table", "aria-labelledby": "turns-title", style: "--cols:" + cols.map(c => (c.gap ? "minmax(76px, 1.2fr)" : "minmax(var(--" + (most(c.turn) > 1 ? "two" : "one") + "), " + Math.max(2.4, Math.min(9, most(c.turn))) + "fr)")).join(" ") });
+  const plot = el("div", { class: "turn-plot", role: "table", "aria-labelledby": "turns-title", style: `--cols: repeat(${cols.length}, minmax(0, 1fr))` });
+  plot.most = cols.map(c => (c.gap ? 0 : most(c.turn)));
   plot.append(el("div", { class: "turn-row turn-heads", role: "row" }, el("span", { role: "columnheader", class: "turn-who", text: t("colTutor") }), cols.map(c => el("span", { role: "columnheader", class: "turn-col" + (c.gap ? " gap" : ""), text: c.gap ? t("turnsGap", { a: c.gap[0], b: c.gap[1] }) : t("turnsHead", { n: c.turn }) }))));
   for (const { tutor, group } of sortRows(rows)) {
     const mine = wrongOf(group).filter(x => x.w.turn), key = keys.get(tutor) || "?";
@@ -224,11 +267,11 @@ function renderTurns(vs, rows, keys) {
         if (!xs.length) return el("span", { class: "turn-cell none" + (c.gap ? " gap" : ""), role: "cell" }, !mine.length && !i ? el("span", { class: "faint turn-clean", text: t("turnsClean") }) : null);
         const marks = el("canvas", { class: "turn-marks", "aria-hidden": "true" }), tell = wrongTell(xs);
         marks.marks = xs;
-        return el("span", { class: "turn-cell", role: "cell" }, el("button", { type: "button", class: "turn-go", "aria-label": tutorName(tutor) + t("listComma") + t("turnsHead", { n: c.turn }) + colon() + tell + (st.lang === "zh" ? "。" : ". ") + t("turnsRead"), "data-tip": tell + "\n" + exchangeLines(inTongue(xs).v).join("\n"), onclick: () => readWrong(xs) }, marks, el("span", { class: "turn-n num", text: String(xs.length) })));
+        return el("span", { class: "turn-cell", role: "cell" }, el("button", { type: "button", class: "turn-go", "aria-label": tutorName(tutor) + t("listComma") + t("turnsHead", { n: c.turn }) + colon() + tell + (st.lang === "zh" ? "。" : ". ") + t("turnsRead"), "data-tip": tell + "\n" + exchangeLines(inTongue(xs).v).join("\n"), onclick: () => readWrong(xs, tutorName(tutor) + t("listComma") + t("whatTurn", { n: c.turn })) }, marks, el("span", { class: "turn-n num", text: String(xs.length) })));
       })));
   }
   const kinds = [...new Set(placed.map(wrongMark))];
-  box.append(el("div", { class: "turn-box" }, plot), el("p", { class: "turn-key" }, kinds.map(k => { const c = el("canvas", { class: "turn-mark", "aria-hidden": "true" }); GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 26, 28); g.scale(.76, .76); drawMark(g, k, MARK_AT[k][0], MARK_AT[k][1], dpr * .76, .5); }); return el("span", { class: "turn-kind" }, c, t("wrong_" + k), el("span", { class: "n", text: String(placed.filter(x => wrongMark(x) === k).length) })); }), rest));
+  box.append(el("div", { class: "turn-box" }, plot), el("p", { class: "turn-key" }, kinds.map(k => { const c = GLASS.keep(el("canvas", { class: "turn-mark", "aria-hidden": "true" }), 26, 28); GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 26, 28); g.scale(.76, .76); drawMark(g, k, MARK_AT[k][0], MARK_AT[k][1], dpr * .76, .5); }); return el("span", { class: "turn-kind" }, c, t("wrong_" + k), el("span", { class: "n", text: String(placed.filter(x => wrongMark(x) === k).length) })); }), rest));
 }
 
 // ---------- one tutor's own page ----------
@@ -242,15 +285,16 @@ function tutorSides(tutor, version) {
   return { mine: here && here.key, others };
 }
 function wrongBlock([name, xs]) {
-  const { turns, n, all } = commonTurns(xs), usual = xs.filter(x => turns.includes(x.w.turn)), first = inTongue(usual.length ? usual : xs), says = keyExchange(first.v), pushed = xs.filter(x => x.w.pushed).length, c = el("canvas", { class: "wrong-mark", "aria-hidden": "true" });
+  const { turns, n, all } = commonTurns(xs), usual = xs.filter(x => turns.includes(x.w.turn)), first = inTongue(usual.length ? usual : xs), says = keyExchange(first.v), pushed = xs.filter(x => x.w.pushed).length, c = GLASS.keep(el("canvas", { class: "wrong-mark", "aria-hidden": "true" }), 44, 46);
   GLASS.whenReady(() => { const { g, dpr } = GLASS.fit(c, 44, 46), k = wrongMark(first), z = 1.3; g.scale(z, z); drawMark(g, k, MARK_AT[k][0], MARK_AT[k][1], dpr * z, .5); });
   const at = turns.length ? sayIt(all === 1 ? "tutorAtOne" : n === all ? "tutorAtAll" : "tutorAt", { w: turnWords(turns) }) : null, sub = [at, pushed ? t(xs.length === 1 ? "tutorPushedIt" : "tutorPushed", { m: pushed }) : null].filter(Boolean).join(t("listComma"));
+  const what = tutorName(first.v.record.tutor.label) + t("listComma") + tidy(name);
   return el("article", { class: "wrong" }, el("div", { class: "wrong-n" }, el("span", { class: "num", text: String(xs.length) }), c),
     el("div", { class: "wrong-body" }, el("h4", { text: tidy(name) }), sub ? el("p", { class: "wrong-at small", text: sub }) : null,
-      el("button", { type: "button", class: "wrong-quote", onclick: () => readWrong([first, ...xs.filter(x => x !== first)]) },
+      el("button", { type: "button", class: "wrong-quote", onclick: () => readWrong([first, ...xs.filter(x => x !== first)], what) },
         says.map(l => el("span", { class: "wrong-line by-" + l.role }, el("span", { class: "wrong-by", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("span", { class: "wrong-text", lang: first.v.record.card.lang, text: l.text }))),
         el("span", { class: "wrong-go" }, first.w.turn ? t("tutorOpenTurn", { n: first.w.turn }) : t("tutorOpenRun"))),
-      xs.length > 1 ? el("button", { type: "button", class: "btn-quiet wrong-read", onclick: () => readWrong(xs) }, t("tutorRead", { n: xs.length })) : null));
+      xs.length > 1 ? el("button", { type: "button", class: "btn-quiet wrong-read", onclick: () => readWrong(xs, what) }, t("tutorRead", { n: xs.length })) : null));
 }
 function renderTutorPage(vs) {
   const box = clear($("tutor")), f = st.view === "runs" ? st.runFilter.focus : null;
@@ -263,8 +307,8 @@ function renderTutorPage(vs) {
   const models = [...new Set(mine.map(v => M.versionKey(v.record)))], sides = tutorSides(f.tutor, f.version);
   const pick = sides.mine && sides.others.length ? el("select", { id: "tutor-with", onchange: e => { if (!e.target.value) return; Object.assign(st, { cmpA: sides.mine, cmpB: e.target.value, cmpTab: "tutor", cmpCell: null, cmpRun: null }); setView("compare"); window.scrollTo({ top: 0 }); } }, el("option", { value: "", text: t("tutorWithPick") }), sides.others.map(o => el("option", { value: o.key, text: tutorName(o.name) }))) : null;
   box.append(el("header", { class: "mast tutor-mast" }, el("div", { class: "title" }, el("span", { class: "plate-no" }, t("tutorKind") + sampleMark()),
-    el("h2", { id: "tutor-title", class: "lead" }, el("span", { class: "tkey", text: key }), " ", tutorName(f.tutor)), el("p", { class: "mono faint tutor-model", text: models.join(", ") }), answerLine(say)),
-  g.passRate == null ? null : el("div", { class: "rate tutor-rate" }, el("span", { class: "num" }, String(pct(g.passRate)), el("small", { text: "%" })), ciBar(g))));
+    el("h2", { id: "tutor-title", class: "lead" }, el("span", { class: "tkey", text: key }), " ", tutorName(f.tutor)), el("p", { class: "mono faint tutor-model" }, models.flatMap((m, i) => [i ? " " : "", el("span", { text: m + (i < models.length - 1 ? "," : "") })])), answerLine(say)),
+  g.passRate == null ? null : el("div", { class: "rate tutor-rate", role: "img", "aria-label": rateSays(g) }, el("span", { class: "num" }, String(pct(g.passRate)), el("small", { text: "%" })), ciBar(g))));
   const cards = [...M.groupBy(mine, v => v.record.card.id)].map(([card, list]) => ({ card, list, s: M.summarize(list) })).sort((a, b) => (a.s.passRate ?? 2) - (b.s.passRate ?? 2) || a.card.localeCompare(b.card)), ORDER = ["good", "flawed", "fail", "needs_review"];
   box.append(el("div", { class: "tutor-body" + (kinds.length ? "" : " clean") },
     kinds.length ? el("section", { class: "tutor-wrong", "aria-label": t("tutorWrongTitle") }, el("h3", { text: t("tutorWrongTitle") }), kinds.map(wrongBlock)) : null,
@@ -278,6 +322,24 @@ function renderTutorPage(vs) {
 function printTutor() {
   const root = document.documentElement, done = () => { root.classList.remove("one-tutor-sheet"); window.removeEventListener("afterprint", done); };
   root.classList.add("one-tutor-sheet"); window.addEventListener("afterprint", done); window.print();
+}
+const ALL_JUDGES = { zh: ["", "一", "两", "三", "四", "五", "六", "七", "八", "九"], en: ["", "One", "Both", "All three", "All four", "All five", "All six", "All seven", "All eight", "All nine"] };
+const allJudges = n => ALL_JUDGES[st.lang][n] || (st.lang === "zh" ? " " + n + " " : "All " + n);
+// Who quoted what for one leak: judges who quoted the same sentence stand on one line, and the sentence is underlined in the
+// tutor's own words. e: a leak from M.failureEvidence; panel: how many judges read the conversation.
+function leakQuotes(e, panel) {
+  const text = String(e.tutorText || ""), by = new Map();
+  for (const q of e.quotes) { const s = wholeSentence(q.evidence, text); if (!by.has(s)) by.set(s, []); by.get(s).push(q); }
+  const list = [...by].map(([s, qs]) => ({ s, qs, at: s ? text.indexOf(s) : -1 })), one = list.length === 1 && list[0].at >= 0;
+  const said = el("blockquote"); let from = 0;
+  for (const g of list.filter(x => x.at >= 0).sort((a, b) => a.at - b.at)) { if (g.at < from) continue; said.append(text.slice(from, g.at), el("mark", { class: "quoted", text: g.s })); from = g.at + g.s.length; }
+  said.append(text.slice(from));
+  const lines = list.map(({ s, qs }) => {
+    const all = qs.length > 1 && qs.length === panel, h = [...new Set(qs.map(q => q.helpLevel))].join(st.lang === "zh" ? "、" : ", ");
+    const who = t(all ? "quoteAll" : one ? "quoteOne" : "judgeQuote", { j: qs.map(q => judgeName(q.judgeId)).join(st.lang === "zh" ? "、" : ", "), n: allJudges(qs.length), h });
+    return el("p", { class: "small quote-line" }, el("span", { class: "muted", text: who }), one ? null : " “" + s + "”");
+  });
+  return { said, lines };
 }
 // What a judge quoted, read out to the ends of its sentence: judges often stop in the middle of a word. Words that are not
 // in the reply are left as the judge wrote them.
