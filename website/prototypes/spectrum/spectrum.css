@@ -618,8 +618,10 @@ img[data-dev="in"] { animation: develop 1.25s cubic-bezier(.35, .1, .25, 1) both
 /* titles break between words: the published Chinese pages mark the places (breakChineseTitles in
    src/cli/spectrum-site.ts), and nothing else in a title breaks unless a piece is longer than its line */
 html[data-route-lang="zh"] :is(h1, h2, h3, h4, .cf-q, .cx-msg, .ax-finding, .jx-say, .jx-title, .jx-ex, .essay-dek, .ab-quote, .pull, .ax-pull, .ch-first, .pp-line, .qd-q, .hd-q, .ls-name, .mr-said, .wk-price, .d-turn, .m-deck, .t, .zh-keep) { word-break: keep-all; overflow-wrap: anywhere; }
-/* a title of two or three parts breaks where they meet, in every browser: each part is a box that goes to the next line whole (partsOfTitle) */
-zh-part { display: inline-block; text-indent: 0; text-decoration: inherit; }
+/* a title of two or three parts breaks where they meet (partsOfTitle). Safari and Firefox even out the lines of a title and
+   cut through a sentence to do it, so there each part is a box that goes to the next line whole. Chrome finds the phrases itself
+   (and could not find a title's words any more, from its search or from a link, if they lay in two boxes) */
+@supports not (word-break: auto-phrase) { zh-part { display: inline-block; text-indent: 0; text-decoration: inherit; } }
 /* and so do short lines: the publish step marks where a caption, a label or a card may break (breakShortChinese) */
 html[data-route-lang="zh"] :has(> wbr) { word-break: keep-all; overflow-wrap: anywhere; }
 html[data-route-lang="zh"] :is(td, th):has(wbr), html[data-route-lang="zh"] :is(td, th) :has(> wbr) { overflow-wrap: break-word; }   /* a column is at least as wide as its longest phrase */

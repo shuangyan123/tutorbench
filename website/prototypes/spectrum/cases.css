@@ -82,7 +82,7 @@
 @media screen and (scripting: enabled) {
   .cx-results:not([data-live]) .cx-card:nth-child(n+25), :root[data-lang="zh"] .cx-results:not([data-live]) .cx-card[data-case-locale="en"], :root[data-lang="en"] .cx-results:not([data-live]) .cx-card[data-case-locale="zh-CN"] { display: none; }
   .cx-results-head:has(+ .cx-results:not([data-live])) .cx-scope[hidden] { display: flex; visibility: hidden; }
-  .cx-scope[hidden] button { min-height: calc(1.5em + 8px); }
+  .cx-scope[hidden] button::before { content: "0"; position: static; }
 }
 .cx-scope button { padding: 4px 0; border: 0; background: none; font: inherit; color: var(--ink-2); text-decoration: underline 1px var(--hair-2); text-underline-offset: 3px; cursor: pointer; }
 .cx-scope button:hover { color: var(--ink); text-decoration-color: currentColor; }
@@ -206,6 +206,10 @@
 .cf-q:lang(zh-CN) { font-family: "Zhuque Fangsong", "Noto Serif SC", "Songti SC", serif; font-style: normal; font-weight: 400; font-size: clamp(42px, 5.9vw, 85px); line-height: 1.26; letter-spacing: -.01em; text-indent: -.5em; padding-left: .5em; margin-left: -.5em; max-width: 14em; }
 .cf-q.cf-mid:lang(zh-CN) { font-size: clamp(37px, 5vw, 72px); max-width: 15.6em; }
 .cf-q.cf-long:lang(zh-CN) { font-size: clamp(33px, 4.4vw, 63px); max-width: 17.4em; }
+/* the students' words over the row of cards hang their opening mark as every other quotation here does */
+@media screen and (min-width: 861px) { .bx-said q { margin-left: -.5em; padding-left: .5em; text-indent: -.36em; } .bx-said q:lang(zh-CN) { text-indent: -.5em; } }
+/* Safari and Firefox leave the empty half of the opening mark standing, and the first line would start half a letter in */
+@supports not (text-spacing-trim: normal) { :is(.cf-q, .cx-msg, .bx-said q):lang(zh-CN)::first-letter { font-feature-settings: "halt"; } }
 /* a case in the other language than the page keeps its own typeface */
 .cf-s { display: inline-block; text-indent: 0; }
 @media (max-width: 560px) { .cf-q:lang(zh-CN) { margin-left: -.36em; } }   /* the hanging mark keeps off the edge of the glass */

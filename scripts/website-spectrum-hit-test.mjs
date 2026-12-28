@@ -17,7 +17,9 @@
 //   - the case library opens on the page's own language, and one click shows every case;
 //   - the bar's search button opens the search, typed words list pages, and Enter opens the first;
 //   - every Copy button hands over its text and says so in the language of the page;
-//   - reading pages hold 200% text at 640 and 1280 px too, and a reload keeps the reader's place;
+//   - reading pages hold 200% text at 640 and 1280 px too, and a reload or the other language keeps the reader's place;
+//   - on a phone held sideways six covers show their whole title on the first screen; a point of the knowledge map
+//     reached with the keyboard stands clear of the line under the map;
 //   - versions, file names and units never show in capitals; the home legend and the Archive's
 //     unchosen shelves keep their contrast, and so do the labels on pill buttons; an open phone
 //     menu holds the page still;
@@ -632,6 +634,16 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
     const again = await page.evaluate("[...document.querySelectorAll('main details')].map((d) => Number(d.open)).join('')");
     checks += 1;
     if (!/^0010*$/u.test(again)) failures.push(`folds /archive/research-001/: after a reload the parts stand ${again}`);
+    // Switching the language half way down opens the other edition at the same chapter, also where the two count their paragraphs differently.
+    for (const [path, heading] of [["/zh-cn/charter/", "#accountability-title"], ["/charter/", "#openness-title"], ["/zh-cn/methodology/", "#knowledge"]]) {
+      await visit(origin + path, 1);
+      const before = await page.call(readTo, heading);
+      if (before === null) { failures.push(`place ${path}: no ${heading}`); continue; }
+      await page.navigation(() => page.evaluate("document.querySelector('[data-lang-toggle]').click()"));
+      const after = await page.call(restingTop, heading);
+      checks += 1;
+      if (after === null || Math.abs(after - before) > 240) failures.push(`place ${path}: ${heading} was at ${before}px, in the other language at ${after}px`);
+    }
     // 200% text on reading pages, at a narrow laptop and a wide screen (the 320 px pass above covers phones).
     for (const width of [640, 1280]) {
       await page.viewport(width, 800);
@@ -680,6 +692,33 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
         problems.forEach((problem) => failures.push(`overflow ${width}px ${path}: ${problem}`));
       }
     }
+    // A phone held sideways: the page's title is whole on the first screen, clear of the bar.
+    for (const [width, height] of [[844, 390], [740, 360], [932, 430]]) {
+      await page.viewport(width, height);
+      for (const path of ["/methodology/", "/data/cases/", "/community/", "/data/trials/", "/archive/", "/work-with-us/"]) {
+        for (const language of ["", "/zh-cn"]) {
+          await visit(origin + language + path, 1);
+          const [top, bottom, bar] = await page.evaluate("[document.querySelector('main h1').getBoundingClientRect().top, document.querySelector('main h1').getBoundingClientRect().bottom, document.querySelector('header.bar').getBoundingClientRect().bottom].map(Math.round)");
+          checks += 1;
+          if (top < bar - 1 || bottom > height) failures.push(`sideways ${width}x${height} ${language}${path}: the title stands at ${top} to ${bottom}px (the bar ends at ${bar}px)`);
+        }
+      }
+    }
+    // A point of the knowledge map reached with the keyboard is never under the line that explains it.
+    await page.viewport(1366, 700);
+    await visit(`${origin}/zh-cn/methodology/`, 1);
+    const under = await page.evaluate(`(async () => {
+      document.documentElement.style.scrollBehavior = "auto";
+      const line = document.querySelector(".kg-say"), hidden = [];
+      for (const point of document.querySelectorAll("button.kn")) {
+        point.focus();
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        if (getComputedStyle(line).visibility === "visible" && point.getBoundingClientRect().bottom > line.getBoundingClientRect().top && point.getBoundingClientRect().top < line.getBoundingClientRect().bottom) hidden.push(point.textContent.trim());
+      }
+      return hidden;
+    })()`);
+    checks += 1;
+    if (under.length > 0) failures.push(`knowledge map: ${under.length} points stand under the line when the keyboard reaches them (${under[0]})`);
     // The homepage contents: a real click on each entry lands its section at the scroll padding.
     for (const [width, height] of [[1440, 900], [390, 844]]) {
       await page.viewport(width, height);

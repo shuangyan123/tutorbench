@@ -220,7 +220,7 @@ function modelsPage() {
         <h1 class="md-title">${bi("Nothing<br> under<br> the glass<br> yet.", "玻璃罩里<br>还空着。")}</h1>
         <img class="md-glass" src="../assets/results/${MODELS_COVER.file}" srcset="../assets/results/cloche.webp 900w, ../assets/results/cloche-2x.webp 1350w" sizes="(max-width: 860px) 100vw, 560px" alt="${esc(MODELS_COVER.alt[0])}" width="900" height="1100" data-alt-en="${esc(MODELS_COVER.alt[0])}" data-alt-zh="${esc(MODELS_COVER.alt[1])}" fetchpriority="high">
         <section class="md-label" id="profile-contract" aria-labelledby="contract-title">
-          <h2 id="contract-title">${bi("When a model arrives, its label will say", "模型到来的那天，标签上会写")}</h2>
+          <h2 id="contract-title">${bi("When a model arrives, its label will say", "<span class=\"nw\">模型到来的那天，</span>标签上会写")}</h2>
           <ul>${label.map(([en, zh]) => `<li>${bi(en, zh)}</li>`).join("")}</ul>
           <p>${evidence("profileBoundary")}</p>
         </section>
