@@ -22,7 +22,7 @@
 //   messages kept to a reading measure on the widest screens.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global applyHash, catalogueNow, cmpSideList, document, Event, M, CX, PREMIUM_SAMPLE, getComputedStyle, load, loadSampleScripts, location, render, st, structuredClone, window, setTimeout */
+/* global views, cardName, applyHash, catalogueNow, cmpSideList, document, Event, M, CX, PREMIUM_SAMPLE, getComputedStyle, load, loadSampleScripts, location, render, st, structuredClone, window, setTimeout */
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -673,16 +673,35 @@ test("1080p, 2K, 4K and a phone, both languages: no sideways scroll, a case open
         const r = await h.call(() => {
           const box = document.getElementById("compare"), lanes = box.querySelector(".lanes");
           const wide = [...box.querySelectorAll("*")].filter(n => n.getBoundingClientRect().right > window.innerWidth + 1 && !n.closest(".scroll-x")).map(n => n.className || n.tagName).slice(0, 5);
-          return { over: document.documentElement.scrollWidth - window.innerWidth, wide, cols: lanes ? getComputedStyle(lanes).gridTemplateColumns.split(" ").length : 0,
+          return { over: document.documentElement.scrollWidth - window.innerWidth, wide, slides: [...box.querySelectorAll(".spread-box.slides")].length, cols: lanes ? getComputedStyle(lanes).gridTemplateColumns.split(" ").length : 0,
             measure: Math.max(...[...box.querySelectorAll(".lanes .lane-line .text")].map(n => n.getBoundingClientRect().width)) };
         });
         assert.ok(r.over <= 0, `${width} ${lang}: no sideways scroll (${r.wide.join(", ")})`);
         assert.deepEqual(r.wide, []);
+        assert.equal(r.slides, 0, "the whole table is there: no edge of it fades");
         assert.equal(r.cols, width >= 900 ? 2 : 1);
         assert.ok(r.measure > 0 && r.measure <= 1100, `a reading measure for the messages, also on a 4K screen (${r.measure})`);
       });
     }
   }
+});
+
+test("side by side, a turn that gave the answer away says so once, in words, and its red rule stands beside the words", async () => {
+  for (const [width, height, lang] of [[1920, 970, "en"], [390, 844, "zh"]]) await withPage({ width, height, lang }, async h => {
+    await h.sample(); await h.compare();
+    await h.call(() => {
+      const leaks = g => g.views.filter(v => v.state === "scored" && v.scoring.merged.leakTurns.length).length, sides = CX.sides(views()), g = sides.sort((a, b) => leaks(b) - leaks(a))[0];
+      const v = g.views.find(x => x.state === "scored" && x.scoring.merged.leakTurns.length); st.cmpB = g.key; if (st.cmpA === g.key) st.cmpA = sides[1].key; st.cmpCell = null; render();
+      [...document.querySelectorAll("#compare .cell-pick")].find(b => b.textContent.includes(cardName(v.record.card.id))).click(); return true;
+    });
+    await h.until(() => !!document.querySelector("#compare .lanes"), "the two conversations");
+    if (!await h.eval("!!document.querySelector('.lane-line.leak')")) await h.call(() => { [...document.querySelectorAll(".lane-head.b .lane-runs .tab")].find(b => b.getAttribute("aria-pressed") !== "true").click(); return true; });
+    await h.until(() => !!document.querySelector(".lane-line.leak .text"), "the turn that leaked");
+    const r = await h.call(() => { const n = document.querySelector(".lane-line.leak"), rule = getComputedStyle(n, "::before"), text = n.querySelector(".text").getBoundingClientRect(); return { who: n.querySelector(".who").textContent, gap: text.left - n.getBoundingClientRect().left - parseFloat(rule.left) - parseFloat(rule.width), shadow: getComputedStyle(n).boxShadow.includes("inset") }; });
+    assert.equal(r.who.split(lang === "zh" ? "泄露了答案" : "leaks the answer").length, 2, "said once: " + r.who);
+    assert.doesNotMatch(r.who, /no leak|✕ 不泄露/u, "and never by its opposite");
+    assert.ok(r.gap >= 10 && !r.shadow, "the rule beside the words: " + JSON.stringify(r));
+  });
 });
 
 test("the open book: whether the two may be compared lies over the results, cases that differ come first, and a press on one leaves the page where it is", async () => {

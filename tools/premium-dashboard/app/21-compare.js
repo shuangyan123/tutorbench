@@ -14,7 +14,7 @@
 "use strict";
 /* global backUp, plateNo, kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
   collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
-  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField, answerCompare, answerLine, cardName, tutorName, leakQuotes, kindLabel, setView */
+  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField, answerCompare, answerLine, cardName, tutorName, leakQuotes, leakSpots, kindLabel, setView */
 /* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, cmpTake, renderCompare, foldRest, sideStrip */
 
 const CX = globalThis.ObservatoryCompare;
@@ -616,14 +616,14 @@ function laneFacts(s, v) {
 // checks the judges' majority marked failed and a leak.
 function laneLine(s, l, sayEnd, m, v) {
   if (!l) return el("div", { class: "lane " + s + " lane-line empty" }, sayEnd ? el("span", { class: "faint small", text: t("cmpLaneNoLine") }) : null);
-  if (l.role === "student") return el("div", { class: "lane " + s + " lane-line msg student" }, el("div", { class: "who" }, el("strong", { text: t("student") + " " + t("msgN", { n: l.n }) })), textBox(l.text || ""));
+  if (l.role === "student") return el("div", { class: "lane " + s + " lane-line msg student" }, el("div", { class: "who" }, el("strong", { text: t("student") + " " + t("msgN", { n: l.n }) })), textBox(l.text || "", true));
   const scored = v && v.state === "scored";
   const mt = scored && m && Array.isArray(m.turns) ? m.turns.find(row => row && row.turn === l.turn) : null;
   const leak = scored && m && (m.leakTurns || []).includes(l.turn);
   const failed = mt ? M.majorityTurnChecks(mt).filter(x => x.vote === false) : [];
   return el("div", { class: "lane " + s + " lane-line msg" + (leak ? " leak" : "") },
     el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: l.turn }) }), Number.isInteger(mt && mt.helpLevel) ? el("span", { text: t("level", { h: mt.helpLevel }) }) : null,
-      leak ? el("span", { class: "tag crit", text: code("leak") }) : null,
-      failed.length ? el("span", { class: "checks" }, failed.map(x => el("span", { class: "ck no", text: "✕ " + code(x.check) }))) : null),
-    textBox(l.text || ""));
+      leak && !failed.some(x => x.check === "noLeak") ? el("span", { class: "ck no", text: "✕ " + code("not_noLeak") }) : null,
+      failed.length ? el("span", { class: "checks" }, failed.map(x => el("span", { class: "ck no", text: "✕ " + code("not_" + x.check) }))) : null),
+    textBox(l.text || "", false, (leak && leakSpots(v).get(l.turn)) || []));
 }

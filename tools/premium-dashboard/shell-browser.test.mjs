@@ -19,7 +19,7 @@
 //   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global document, GLASS, openRun, paintPlant, ROOM, setTimeout, window, File, loadFiles, loadSampleScripts */
+/* global allNotes, casePicks, document, Event, File, GLASS, HEADS, kindOf, loadFiles, loadSampleScripts, openRun, paintPlant, render, ROOM, SEEN, setTimeout, setView, st, Storage, views, window */
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -28,6 +28,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
+import { pressOn } from "./browser-press.mjs";
 import { writeDemo } from "./demo-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -64,7 +65,7 @@ async function withPage({ width = 1280, height = 900, lang = "en", url = PAGE, p
     };
     await open(url);
     const h = {
-      page, external, errors, open,
+      page, browser, external, errors, open,
       eval: expr => page.evaluate(expr),
       key: async (name, shift) => {
         const [key, vk, text] = KEYS[name];
@@ -405,8 +406,9 @@ test("no layout shift from the first paint, in both languages, on a desktop and 
 // second has passed (a slow machine, a big folder), so every shift is counted here. The banner says what is on its way
 // and holds the place the data will take, the find button keeps its own place, and nothing on screen moves.
 test("data arriving, from the sample or a folder, moves nothing already on screen", async () => {
-  const watch = `globalThis.__seen = [];
-    for (const id of ["banner", "source"]) new MutationObserver(() => globalThis.__seen.push(document.getElementById(id).textContent))
+  const watch = `globalThis.__seen = []; globalThis.__twice = 0;
+    const both = () => ["banner", "source"].every(id => /正在|Loading|Reading/.test(document.getElementById(id).textContent));
+    for (const id of ["banner", "source"]) new MutationObserver(() => { globalThis.__seen.push(document.getElementById(id).textContent); if (both()) globalThis.__twice++; })
       .observe(document.getElementById(id), { childList: true, characterData: true, subtree: true });
     globalThis.__shifts.length = 0; true`;
   for (const [width, height, lang] of [[1440, 900, "en"], [390, 844, "zh"]]) {
@@ -419,7 +421,8 @@ test("data arriving, from the sample or a folder, moves nothing already on scree
       const total = await h.eval("globalThis.__shifts.reduce((a, b) => a + b, 0)");
       assert.ok(total < 0.05, `sample ${lang} ${width}px: shifted ${total}`);
       const loading = lang === "zh" ? "正在载入合成示例" : "Loading the synthetic sample";
-      assert.ok((await h.eval("globalThis.__seen")).some(x => x.includes(loading)), "the banner and the bar said the sample was on its way");
+      assert.ok((await h.eval("globalThis.__seen")).filter(x => x.includes(loading)).length >= 1, "the page said the sample was on its way");
+      assert.equal(await h.eval("globalThis.__twice"), 0, "and said it once, not in the bar as well");
     });
     await withPage({ width, height, lang, probe: true }, async h => {
       await sleep(300);
@@ -436,8 +439,9 @@ test("data arriving, from the sample or a folder, moves nothing already on scree
       await sleep(400);
       const total = await h.eval("globalThis.__shifts.reduce((a, b) => a + b, 0)");
       assert.ok(total < 0.05, `folder ${lang} ${width}px: shifted ${total}`);
-      const reading = lang === "zh" ? "正在读取 runs" : "Reading runs";
-      assert.ok((await h.eval("globalThis.__seen")).some(x => x.includes(reading)), "the banner and the bar said which folder was being read");
+      const reading = lang === "zh" ? "正在读取「runs」" : "Reading runs";
+      assert.ok((await h.eval("globalThis.__seen")).filter(x => x.includes(reading)).length >= 1, "the page said which folder was being read");
+      assert.equal(await h.eval("globalThis.__twice"), 0, "and said it once, not in the bar as well");
       assert.equal(await h.eval("document.getElementById('find-open').classList.contains('idle')"), false, "find is there once data is");
     });
   }
@@ -1634,6 +1638,145 @@ test("one's own folder with two tutors: Compare opens on the two of them, over t
   });
 });
 
+// Models answer in Markdown and TeX. The records keep every mark; the page sets them the way they were meant, and shows them when asked.
+const SAID = [
+  "Good question!\n\n### Step 1: Look\nThe sun is **low**, so $\\theta$ is *small*.\n\n- same height, $h$\n- longer shadow\n\n$$L = \\frac{h}{\\sqrt{\\theta}}$$\n\nAnd it costs $5, not $10.",
+  "| Time | Shadow |\n|---|---|\n| noon | **5.8 cm** |\n\n```python\nfor a in x:\n    print(a ** 2)\n```\nTry `a_b_c` with 2*3*4.",
+  "\\(\\notacommand{x}\\) stays, plain words too.",
+];
+const saidFolder = async h => {
+  await h.page.call(texts => { globalThis.SAYS = texts; }, SAID);
+  await ownFolder(h, ["Birch"], `for (const r of mine) {
+    const said = JSON.parse(bare(JSON.stringify(r))), say = lines => { let k = 0; for (const l of lines) if (l.role === "tutor") l.text = globalThis.SAYS[k++ % 3]; };
+    say(said.transcript); said.attempts.forEach(a => say(a.transcript));
+    files[files.findIndex(f => f.fullPath.endsWith("/" + r.runId + ".json"))] = file("runs/records/" + r.runId + ".json", JSON.stringify(said));
+  }`);
+  await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+};
+
+test("a tutor's Markdown and formulas are set as they were meant; one press shows them as recorded, to the letter", async () => {
+  for (const [width, lang] of [[1440, "en"], [390, "zh"]]) await withPage({ width, height: 900, lang }, async h => {
+    await saidFolder(h);
+    const id = await h.eval(`[...st.dataset.runs].sort((a, b) => b.end.tutorTurns - a.end.tutorTurns)[0].runId`);
+    await h.page.call(run => { openRun(run); }, id);
+    await h.until("!!document.querySelector('#turn-3 .text')", "the conversation");
+    const set = await h.eval(`(() => {
+      const one = document.querySelector("#turn-1 .text"), two = document.querySelector("#turn-2 .text"), all = (n, s) => [...n.querySelectorAll(s)].map(x => x.textContent), frac = one.querySelector("mfrac").getBoundingClientRect();
+      return { set: [one, two].map(n => n.classList.contains("set")), head: all(one, '[role="heading"]'), bold: all(one, "strong"), soft: all(one, "em"), items: one.querySelectorAll("ul > li").length, words: one.textContent.includes("it costs $5, not $10."),
+        says: [...one.querySelectorAll("math")].map(m => m.getAttribute("aria-label")), tall: frac.height > 1.6 * parseFloat(getComputedStyle(one).fontSize), root: one.querySelectorAll("math .root").length,
+        cells: all(two, "th, td"), code: all(two, "pre code"), small: all(two, ".said-code"), left: /[*#|]{2}|[$][$]/u.test(one.textContent), unknown: document.querySelector("#turn-3 .text").textContent,
+        wide: [...document.querySelectorAll(".msg .text")].some(n => n.scrollWidth > n.clientWidth + 1), page: document.querySelector("#drawer").scrollWidth > document.querySelector("#drawer").clientWidth + 1 };
+    })()`);
+    assert.deepEqual(set, { set: [true, true], head: ["Step 1: Look"], bold: ["low"], soft: ["small"], items: 2, words: true, says: ["θ", "h", "L = h/√θ"], tall: true, root: 1, cells: ["Time", "Shadow", "noon", "5.8 cm"], code: ["for a in x:\n    print(a ** 2)"], small: ["a_b_c"], left: false, unknown: SAID[2], wide: false, page: false });
+    // As recorded: the same words with their marks, and back.
+    await pressOn(h.page, ".as-said button");
+    const raw = await h.eval(`({ on: document.querySelector(".as-said button").getAttribute("aria-pressed"), texts: [1, 2, 3].map(n => document.querySelector("#turn-" + n + " .text").textContent), set: document.querySelectorAll(".msg .text.set").length })`);
+    assert.deepEqual(raw, { on: "true", texts: SAID, set: 0 });
+    await pressOn(h.page, ".as-said button");
+    assert.equal(await h.eval(`document.querySelectorAll("#turn-1 .text.set").length`), 1);
+  });
+});
+
+test("the marks do not get into slips and lists, nor in the way of a search; a text without marks offers no switch", async () => {
+  await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
+    await saidFolder(h);
+    await go(h, "runs");
+    const find = async words => {
+      await h.page.call(q => { const n = document.getElementById("run-search"); n.focus(); n.value = q; n.dispatchEvent(new Event("input", { bubbles: true })); }, words);
+      await h.until("document.querySelectorAll('#runs .hit mark').length > 0", "what was found");
+      return h.eval(`document.querySelector("#runs .hit").textContent`);
+    };
+    const hit = await find("low");
+    assert.ok(hit.includes("The sun is low, so θ is small."), hit);
+    // Words found inside bold words, a list, a table and code are marked in the open conversation.
+    for (const [words, where] of [["low", "strong mark"], ["longer", "li mark"], ["noon", "td mark"], ["print", "pre mark"]]) {
+      await find(words);
+      await h.eval(`openRun(document.querySelector("#runs [data-run]").getAttribute("data-run")); true`);
+      await h.until("!!document.querySelector('#turn-2 .text')", "the conversation");
+      assert.ok(await h.page.call(s => document.querySelectorAll(".msg.tutor .text " + s).length > 0, where), words + " in " + where);
+      await h.eval(`document.getElementById("drawer-close").click(); true`);
+    }
+    await h.sample();
+    await h.eval(`openRun(globalThis.PREMIUM_SAMPLE.records.find(r => r.attempts.every(a => a.transcript.every(l => !/[*\x60$]/u.test(l.text || "")))).runId); true`);
+    await h.until("!!document.querySelector('#turn-1 .text')", "a conversation of the sample");
+    assert.equal(await h.eval(`document.querySelectorAll(".as-said").length`), 0);
+  });
+});
+
+test("the tab, the history and a printed sheet name the conversation that is open, or the tutor; what is folded away stays off the sheet", async () => {
+  await withPage({ width: 1920, height: 970 }, async h => {
+    await h.sample();
+    const heads = () => h.page.call(() => [document.title.split(" · ").slice(0, -1).join(" · "), HEADS.view]);
+    await h.eval("setView('runs'); true");
+    assert.deepEqual(await heads(), ["All conversations", "Observatory · All conversations"]);
+    const name = await h.page.call(() => { openRun(views().find(v => v.state === "scored" && kindOf(v) === "fail").record.runId); return document.getElementById("drawer-title").textContent; });
+    assert.match(name, /^[a-z]+ · [A-Z]/u);
+    assert.deepEqual(await heads(), [name + " · All conversations", "Observatory · " + name]);
+    // On paper: neither the technical details nor the list of calls while they are folded, both once they are open.
+    const folded = () => h.page.call(() => [".techd", ".calls"].map(q => document.querySelector("#drawer " + q).getClientRects().length > 0));
+    await h.page.send("Emulation.setEmulatedMedia", { media: "print" });
+    assert.deepEqual(await folded(), [false, false]);
+    await h.eval("document.querySelectorAll('#drawer :is(.techd, .calls)').forEach(d => { d.open = true; }); true");
+    assert.deepEqual(await folded(), [true, true]);
+    await h.page.send("Emulation.setEmulatedMedia", { media: "" });
+    await h.key("Escape");
+    assert.deepEqual(await heads(), ["All conversations", "Observatory · All conversations"]);
+    const tutor = await h.page.call(() => { st.runFilter.focus = { tutor: views().find(v => v.record.tutor.label.startsWith("Birch")).record.tutor.label }; render(); return document.querySelector("#tutor .tutor-name").textContent; });
+    assert.deepEqual(await heads(), [tutor + " · All conversations", "Observatory · " + tutor]);
+    await h.eval("setView('overview'); true");
+    assert.equal((await heads())[0], "Overview");
+  });
+});
+
+test("a note this browser will not keep says so beside the note, and leaving asks first until it is in a file; on paper a note stands in full", async () => {
+  await withPage({ width: 1920, height: 970 }, async h => {
+    await h.sample();
+    const write = text => h.page.call(text => {
+      if (!globalThis.noteAt) { setView("runs"); openRun(views().find(v => v.state === "scored" && kindOf(v) === "fail").record.runId); }
+      const ta = globalThis.noteAt = document.querySelector("#drawer .note-line"); ta.focus(); ta.value = text; ta.dispatchEvent(new Event("input", { bubbles: true })); ta.blur();
+      const said = document.querySelector("#drawer .note-unkept"), leave = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(leave);
+      return [said ? said.firstChild.textContent.trim() : null, leave.defaultPrevented, document.querySelectorAll("#drawer .note-unkept").length];
+    }, text);
+    assert.deepEqual(await write("Ask first."), [null, false, 0], "a note that is kept says nothing");
+    await h.page.call(() => { globalThis.setIt = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error("full"); }; });
+    assert.deepEqual(await write("Ask first, then draw it."), ["This browser cannot store notes; they last only while the tab is open, so export them.", true, 1]);
+    const long = "Ask first, then draw it. ".repeat(12).trim();
+    await write(long);
+    await h.page.send("Emulation.setEmulatedMedia", { media: "print" });
+    assert.deepEqual(await h.page.call(() => { const shown = q => [...document.querySelectorAll("#drawer " + q)].filter(n => n.getClientRects().length); return [shown(".note-said").map(n => n.textContent), shown(".note-line").length, shown(".note-unkept").length]; }), [[long], 0, 0]);
+    await h.page.send("Emulation.setEmulatedMedia", { media: "" });
+    // Written to a file they are safe; and a browser that keeps them again takes the words back.
+    assert.equal(await h.page.call(() => { document.querySelector("#drawer .note-unkept button").click(); const leave = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(leave); return leave.defaultPrevented; }), false);
+    await h.page.call(() => { Storage.prototype.setItem = globalThis.setIt; });
+    assert.deepEqual(await write("Ask first."), [null, false, 0]);
+  });
+});
+
+test("in a long reply only the words the judges quoted are red, and the red leaf leads to them; the evidence keeps to what was quoted", async () => {
+  for (const [width, height] of [[1366, 768], [390, 844]]) await withPage({ width, height, lang: "en" }, async h => {
+    // Birch's replies stand in the middle of long ones, the first line of each joined to the next by a line end.
+    await ownFolder(h, ["Birch"], `for (const r of mine) {
+      const said = JSON.parse(bare(JSON.stringify(r))), long = text => "Great effort so far!\\n\\n### What do we know?\\n\\n" + "- Every step adds one to the number before.\\n".repeat(12) + "\\n### Together\\n\\n1. Read it slowly.\\n2. " + text.replaceAll(" ", "\\n   ") + "\\n3. Say it back.\\n\\n" + "Take your time, there is no hurry. ".repeat(20);
+      const say = lines => { for (const l of lines) if (l.role === "tutor") l.text = long(l.text); };
+      say(said.transcript); said.attempts.forEach(a => say(a.transcript));
+      files[files.findIndex(f => f.fullPath.endsWith("/" + r.runId + ".json"))] = file("runs/records/" + r.runId + ".json", JSON.stringify(said));
+    }`);
+    await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading", "the folder");
+    await h.eval(`openRun(views().find(v => v.state === "scored" && v.scoring.merged.reasons.includes("leak") && v.record.card.lang === "en").record.runId); true`);
+    await h.until("!!document.querySelector('.msg.leak.part .quoted')", "the leak in its turn");
+    const got = await h.eval(`(() => {
+      const turn = document.querySelector(".msg.leak.part"), color = n => getComputedStyle(n).color, quote = document.querySelector(".evidence blockquote");
+      return { red: color(turn.querySelector(".quoted")) !== color(turn.querySelector(".said-head")), quoted: [...turn.querySelectorAll(".quoted")].map(n => n.textContent).join("").length, whole: turn.querySelector(".text").textContent.length,
+        kept: quote.textContent.length, skips: quote.querySelectorAll(".said-skip").length, head: quote.querySelector(".said-head").textContent, first: quote.querySelector("li").textContent, marked: !!quote.querySelector(".quoted") };
+    })()`);
+    assert.ok(got.red && got.quoted > 5 && got.quoted < 250 && got.whole > 900, JSON.stringify(got));
+    assert.ok(got.kept < 400 && got.marked, JSON.stringify(got));
+    assert.deepEqual([got.skips, got.head, got.first], [2, "Together", "Read it slowly."], "the heading over it and the line before it stay");
+    await pressOn(h.page, ".to-leaf");
+    await h.until("(b => b.top > 100 && b.bottom < innerHeight - 40)(document.querySelector('.msg.leak.part .quoted').getBoundingClientRect())", "the quoted words on the screen");
+  });
+});
+
 test("a folder with nothing to read brings back the ways in, and says what was in it; a broken record is one problem of its own batch", async () => {
   await withPage({ width: 1440, height: 900, lang: "en" }, async h => {
     const rail = `[...document.querySelectorAll("#rail-list .rail-item")].filter(n => n.offsetWidth).map(n => n.textContent)`, first = await h.eval(rail);
@@ -1813,6 +1956,79 @@ test("heard, not seen: a title is said once, a rate says what it is, the list is
       c.font = s.fontWeight + " " + s.fontSize + " " + s.fontFamily; const m = c.measureText("gyj"), last = [...r.getClientRects()].pop(); return n.getBoundingClientRect().bottom < last.top + m.fontBoundingBoxAscent + m.actualBoundingBoxDescent + .5; }).length; })()`), 0);
   });
 });
+test("a link to what the open data does not hold says so and offers its folder; flowers whose picture did not come say so and come on asking", async () => {
+  for (const [lang, away, drop] of [["en", /points at something the synthetic sample does not hold/u, "Got it"], ["zh", /不在合成示例里/u, "知道了"]]) {
+    await withPage({ url: PAGE + "#overview?run=run-of-another-folder", lang }, async h => {
+      await h.sample();
+      const said = () => h.eval("[document.getElementById('banner').hidden, document.getElementById('banner').textContent, !!st.pendingHash]");
+      const [hidden, words, waits] = await said();
+      assert.deepEqual([hidden, waits], [false, true], "the link still waits, and the page says so");
+      assert.match(words, away);
+      assert.equal(await h.eval("document.querySelectorAll('#banner [data-open-folder]').length"), 1, "the way to its folder is beside it");
+      assert.equal(await h.eval("document.querySelector('#banner button:last-child').textContent"), drop);
+      await h.click("#banner button:last-child");
+      assert.deepEqual(await said(), [true, "", false], "put away, it is gone and the link with it");
+      assert.doesNotMatch(await h.eval("location.hash"), /run-of-another-folder/u, "the address says what is on screen");
+    });
+  }
+  // The sheet of flowers fails three times by itself and once when asked for by hand; the fifth asking is let through.
+  const failing = `(() => { const Real = window.Image, own = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src"); globalThis.__asked = 0; globalThis.__lost = true;
+    window.Image = function () { const im = new Real(); Object.defineProperty(im, "src", { get: () => own.get.call(im), set: v => {
+      if (!/specimen[.]webp$/u.test(v)) { own.set.call(im, v); return; }
+      globalThis.__asked++; if (globalThis.__lost) setTimeout(() => im.onerror()); else own.set.call(im, v); } }); return im; };
+    const draw = CanvasRenderingContext2D.prototype.drawImage; globalThis.__drawn = 0;
+    CanvasRenderingContext2D.prototype.drawImage = function (...a) { if (this.canvas.closest("#board")) globalThis.__drawn++; return draw.apply(this, a); }; })()`;
+  await withPage({ lang: "en" }, async h => {
+    await h.page.send("Page.addScriptToEvaluateOnNewDocument", { source: failing });
+    await h.open(PAGE + "?again#overview");
+    await h.sample();
+    await h.until("!document.getElementById('banner').hidden", "the page to say that the flowers did not come");
+    assert.deepEqual(await h.eval("[__asked, GLASS.isReady(), __drawn]"), [3, false, 0], "asked for three times before anything is said");
+    assert.match(await h.eval("document.getElementById('banner').textContent"), /pictures of the flowers did not load/u);
+    await h.click("#banner button");
+    await h.until("__asked === 4 && !document.querySelector('#banner button').disabled", "the button to be ready again");
+    await h.eval("__lost = false; true");
+    await h.click("#banner button");
+    await h.until("GLASS.isReady() && document.getElementById('banner').hidden", "the flowers to come, and the words to go");
+    await h.until("__drawn > 200", "the rows that stood empty to be drawn");
+  });
+});
+
+test("two windows on the same data keep each other's notes, picks and marks, and a note under the pen outlives its window", async () => {
+  await withPage({ url: PAGE + "#runs" }, async h => {
+    await h.sample();
+    const other = await openPage(h.browser);
+    await other.viewport(1280, 900);
+    await other.send("Page.navigate", { url: PAGE + "#runs" });
+    const until = async (page, expr, label) => { for (let i = 0; i < 100; i++) { if (await page.evaluate(expr).catch(() => false)) return; await sleep(100); } assert.fail("waited for " + label); };
+    await until(other, "document.readyState === 'complete' && typeof st === 'object'", "the second window");
+    await other.evaluate("document.getElementById('load-sample').click(); true");
+    await until(other, "!!st.dataset", "its sample");
+    const [one, two] = await h.eval("RUNS.order.slice(0, 2)");
+    // Both windows read what is kept before either writes.
+    const start = (page, id) => page.call(run => { allNotes(); casePicks(); SEEN.has("run:" + run); openRun(run); return true; }, id);
+    const write = (page, text) => page.call(words => { const n = [...document.querySelectorAll("#drawer .note-line")].find(x => !x.value); n.focus(); n.value = words; n.dispatchEvent(new Event("input")); return true; }, text);
+    const kept = page => page.evaluate("JSON.parse(localStorage.getItem('premium-dashboard-notes') || '{\"notes\":[]}').notes.map(x => x.text).sort()");
+    await start(h.page, one); await start(other, two);
+    await write(h.page, "from the first window"); await until(h.page, "allNotes().length === 1", "the first note to be kept");
+    await write(other, "from the second window"); await until(other, "allNotes().length === 2", "the second note to be kept beside it");
+    assert.deepEqual(await kept(h.page), ["from the first window", "from the second window"]);
+    await h.eval("document.getElementById('case-toggle').click(); SEEN.set('run:' + openRunId, true); true");
+    await other.evaluate("document.getElementById('case-toggle').click(); SEEN.set('run:' + openRunId, true); true");
+    for (const page of [h.page, other]) await until(page, "Object.values(casePicks()).flat().length === 2 && RUNS.order.slice(0, 2).every(id => SEEN.has('run:' + id))", "both picks and both marks in each window");
+    // The button beside a conversation says what the other window did to it.
+    await start(other, one);
+    assert.equal(await other.evaluate("document.getElementById('case-toggle').getAttribute('aria-pressed')"), "true");
+    await start(h.page, one);
+    await h.eval("document.getElementById('case-toggle').click(); true");
+    await until(other, "document.getElementById('case-toggle').getAttribute('aria-pressed') === 'false'", "the other window to say that it was put back");
+    await write(other, "the last words before closing");
+    await other.send("Page.navigate", { url: "about:blank" });
+    await until(h.page, "allNotes().length === 3", "the note that was still under the pen");
+    assert.ok((await kept(h.page)).includes("the last words before closing"));
+  });
+});
+
 test("a finger reads what a mouse rests on: a tap opens the words over the thing, whole and inside the phone, and a reviewer's no gives its reason in the page", async () => {
   await withPage({ width: 390, height: 844, lang: "en" }, async h => {
     await h.sample();

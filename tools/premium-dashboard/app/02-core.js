@@ -7,7 +7,7 @@
   renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
   renderStart, renderValue, spotText, takeInstrumentFile, letterTutors, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
   catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
-  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName, markSeen, listText, cardName, placeWaiting, SAMPLE_EN */
+  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName, markSeen, listText, cardName, placeWaiting, SAMPLE_EN, GLASS */
 /* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, usdSet, verdictMark,
   oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut, usdSet */
 
@@ -43,6 +43,7 @@ const st = {
   cmpCell: null, cmpDrop: "all", ccCell: null, ccDrop: "all", cmpRun: null, cmpTab: "tutor", cmpDemoLoading: false,
   // A link that names more than a view waits here until a dataset that has what it names is loaded.
   pendingHash: initialHash(),
+  linkPart: null, // the view on which a link found only a part of what it names in the open folder
   // Quota: the files read (ledger rows, snapshots), synthetic receipts for the sample, the clock, and the worked-out view.
   quota: null, q: null, qAllChecks: false, qPick: null,
   // Other evaluations: TutorEval results, Tutor Health reports and P1 audits, read as they are (instruments.js).
@@ -196,6 +197,7 @@ function load(input, source, nothing) {
     open = res.open;
     // A link into a runs folder keeps waiting while only the sample is open, so opening that folder still lands on it.
     if (res.complete || source.kind !== "sample") st.pendingHash = null;
+    st.linkPart = !res.complete && source.kind !== "sample" ? st.view : null;
   }
   closeDrawer();
   if (nothing) { st.dataset = null; if (!st.pendingHash) try { history.replaceState(null, "", location.pathname + location.search); } catch { /* the address is a convenience only */ } }
@@ -564,11 +566,23 @@ function renderPage() {
   for (const id of ["load-sample", "rail-sample"]) $(id).disabled = st.sampleLoading === true;
   const d = st.dataset;
   const banner = $("banner");
-  // While data is on its way and nothing is open, the banner says so. What the open data is (synthetic, or a folder's name)
+  // While data is on its way and nothing is open, the banner says so, and it alone. What the open data is (synthetic, or a folder's name)
   // stands in the page bar, at every scroll position (renderStatus, app/14).
   const waiting = d ? null : st.reading ? t("readingFolder", { name: st.reading.name, n: fmtInt(st.reading.files) }) : st.sampleLoading === true ? t("demoLoading") : null;
   banner.hidden = !waiting;
   banner.textContent = waiting || "";
+  // A link that found nothing, or only a part, says so: the view alone would pass for what was meant.
+  // So do flowers whose picture did not come: their rows stand empty while every number is there.
+  const lost = !d ? null : st.pendingHash ? "linkAway" : st.linkPart === st.view ? "linkPart" : GLASS.lost() ? "flowersLost" : null;
+  const quiet = (words, attrs) => el("button", { type: "button", class: "btn-quiet", ...attrs }, t(words));
+  banner.classList.toggle("link", !!lost);
+  if (lost) {
+    banner.hidden = false;
+    banner.append(el("span", { text: t(lost) }));
+    if (lost === "linkAway") banner.append(quiet("openFolder", { "data-open-folder": "" }));
+    banner.append(lost === "flowersLost" ? quiet("flowersAgain", { onclick: e => { e.currentTarget.disabled = true; GLASS.again(); } })
+      : quiet("linkDrop", { onclick: () => { st.pendingHash = st.linkPart = null; render(); syncHash(); } }));
+  }
   // How far the reading is stands under those words as a row that fills with flowers.
   if (!st.reading || d) st.growing = null;
   else { const row = el("span", { class: "reading-row" }); banner.append(row); st.growing = NURSERY.filling(row, st.reading.files); }
@@ -880,7 +894,7 @@ function readAddress() {
     STEP.moving = false; STEP.at = { place: placeOf(), run: !!openRunId };
     syncHash();
   };
-  const read = () => { const res = applyHash(location.hash); if (!res.complete && st.source.kind === "sample") st.pendingHash = location.hash; return res; };
+  const read = () => { const res = applyHash(location.hash), away = !res.complete, sample = st.source.kind === "sample"; if (away && sample) st.pendingHash = location.hash; st.linkPart = away && !sample ? st.view : null; return res; };
   if (bare(to) === bare(now)) { settle(to.params.run ? read().open : null); return; }
   STEP.moving = true;
   MOTION.turn(() => {

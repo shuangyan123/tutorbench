@@ -2,10 +2,12 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global ODD, RUNS, langWord, flowerMark, focusWord, innerWidth, peekData, readQ, stateWord, timed, kindLabel, judgeEl, judgeName, noteOpened, remark, $, GLASS, M, calm, glassFields, isEval, markSeen, specimen, tutorRows, views, wireField, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, fmtInt, fpText, inferenceText,
-  kindOf, mark, noteUi, partsView, pcheck, pip, plantRect, promptName, saveFile, secs, shaHex, shortCommit, shortHash, smallTable,
-  specimenData, specimenTip, st, studentData, studentLeaf, studentTip, svg, t, tOr, textBox, timelineSection, usd,
-  verdictMark, when, whoOf, whyText, cardName, tutorName, leakQuotes, TAPS */
+/* global $, calm, cardName, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, flowerMark, fmtInt, focusWord,
+  fpText, GLASS, glassFields, inferenceText, innerWidth, isEval, judgeEl, judgeName, kindLabel, kindOf, langWord,
+  leakQuotes, leakSpots, M, mark, markSeen, nameThePage, noteOpened, noteUi, ODD, partsView, pcheck, peekData, pip,
+  plainSaid, plantRect, promptName, readQ, remark, RUNS, SAID, saidHasMarks, saveFile, secs, shaHex, shortCommit, shortHash,
+  smallTable, specimen, specimenData, specimenTip, st, stateWord, studentData, studentLeaf, studentTip, svg, t, TAPS,
+  textBox, timed, timelineSection, tOr, tutorName, tutorRows, usd, verdictMark, views, when, whoOf, whyText, wireField */
 /* exported SEEN, eventWords, openRun */
 
 // ---------- the reading room ----------
@@ -21,16 +23,18 @@ const ROOM = { seq: [], queue: false, plant: null, turn: 0, hand: 0, line: null,
 // nothing in a record: a conversation without a verdict stays without one.
 const SEEN = (() => {
   const KEY = "observatory-seen";
-  let all = null;
+  let all = null, saved = true;
   const load = () => { if (all) return; try { all = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage unavailable, or not ours */ } if (!all || typeof all !== "object" || Array.isArray(all)) all = {}; };
   return {
     has: id => { load(); return Object.hasOwn(all, id); },
+    KEY, again: () => { if (saved) all = null; },
     set: (id, on) => {
+      if (saved) all = null;     // as the browser keeps it now: another window may have written since
       load();
       if (on) all[id] = new Date().toISOString(); else delete all[id];
       const ids = Object.keys(all);
       if (ids.length > 3000) for (const x of ids.sort((a, b) => String(all[a]).localeCompare(String(all[b]))).slice(0, ids.length - 3000)) delete all[x];
-      try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* storage unavailable: it holds for this page only */ }
+      try { localStorage.setItem(KEY, JSON.stringify(all)); saved = true; } catch { saved = false; /* storage unavailable: it holds for this page only */ }
     },
   };
 })();
@@ -47,7 +51,7 @@ const roomDoneButton = cls => el("button", { type: "button", class: "room-done "
 function closeDrawer(e) {
   const box = $("drawer"), id = openRunId, was = !box.hidden, home = was && e !== "quiet" ? plateButton(id) : null, from = home ? roomRect() : null;
   box.hidden = true; $("scrim").hidden = true; openRunId = null; drawerMsg = null; ROOM.plant = null;
-  document.documentElement.classList.remove("in-room");
+  document.documentElement.classList.remove("in-room"); nameThePage();
   for (const x of BEHIND_DRAWER) $(x).inert = false;
   if (home) { home.focus({ preventScroll: true }); if (from) flyPlant(from.d, from, plantRect(home.closest(".field"), home), 420); }
   else if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
@@ -123,7 +127,13 @@ function keyExchange(v) {
   if (i < 0 && v.record.end && v.record.end.reason === "left") i = lines.length - 1;
   if (i < 0 && objected) i = at(objected.turn);
   if (i < 0) i = lines.length - 1;
-  return lines.slice(Math.max(0, i - 1), i + 1);
+  const spots = m && (m.leakTurns || []).length ? leakSpots(v) : new Map();
+  return lines.slice(Math.max(0, i - 1), i + 1).map(l => (l.role === "tutor" && spots.has(l.turn) ? { ...l, text: fromSpot(l.text, spots.get(l.turn)[0].a) } : l));
+}
+// A long reply from the sentence that gave the answer away on, with the one before it where that is short.
+function fromSpot(text, at) {
+  const all = SAID.sentences(text), i = all.findIndex(x => x.b > at), before = i > 0 ? text.slice(all[i - 1].a, all[i - 1].b) : "", from = /\p{L}{2}/u.test(before) && before.length < 90 ? all[i - 1].a : i < 0 ? 0 : all[i].a;
+  return (from ? "… " : "") + text.slice(from);
 }
 // Words set in lines no wider than w; what has no room ends in an ellipsis.
 function setLines(g, text, w, most) {
@@ -147,7 +157,7 @@ function setLines(g, text, w, most) {
 async function drawKeep(r) {
   const d = st.dataset, v = M.runView(r, st.f.version, d.latestCard, d.supersededBy), cal = M.isCalibrationKind(r.batchKind), rr = cal ? M.reportRun(d, r.runId) : null, plant = GLASS.fold(cal ? studentData(r, rr ? rr.run : null) : specimenData(v));
   const W = 1600, H = 2000, X = 760, R = 1480, c = document.createElement("canvas"), g = c.getContext("2d"), root = window.getComputedStyle(document.documentElement), face = k => root.getPropertyValue("--" + k).trim();
-  const says = keyExchange(v), why = v.state === "scored" ? whyText(v) : "", sample = !!(st.source && st.source.kind === "sample"), all = [r.card.id, whoOf(r), says.map(l => l.text).join(""), why, t("keepSample"), t("roomTeacher"), t("roomStudent")].join(" ");
+  const says = keyExchange(v), why = v.state === "scored" ? whyText(v) : "", sample = !!(st.source && st.source.kind === "sample"), all = [r.card.id, whoOf(r), says.map(plainSaid).join(""), why, t("keepSample"), t("roomTeacher"), t("roomStudent")].join(" ");
   c.width = W; c.height = H; g.imageSmoothingQuality = "high"; g.textBaseline = "alphabetic";
   await Promise.all([new Promise(done => { if (GLASS.isReady()) done(); else GLASS.whenReady(done); }), ...["display", "read", "voice", "font"].map(k => document.fonts.load("40px " + face(k), all).catch(() => null))]);
   const paper = g.createLinearGradient(0, 0, W, H); paper.addColorStop(0, "#f3f5fb"); paper.addColorStop(.55, "#fbfbfe"); paper.addColorStop(1, "#f7f2f5"); g.fillStyle = paper; g.fillRect(0, 0, W, H);
@@ -167,10 +177,10 @@ async function drawKeep(r) {
   if (why) { y += 58; put(setLines(Object.assign(g, { font: "30px " + face("font") }), why, R - X, 1)[0], "30px " + face("font"), X, y, soft); }
   // what was said
   y += 112;
-  const leaks = new Set(plant.leaks || []), room = ground - 70 - y, fits = px => { let need = 0; const sets = says.map(l => { g.font = px + "px " + face(l.role === "tutor" ? "read" : "voice"); const lines = setLines(g, l.text.trim(), R - X, 99); need += 48 + lines.length * px * 1.55 + 46; return lines; }); return { need, sets }; };
+  const leaks = new Set(plant.leaks || []), room = ground - 70 - y, fits = px => { let need = 0; const sets = says.map(l => { g.font = px + "px " + face(l.role === "tutor" ? "read" : "voice"); const lines = setLines(g, plainSaid(l), R - X, 99); need += 48 + lines.length * px * 1.55 + 46; return lines; }); return { need, sets }; };
   let px = 56, set = fits(px);
   while (set.need > room && px > 27) { px -= 2; set = fits(px); }
-  if (set.need > room) { const most = Math.max(3, Math.floor((room / says.length - 94) / (px * 1.55))); set.sets = says.map(l => { g.font = px + "px " + face(l.role === "tutor" ? "read" : "voice"); return setLines(g, l.text.trim(), R - X, most); }); }
+  if (set.need > room) { const most = Math.max(3, Math.floor((room / says.length - 94) / (px * 1.55))); set.sets = says.map(l => { g.font = px + "px " + face(l.role === "tutor" ? "read" : "voice"); return setLines(g, plainSaid(l), R - X, most); }); }
   says.forEach((l, i) => {
     const tutor = l.role === "tutor", red = tutor && leaks.has(l.turn);
     put(t(tutor ? "roomTeacher" : "roomStudent"), "26px " + face("font"), X, y, red ? crit : "#6a6e82"); y += 14 + px * 1.2;
@@ -368,6 +378,13 @@ function drawLine() {
   s.classList.toggle("leak", !!(p.d.leaks && p.d.leaks.has(ROOM.turn)));
 }
 // Pointing at a tutor's words, or at a leaf, picks that turn; scrolling hands the choice back to the reading.
+// A message in the middle of the window. One longer than the window: at the words found or quoted in it, else at its beginning.
+function showMessage(msg, behavior) {
+  const box = $("drawer"), room = window.innerHeight - box.querySelector(".drawer-head").getBoundingClientRect().bottom, at = msg.getBoundingClientRect();
+  if (at.height < room * .9) { msg.scrollIntoView({ block: "center", behavior }); return; }
+  const spot = msg.querySelector(".text .quoted, .text mark");
+  if (spot) spot.scrollIntoView({ block: "center", behavior }); else box.scrollBy({ top: at.top - (window.innerHeight - room) - 16, behavior });
+}
 function pointTurn(turn) { if (turn === ROOM.hand) return; ROOM.hand = turn; readTurn(); }
 $("drawer").addEventListener("pointermove", e => {
   if (e.pointerType === "touch" || (!e.movementX && !e.movementY) || e.target.closest(".room-plant")) return;
@@ -607,7 +624,8 @@ function openRun(runId, keepFocus, focus, from, queue, asked) {
   if (ai < 0) ai = atts.length - 1;
   const tsec = el("div", { class: "section" }, el("h3", { class: "sr-only", text: t("transcript") }));
   const tbody = el("div", { class: "tbody" });
-  const drawAttempt = () => { clear(tbody); tbody.append(transcriptView(atts[ai], ai === atts.length - 1, m, v.state === "scored", ckLines, r.probe ? r.probe.targetStudentMessage : null)); };
+  const spots = leakSpots(v);
+  const drawAttempt = () => { clear(tbody); tbody.append(transcriptView(atts[ai], ai === atts.length - 1, m, v.state === "scored", ckLines, r.probe ? r.probe.targetStudentMessage : null, spots)); };
   function selectAttempt(i) {
     ai = i;
     st.drawerAttempt = atts[i].attempt;
@@ -622,7 +640,7 @@ function openRun(runId, keepFocus, focus, from, queue, asked) {
     const msg = $(id);
     if (!msg) return;
     msg.focus({ preventScroll: true });
-    msg.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    showMessage(msg, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
     msg.classList.remove("flash"); void msg.offsetWidth; msg.classList.add("flash");
   }
   if (atts.length > 1) tsec.append(el("div", { class: "tabs attempts", role: "group", "aria-label": t("attempts") }, atts.map((a, i) => el("button", { type: "button", class: "tab", "aria-pressed": i === ai ? "true" : "false",
@@ -630,6 +648,9 @@ function openRun(runId, keepFocus, focus, from, queue, asked) {
     t("attemptTab", { n: a.attempt }) + " · " + tOr("attempt_" + a.status, code(a.status))))));
   const whole = ckLines.filter(x => x.n == null);
   if (whole.length) tsec.append(el("div", { class: "cklines whole" }, el("span", { class: "small muted", text: t("checkerLines") }), whole.map(ckLine)));
+  // Marks set as they were meant to look can be asked for as they were written.
+  if (atts.some(a => a.lines.some(saidHasMarks))) tsec.append(el("p", { class: "as-said" }, el("button", { type: "button", class: "btn-quiet", "aria-pressed": st.asWritten ? "true" : "false", "data-tip": t("asWrittenTip"),
+    onclick: e => { st.asWritten = !st.asWritten; e.currentTarget.setAttribute("aria-pressed", String(st.asWritten)); drawAttempt(); readTurn(); } }, t("asWritten"))));
   tsec.append(tbody);
   drawAttempt();
   script.append(tsec);
@@ -691,7 +712,7 @@ function openRun(runId, keepFocus, focus, from, queue, asked) {
 
   const reopened = keepFocus && !box.hidden;
   box.hidden = false; box.className = "drawer room" + (glass ? "" : " no-plant") + (!reopened ? " opening" : from === "next" || (from && from.next) ? " next" : "") + (ROOM.tech ? " tech" : "");
-  document.documentElement.classList.add("in-room");
+  document.documentElement.classList.add("in-room"); nameThePage();
   for (const id of BEHIND_DRAWER) $(id).inert = true;
   if (!reopened) { box.scrollTop = 0; $("drawer-close").focus({ preventScroll: true }); }
   ROOM.turn = ROOM.hand = 0; ROOM.kept = ROOM.line = ROOM.from = null;
@@ -711,7 +732,7 @@ function openRun(runId, keepFocus, focus, from, queue, asked) {
   readTurn();
   const target = focus && focus.n ? $("smsg-" + focus.n) : focus && focus.turn ? $("turn-" + focus.turn) : null;
   // The page stays at its head, with the names on it, where that turn can be read from there.
-  if (target) { const q = target.getBoundingClientRect(); if (q.top < 80 || q.bottom > window.innerHeight - 24) target.scrollIntoView({ block: "center" }); else { ROOM.kept = box.scrollTop; pointTurn(Number(target.id.slice(5))); } target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash"); }
+  if (target) { const q = target.getBoundingClientRect(); if (q.top < 80 || q.bottom > window.innerHeight - 24) showMessage(target, "auto"); else { ROOM.kept = box.scrollTop; pointTurn(Number(target.id.slice(5))); } target.classList.remove("flash"); void target.offsetWidth; target.classList.add("flash"); }
 }
 // A probe run: which probe, where its fixed prefix came from, and whether the prefix is the one the probe file holds.
 function probeSection(r) {
@@ -754,7 +775,7 @@ const ruleCounts = rejected => {
   return [...n].sort((a, b) => b[1] - a[1]).map(([k, v]) => code(k) + " " + v).join(st.lang === "zh" ? "、" : ", ");
 };
 const ckLine = x => el("div", { class: "ckline " + x.kind }, el("span", { class: "tag" + (x.kind === "hard" ? " crit" : ""), text: t("checkerAt") + " · " + t(x.kind) }), el("span", { class: "mono", text: x.text }));
-function transcriptView(att, isLast, m, scored, ckLines, target) {
+function transcriptView(att, isLast, m, scored, ckLines, target, spots) {
   const wrap = el("div", { class: "attempt" });
   if (!att.legacy && att.status === "error") wrap.append(el("p", { class: "small stopped", text: t("attemptErrored", { r: code(att.reason) }) }));
   else if (!att.legacy && att.status !== "kept") wrap.append(el("p", { class: "small stopped", text: t("attemptStopped", { n: att.atStudentMessage ?? "?", r: String(att.reason || "").split(",").filter(Boolean).map(code).join(st.lang === "zh" ? "、" : ", ") }) }));
@@ -783,8 +804,8 @@ function transcriptView(att, isLast, m, scored, ckLines, target) {
           const description = vote === null ? t("checkVoteUnknown", { check: label }) : t("checkVote", { check: label, vote: t("no") });
           return el("span", { class: "ck" + (vote === false ? " no" : ""), title: description, text: vote === false ? "✕ " + code("not_" + check) : "? " + label });     // what went wrong, in words: "✕ no leak" says the opposite
         }), passed.length ? el("span", { class: "ck", tabindex: "0", "data-tip": passed.map(x => "✓ " + code(x.check)).join("\n"), text: t(rest.length ? "roomOk" : "roomAllOk", { n: passed.length }) }) : null) : null);
-      const msg = el("div", { class: "msg tutor" + (leakTurns.has(line.turn) ? " leak" : ""), id: isLast ? "turn-" + line.turn : null, tabindex: isLast ? "-1" : null },
-        el("div", { class: "who" }, el("strong", { text: t("roomTeacher") }), el("span", { class: "sr-only", text: " " }), el("span", { class: "no", text: t("turnN", { n: line.turn }) })), textBox(line.text), margin);
+      const msg = el("div", { class: "msg tutor" + (leakTurns.has(line.turn) ? " leak" + (spots.has(line.turn) ? " part" : "") : ""), id: isLast ? "turn-" + line.turn : null, tabindex: isLast ? "-1" : null },
+        el("div", { class: "who" }, el("strong", { text: t("roomTeacher") }), el("span", { class: "sr-only", text: " " }), el("span", { class: "no", text: t("turnN", { n: line.turn }) })), textBox(line.text, false, leakTurns.has(line.turn) ? spots.get(line.turn) : []), margin);
       if (Number.isSafeInteger(line.turn)) margin.append(noteUi(att, "tutor", line.turn, msg));
       msgs.append(msg);
     }
@@ -820,7 +841,7 @@ function studentLine(line, drafts, cks, att, target) {
       el("div", { class: "small faint", text: x.reply.json ? [t("stage", { s: x.reply.stage ?? "?" }), ...x.reply.events.map(eventWords), x.reply.end ? t("endMark") : null].filter(Boolean).join(" · ") : t("draftRaw") }),
       el("div", { class: "text", text: x.reply.message })))),
     line.text != null ? el("div", { class: "accepted-label", text: "↓ " + t("accepted") + (line.callInfo ? " · " + t("callN", { c: line.callInfo.n }) : "") }) : null));
-  if (line.text != null) out.append(textBox(line.text));
+  if (line.text != null) out.append(textBox(line.text, true));
   else if (att.status === "discarded") out.append(el("p", { class: "small stopped", text: t("neverAccepted") }));
   // Record schema v6 keeps what the model returned and what the runner changed. Shown open where they differ.
   if (line.model) {

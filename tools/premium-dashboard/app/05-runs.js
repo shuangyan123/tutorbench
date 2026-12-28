@@ -4,8 +4,8 @@
 "use strict";
 /* global WALL, plateNo, $, nextSort, slideRows, sortHead, topsOf, GLASS, M, calm, catWhen, clear, code, colon, el, flowerMark, fmtInt, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort,
   leadTitle, mark, openRun, openRunId, renderRail, render, saveFile, secs, specimen, specimenData, st, studentData, studentSpecimen,
-  syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField, answerLine, answerRuns, cardName, renderTutorPage, tutorName, askText, briefText, select */
-/* exported noteUi, textBox, timelineSection */
+  syncHash, t, tOr, usd, views, whenShort, whoOf, whyText, wireField, answerLine, answerRuns, cardName, renderTutorPage, tutorName, askText, briefText, select, plainSaid, saidBody */
+/* exported notesElsewhere, NOTES_KEY, noteUi, textBox, timelineSection */
 
 // ---------- notes ----------
 // Notes live in this browser only (localStorage), as one notes file. When the browser refuses storage, they last as long
@@ -17,10 +17,16 @@ function allNotes() {
   try { const raw = localStorage.getItem(NOTES_KEY); notesList = raw ? M.readNotes(JSON.parse(raw)).notes : []; } catch { notesList = []; }
   return notesList;
 }
-function storeNotes(list) {
-  notesList = list;
-  try { localStorage.setItem(NOTES_KEY, JSON.stringify(M.notesFile(list, new Date().toISOString()))); notesSaved = true; } catch { notesSaved = false; }
+// A change is made to the notes as the browser keeps them now, not as this page read them: another window may have written since.
+function changeNotes(change) {
+  if (notesSaved) notesList = null;
+  notesList = change(allNotes());
+  try { localStorage.setItem(NOTES_KEY, JSON.stringify(M.notesFile(notesList, new Date().toISOString()))); notesSaved = true; } catch { notesSaved = false; }
+  window[notesSaved ? "removeEventListener" : "addEventListener"]("beforeunload", askToStay);
 }
+// Notes the browser would not keep are gone with the tab: it asks before it closes, until they are written to a file.
+const askToStay = e => { if (allNotes().length) e.preventDefault(); };
+function notesElsewhere() { if (notesSaved) { notesList = null; afterNotesChange(); } }
 const notesOf = runId => allNotes().filter(x => x.runId === runId);
 const noteId = () => "note-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
 // The list behind the drawer shows how many notes each run has; it catches up after every change.
@@ -28,12 +34,13 @@ const afterNotesChange = () => { if (st.view === "runs" && st.dataset) renderRun
 function exportNotes() {
   const at = new Date().toISOString();
   saveFile(JSON.stringify(M.notesFile(allNotes(), at), null, 2) + "\n", "observatory-notes-" + at.slice(0, 10) + ".json", "application/json");
+  window.removeEventListener("beforeunload", askToStay);
 }
 async function importNotes(file) {
   try {
     const got = M.readNotes(JSON.parse(await file.text()));
-    const before = allNotes().length;
-    storeNotes(M.mergeNotes(allNotes(), got.notes));
+    let before = 0;
+    changeNotes(list => { before = list.length; return M.mergeNotes(list, got.notes); });
     notesMsg = t("notesImported", { n: got.notes.length, k: allNotes().length - before }) + (got.dropped ? " " + t("notesDropped", { n: got.dropped }) : "");
   } catch { notesMsg = t("notesBadFile"); }
   afterNotesChange();
@@ -63,8 +70,13 @@ function noteUi(att, role, num, msg) {
   const runId = openRunId, rec = st.dataset.runs.find(x => x.runId === runId);
   const here = x => x.attempt === att.attempt && x.role === role && (role === "student" ? x.n === num : x.turn === num);
   const box = el("div", { class: "notes" });
+  // Said where the note was written, not only over the list: this browser does not keep it.
+  const unkept = () => {
+    for (const x of $("drawer").querySelectorAll(".note-unkept")) x.remove();
+    if (!notesSaved && notesOf(runId).length) box.append(el("p", { class: "note-unkept small", role: "status" }, t("notesNotSaved") + " ", el("button", { type: "button", class: "btn-quiet", onclick: exportNotes }, t("notesExport"))));
+  };
   const line = x => {
-    const ta = el("textarea", { class: "note-line", rows: "1", placeholder: t("noteHere"), "aria-label": t("noteOn", { w: t(role === "student" ? "roomStudent" : "roomTeacher"), p: t(role === "student" ? "msgN" : "turnN", { n: num }) }), spellcheck: "false" }), q = el("q", { class: "note-quote", text: x.quote || "", hidden: !x.quote }), row = el("div", { class: "note" + (x.id ? "" : " blank") }, q, ta);
+    const ta = el("textarea", { class: "note-line", rows: "1", placeholder: t("noteHere"), "aria-label": t("noteOn", { w: t(role === "student" ? "roomStudent" : "roomTeacher"), p: t(role === "student" ? "msgN" : "turnN", { n: num }) }), spellcheck: "false" }), q = el("q", { class: "note-quote", text: x.quote || "", hidden: !x.quote }), said = el("p", { class: "note-said", text: x.text || "" }), row = el("div", { class: "note" + (x.id ? "" : " blank") }, q, ta, said);   // said: the same words for a printed sheet, where a field would cut them
     let id = x.id || null, quote = x.quote || "", kept = x.text || "", timer = 0;
     ta.value = kept;
     const tall = () => { ta.style.height = "auto"; if (ta.isConnected) ta.style.height = ta.scrollHeight + "px"; };
@@ -73,8 +85,8 @@ function noteUi(att, role, num, msg) {
       const text = ta.value.trim();
       if (text === kept) return false;
       if (text && !id) { id = noteId(); row.classList.remove("blank"); box.append(line({})); }
-      storeNotes(text ? M.mergeNotes(allNotes().filter(y => y.id !== id), [{ id, runId, batchId: rec ? rec.batchId : null, attempt: att.attempt, role, n: role === "student" ? num : null, turn: role === "tutor" ? num : null, quote, text, at: new Date().toISOString() }]) : allNotes().filter(y => y.id !== id));
-      kept = text;
+      changeNotes(list => { const rest = list.filter(y => y.id !== id); return !text ? rest : M.mergeNotes(rest, [{ id, runId, batchId: rec ? rec.batchId : null, attempt: att.attempt, role, n: role === "student" ? num : null, turn: role === "tutor" ? num : null, quote, text, at: new Date().toISOString() }]); });
+      kept = said.textContent = text; unkept();
       return true;
     };
     let changed = false;
@@ -94,6 +106,7 @@ function noteUi(att, role, num, msg) {
     return row;
   };
   box.append(...notesOf(runId).filter(here).map(line), line({}));
+  if (notesOf(runId).slice(0, 1).some(here)) unkept();
   return box;
 }
 
@@ -332,9 +345,10 @@ function takeWord(x) {
 // Where a search hit was said: who, which message or turn, and whether it was a reply sent back.
 const hitWhere = (h, n) => (h.role === "student" ? t("student") + " " + t("msgN", { n: h.n }) : t("tutor") + " " + t("turnN", { n: h.turn }))
   + (h.draft ? " · " + t("hitDraft") : "") + (n > 1 ? " · " + t("hitMore", { n: n - 1 }) : "") + colon();
-// About 90 characters around the first word found, with an ellipsis where the text was cut.
-function snippet(text, query) {
-  const s = String(text || ""), r = M.hitRanges(s, query)[0];
+// About 90 characters around the first word found, with an ellipsis where the text was cut. The marks of bold words, lists and
+// formulas are left out, unless the words were found among them.
+function snippet(hit, query) {
+  const bare = plainSaid(hit), s = M.hitRanges(bare, query).length ? bare : String(hit.text || ""), r = M.hitRanges(s, query)[0];
   if (!r || s.length <= 90) return s;
   const from = Math.max(0, Math.min(r[0] - 30, s.length - 90)), to = Math.min(s.length, from + 90);
   return (from > 0 ? "…" : "") + s.slice(from, to) + (to < s.length ? "…" : "");
@@ -351,7 +365,11 @@ function marked(text, query) {
 }
 // The words of the list's search, marked in the drawer's transcript while the list is on screen.
 const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.dossier && st.dossier.ch === "evidence")) && st.runFilter.q ? M.parseQuery(st.runFilter.q) : null);
-const textBox = text => el("div", { class: "text" }, marked(text, drawerQuery()));
+// spots: places in the text marked already (what the judges quoted).
+const textBox = (text, light, spots = []) => {
+  const query = drawerQuery(), { set, nodes } = saidBody(text, { light, marks: [...spots, ...(query && !query.empty ? M.hitRanges(String(text ?? ""), query).map(([a, b]) => ({ a, b, cls: spots.length ? "found" : "" })) : [])] });
+  return el("div", { class: "text" + (set ? " set" : "") }, nodes);
+};
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
 // Its sheet reaches a little over the line's two rules (spill). On a narrower sheet the plants come smaller, so the columns after them stay in sight.
 const BEDS = [[2299, 336, 46, 23, 23], [1600, 226, 42, 17.4, 16.8], [1439, 164, 38, 14, 12.4], [1279, 214, 38, 15, 15], [860, 160, 38, 14, 12.4], [0, 275, 43, 15.5, 14.8]];     // from this width of window: the sheet, a leaf, a turn
@@ -411,7 +429,7 @@ function drawPeek(pane, v, row) {
   const open = pane.go || (() => openRun(r.runId, false, null, pane.stands ? { ...pane.stands(), seed } : null));
   clear(pane).append(el("button", { type: "button", class: "peek-plant", tabindex: "-1", "aria-label": t("peekOpen"), onclick: open }, c),
     el("div", { class: "peek-words" }, el("p", { class: "peek-what" }, mark(v), el("span", { class: "peek-turns" }, d.n ? t("turnsN", { n: r.end.tutorTurns }) : code(r.end.reason))),
-      said.map(l => el("div", { class: "peek-line by-" + l.role }, el("span", { class: "peek-who", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("p", { text: l.text.trim() }))),
+      said.map(l => el("div", { class: "peek-line by-" + l.role }, el("span", { class: "peek-who", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("p", { text: plainSaid(l) }))),
       el("button", { type: "button", class: "btn-quiet peek-open", tabindex: "-1", onclick: open }, t("peekOpen"))));
   pane.classList.add("on");
   if (row && window.getComputedStyle(pane).position === "fixed") { const q = row.getBoundingClientRect(); pane.style.top = Math.max(84, Math.min(window.innerHeight - pane.offsetHeight - 20, q.top + q.height / 2 - pane.offsetHeight / 2)) + "px"; } else pane.style.top = "";
@@ -609,7 +627,7 @@ function renderRuns(vs) {
       el("td", { class: "muted when", "data-tip": sameDay ? catWhen(r.createdAt) : null }, sameDay ? null : el("span", { class: "when-day", text: today + " " }), runClock(r.createdAt))));
     // Where the words were found, across the whole row; clicking it opens the conversation there too.
     if (hit) body.append(el("tr", { class: "hit-row", onclick: open, "aria-hidden": "true" }, el("td", { colspan: span },
-      el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit.text, query), query))))));
+      el("div", { class: "hit" }, el("span", { class: "hit-where", text: hitWhere(hit, (hits.get(r.runId) || []).length) }), el("span", { class: "hit-text" }, marked(snippet(hit, query), query))))));
   }
   const pane = el("aside", { class: "peek", id: "runs-peek", "aria-label": t("peekLabel") });
   box.append(el("div", { class: "runs-body", onpointerleave: () => { if (window.getComputedStyle(pane).position === "fixed") peekAt(null); } }, el("div", { class: "scroll-x" }, el("table", { class: "runs" + (how ? " sorted" : "") + (oneWho ? " one-who" : "") + (reasonsLead(rf) ? " reasons" : "") }, el("thead", null, el("tr", null, head.map((h, i) => {
