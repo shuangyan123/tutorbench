@@ -398,14 +398,14 @@ ${PREVIEW_BANNER}
   </div>
   ${n === 0 ? EMPTY() : `<div class="b-tools"><div class="row">
     <div><label for="ax-q">${bi("Search", "搜索")}</label><input id="ax-q" type="search" autocomplete="off" data-placeholder-en="Title, ID or source" data-placeholder-zh="标题、编号或来源" placeholder="Title, ID or source"></div>
-    <div><label for="ax-type">${bi("Type", "类型")}</label><select id="ax-type">${option("", "All types", "全部类型")}${Object.entries(A.ARCHIVE_RECORD_TYPES).map(([t, v]) => option(t, v.plural.en, v.plural.zh)).join("")}</select></div>
     <div><label for="ax-shelf">${bi("Shelf", "书架")}</label><select id="ax-shelf">${option("", "All shelves", "全部书架")}${Object.entries(A.ARCHIVE_SHELVES).map(([s, v]) => option(s, v.label.en, v.label.zh)).join("")}</select></div>
+    <div><label for="ax-type">${bi("Type", "类型")}</label><select id="ax-type">${option("", "All types", "全部类型")}${Object.entries(A.ARCHIVE_RECORD_TYPES).map(([t, v]) => option(t, v.plural.en, v.plural.zh)).join("")}</select></div>
     <div><label for="ax-order">${bi("Order", "排序")}</label><select id="ax-order">${option("type", "By type", "按类型")}${option("date", "Latest revision first", "最近修订在前")}</select></div>
   </div><p class="count" aria-live="polite">${bi(`<span data-n>${n}</span> of ${n} ${n === 1 ? "record" : "records"}`, `共 ${n} 条，显示 <span data-n>${n}</span> 条`)}</p></div>
   ${region("All records", "全部档案", `<table class="b-reg"><thead><tr><th scope="col">${bi("ID", "编号")}</th><th scope="col">${bi("Record", "档案")}</th><th scope="col"><span${hint("research")}>${bi("Research", "研究")}</span></th><th scope="col"><span${hint("evidence")}>${bi("Evidence", "证据")}</span></th><th scope="col"><span${hint("engineering")}>${bi("Engineering", "工程")}</span></th><th scope="col">${bi("Updated", "更新")}</th></tr></thead><tbody>
   ${rows}
   </tbody></table>`)}
-  <p class="ax-empty b-none" hidden>${bi("No record matches.", "没有符合条件的档案。")}</p>`}
+  <div class="ax-empty b-none" hidden>${biP("p", "", "No record matches.", "没有符合条件的档案。")}<button type="button" class="text-link" data-ax-reset></button></div>`}
   <div class="ax-note"><h2>${bi("Numbers", "编号")}</h2><div>
     ${biP("p", "", "RESEARCH, QUESTION and THOUGHT records are numbered in the order they were opened. A number is never reused: a record that is superseded or withdrawn keeps its number and says so.", "研究档案、开放问题与思想档案按开设顺序编号。编号永不复用：被取代或撤回的档案保留原编号，并写明原因。")}
   </div></div>

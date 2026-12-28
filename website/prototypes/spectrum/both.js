@@ -106,7 +106,7 @@
     walk = document.createElement("div"); walk.className = "ch-walk"; walk.hidden = true;
     walk.setAttribute("role", "group");
     walk.innerHTML = '<span data-walk-of></span><b data-walk-at aria-live="polite"></b>'
-      + '<button type="button" data-step="-1">↑</button><button type="button" data-step="1">↓</button><button type="button" data-step="0">✕</button>';
+      + '<button type="button" data-step="-1">↑</button><button type="button" data-step="1">↓</button><button type="button" data-step="0">×</button>';
     walk.addEventListener("click", function (event) {
       var b = event.target.closest("button"); if (!b) return;
       var step = Number(b.getAttribute("data-step"));

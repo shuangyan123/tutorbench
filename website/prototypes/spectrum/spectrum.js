@@ -21,6 +21,16 @@
      the top; a #anchor and the back/forward buttons keep their own position. */
   var PLACE = "teachometry-place";   // where the reader was when they switched language
   var RELOAD = "teachometry-reload"; // where the reader was when the page last went away
+  var FOLDS = "teachometry-folds";   // for each page left in this tab, which of its parts the reader had unfolded
+  // the parts of a page that fold, as a row of 1 (open) and 0 (shut); both languages fold the same parts
+  function folds() { return Array.prototype.map.call(document.querySelectorAll("main details"), function (d) { return d.open ? 1 : 0; }).join(""); }
+  function refold(row) {
+    var parts = document.querySelectorAll("main details");
+    if (!row || row.length !== parts.length || row === folds()) return;
+    root.classList.add("refold");   // they were open already: nothing unrolls before the reader's eyes
+    Array.prototype.forEach.call(parts, function (d, i) { d.open = row.charAt(i) === "1"; });
+    requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove("refold"); }); });
+  }
   // the reader's place, as the last marked heading or figure above the reading line and how far it
   // is from there to the next one, so the other language (whose text runs longer or shorter) opens
   // at the same place
@@ -92,12 +102,36 @@
       try { place = JSON.parse(window.sessionStorage.getItem(RELOAD) || "null"); } catch { /* storage is optional */ }
       if (place && place.path !== location.pathname) place = null;
     }
+    // What the reader had unfolded is unfolded again after a reload, on the way back, and in the other
+    // language: without it the page is shorter than it was and the same place shows other words.
+    var first = folds(), kept = {}, row = place && place.folds;
+    try { kept = JSON.parse(window.sessionStorage.getItem(FOLDS) || "{}"); } catch { /* storage is optional */ }
+    if (!row && nav && (reload || nav.type === "back_forward")) row = kept[location.pathname];
+    if (row) {
+      refold(row);
+      document.addEventListener("DOMContentLoaded", function () { refold(row); }, { once: true });   // after the page's own scripts
+    }
     window.addEventListener("pagehide", function () {
-      var at = readerPlace(); at.path = location.pathname;
-      try { window.sessionStorage.setItem(RELOAD, JSON.stringify(at)); } catch { /* storage is optional */ }
+      var at = readerPlace(), now = folds(); at.path = location.pathname;
+      try {
+        window.sessionStorage.setItem(RELOAD, JSON.stringify(at));
+        kept = JSON.parse(window.sessionStorage.getItem(FOLDS) || "{}");
+        if (now === first) delete kept[location.pathname]; else kept[location.pathname] = now;
+        window.sessionStorage.setItem(FOLDS, JSON.stringify(kept));
+      } catch { /* storage is optional */ }
     });
     if (place || (location.hash && location.hash.length > 1)) layOutAll();
     if (nav && nav.type === "back_forward") return;
+    // An address can also name words on the page ("#:~:text=…", from this site's search or an outside
+    // one): the browser goes to them itself. It hides that part from scripts, but the navigation's own
+    // record keeps it, and the site's search leaves a note for browsers that drop it there too.
+    var words = "";
+    try { words = window.sessionStorage.getItem("teachometry-words"); window.sessionStorage.removeItem("teachometry-words"); } catch { /* storage is optional */ }
+    if (!place && (nav && /#.*:~:text=/.test(nav.name) || words === location.pathname)) {
+      root.style.scrollBehavior = "auto";   // at once, not gliding past the whole page
+      window.addEventListener("load", function () { setTimeout(function () { root.style.scrollBehavior = ""; }, 1500); }, { once: true });
+      return;
+    }
     var touched = false;   // once the reader scrolls, leave the page where they put it
     ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (t) { window.addEventListener(t, function () { touched = true; }, { once: true, passive: true }); });
     function jump(fn) {
@@ -357,7 +391,7 @@
     if (other) {
       if (window.scrollY > 24) layOutAll();
       var at = window.scrollY > 24 ? readerPlace() : null;
-      if (at) { at.path = other; try { window.sessionStorage.setItem(PLACE, JSON.stringify(at)); } catch { /* storage is optional */ } }
+      if (at) { at.path = other; at.folds = folds(); try { window.sessionStorage.setItem(PLACE, JSON.stringify(at)); } catch { /* storage is optional */ } }
       location.href = location.origin + other;
       return;
     }
@@ -470,10 +504,11 @@
   // Each line of a title comes up out of its own line, the lower ones a moment later. The words stay one
   // piece of text: the title moves as a whole, and a mask with a band for every line opens as it goes.
   function rise(h) {
-    var range = document.createRange(), at = h.getBoundingClientRect(), lines = [], far = 0;
+    var range = document.createRange(), at = h.getBoundingClientRect(), lines = [], far = 0, wide = 0;
     range.selectNodeContents(h);
     Array.prototype.forEach.call(range.getClientRects(), function (r) {   // the lines as they are set, whatever their sizes
       if (r.width < 2 || r.height < 6) return;
+      wide = Math.max(wide, r.right - at.right);   // a long word can stand out of its column
       var row = lines.filter(function (w) { return Math.min(w.b, r.bottom) - Math.max(w.t, r.top) > Math.min(r.height, w.b - w.t) * 0.55; })[0];
       if (row) { row.t = Math.min(row.t, r.top); row.b = Math.max(row.b, r.bottom); } else if (r.height < at.height * 1.6) lines.push({ t: r.top, b: r.bottom });
     });
@@ -487,7 +522,7 @@
     var steps = function (ms) {
       return {
         transform: "translateY(" + (far * (1 - out(ms / LONG))).toFixed(2) + "px)",
-        maskSize: bands(function (w, k) { return "calc(100% + 1em) " + (out((ms - k * LATER) / LONG) * (w.b - w.t + 4)).toFixed(2) + "px"; }),
+        maskSize: bands(function (w, k) { return "calc(100% + 1em + " + wide.toFixed(1) + "px) " + (out((ms - k * LATER) / LONG) * (w.b - w.t + 4)).toFixed(2) + "px"; }),
       };
     };
     for (s = 0; s <= STEPS; s++) frames.push(steps(all * s / STEPS));
@@ -528,18 +563,58 @@
   });
   function copied(what) { document.dispatchEvent(new CustomEvent("copied", { detail: what })); }
 
+  // Every Copy button of the site goes through here (this file, run.js): it writes the text, lights it up where
+  // it stands, and says so on the button and to a screen reader. A published page carries one language only, so
+  // a label is known by its class, never by its place among the labels.
+  window.Copy = (function () {
+    var told = null;
+    function write(text, done) {
+      var older = function () {
+        var area = document.createElement("textarea"), ok;
+        area.value = text; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
+        document.body.appendChild(area); area.select();
+        try { ok = document.execCommand("copy"); } catch { ok = false; }
+        area.remove(); done(ok);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, older);
+      else older();
+    }
+    function tell(words) {
+      if (!told) { told = document.createElement("p"); told.className = "visually-hidden"; told.setAttribute("role", "status"); document.body.appendChild(told); }
+      window.setTimeout(function () { told.textContent = words; }, 50);   // a new region is heard only when its words come after it
+    }
+    function say(button, ok) {
+      var labels = Array.prototype.slice.call(button.querySelectorAll(".en, .zh"));
+      if (!button.words) {
+        button.words = labels.map(function (l) { return Array.prototype.slice.call(l.childNodes); });
+        button.style.minWidth = button.getBoundingClientRect().width + "px";   // a shorter word leaves everything beside it in place
+      }
+      labels.forEach(function (l) { l.textContent = l.classList.contains("zh") ? (ok ? "已复制" : "复制失败") : (ok ? "Copied" : "Copy failed"); });
+      tell(lang() === "zh" ? (ok ? "已复制" : "复制失败") : (ok ? "Copied" : "Copy failed"));
+      window.clearTimeout(button.back);
+      button.back = window.setTimeout(function () {
+        labels.forEach(function (l, i) { l.textContent = ""; button.words[i].forEach(function (n) { l.appendChild(n); }); });
+        button.words = null; button.style.minWidth = "";
+        tell("");
+      }, 1800);
+    }
+    return {
+      /** button: the one pressed; text: what to copy; from: the elements whose words these are */
+      press: function (button, text, from) {
+        var active = document.activeElement === button;
+        write(text, function (ok) {
+          if (active) button.focus({ preventScroll: true });
+          if (ok) Array.prototype.forEach.call(from || [], copied);
+          say(button, ok);
+        });
+      },
+    };
+  })();
+
   var copyBtn = document.querySelector("[data-copy]");
   if (copyBtn) copyBtn.addEventListener("click", function () {
     var codes = Array.prototype.slice.call(document.querySelectorAll("[data-term] code"));
-    var text = codes.map(function (c) { return c.textContent; }).join("\n");
-    var en = copyBtn.querySelector(".en"), zh = copyBtn.querySelector(".zh"), was = [en.textContent, zh.textContent];
-    var done = function () {
-      codes.forEach(copied);
-      en.textContent = "Copied"; zh.textContent = "已复制";
-      setTimeout(function () { en.textContent = was[0]; zh.textContent = was[1]; }, 1800);
-    };
-    if (was[0] === "Copied") return;
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done); else done();
+    window.Copy.press(copyBtn, codes.map(function (c) { return c.textContent; }).join("\n"), codes);
   });
 
   /* ------------------------------------------------------------ 7 reading aids
@@ -721,6 +796,8 @@
       // the title's own words, not a language half of the heading (the link would hide with it)
       var title = h.lastElementChild;
       if (!title || title.classList.contains("en") || title.classList.contains("zh")) title = h;
+      // beside the number, where there is one: after the last word it could fall onto a line of its own
+      title = h.querySelector(":scope > .no") || title;
       var id = h.id || h.closest("[id]").id;
       var a = document.createElement("a");
       a.className = "h-link";
@@ -760,19 +837,13 @@
 
   // 7e2 a citation's Copy button copies the citation in the language on screen
   Array.prototype.forEach.call(document.querySelectorAll("[data-copy-from]"), function (b) {
-    var labels = b.querySelectorAll("[data-copy-label]");
-    var say = function (en, zh) { if (labels[0]) labels[0].textContent = en; if (labels[1]) labels[1].textContent = zh; };
     b.addEventListener("click", function () {
       var from = document.getElementById(b.getAttribute("data-copy-from"));
-      if (!from || !navigator.clipboard || !navigator.clipboard.writeText) return;
+      if (!from) return;
       var shown = from.cloneNode(true);
       Array.prototype.forEach.call(shown.querySelectorAll(lang() === "zh" ? ".en" : ".zh"), function (n) { n.remove(); });
       // a citation is one line of text; a command keeps its lines
-      navigator.clipboard.writeText(from.tagName === "CODE" ? from.textContent : shown.textContent.replace(/\s+/g, " ").trim()).then(function () {
-        copied(from);
-        say("Copied", "已复制");
-        setTimeout(function () { say("Copy", "复制"); }, 1800);
-      }, function () { say("Copy failed", "复制失败"); });
+      window.Copy.press(b, from.tagName === "CODE" || from.querySelector("pre") ? shown.textContent.trim() : shown.textContent.replace(/\s+/g, " ").trim(), [from]);
     });
   });
 

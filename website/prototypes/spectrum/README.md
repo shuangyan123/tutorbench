@@ -287,6 +287,14 @@ The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A h
   only where the picture would come out clearly larger than on the page.
 - **Copying.** Whatever a button copies lights up where it stands: the script that copied it sends a `copied`
   event with the element or the range (`spectrum.js` §6).
+  Every such button goes through `Copy.press(button, text, from)`, which writes, lights and says "Copied".
+  A published page holds one language, so a script finds a button's words by their class (`.en`, `.zh`),
+  never by their place.
+- **Folds.** What a reader unfolds is open again after a reload, on the way back and in the other language
+  (`spectrum.js`); a section named in the address opens.
+- **Paper.** Every page prints as a set sheet (`@media print` in each stylesheet, `@page` in
+  `spectrum.css`): the page's address, the licence and the sheet's number stand under the text, parts lie
+  open, controls stay away. After a new section, print the page to PDF once.
 - **Menu.** Pointing at a link (or reaching it with the keyboard) shows that page's picture beside
   the list: `assets/menu/`, cut from the covers by `tools/build-menu.py`.
 - **Chinese titles** break between words, never inside one: the build (`breakChineseTitles` in
@@ -304,6 +312,10 @@ The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A h
   list: its picture (the menu's, or an essay's cover) and how it opens. The index is written by
   `searchRecord` in `src/cli/spectrum-site.ts`. The 404 page uses the same index to guess which pages
   a mistyped address may have meant.
+  How words are looked for is `window.Words` at the head of the same file, and the case library, the docs
+  and the register use it too: other forms of an English word, a Chinese question without spaces, a word
+  typed wrong. A word most pages hold counts less than a rare one. What readers call a page in words it
+  does not use itself goes in `SEARCH_ALSO` (`src/cli/spectrum-site.ts`).
 - `scripts/website-spectrum-hit-test.mjs` checks all of this in a real browser: no text in the colour
   of its ground, no title broken inside a word, and a page without scripts that still works. Its four
   parts run side by side, each in a browser of its own; a new check goes into the part it belongs to and
@@ -439,6 +451,8 @@ published page gets its own language's values from the build.
   pointed at and say its learner's words. Published frame: `INK=0,1,2,11 INKD=100 COUNT=24 STEP=20.5 SKY=0.55 SUN=7
   SUNDIR=0.26,0.80,0.74 EXPO=0.35 FSTOP=16 CAM=0,-1.25,0.36 TGT=0,-0.04,0.066 LENS=85 FOCUS=0,-0.008,0.09`,
   2800 × 1230, 56 samples.
+- Every command on the Run page starts a file a clone has, on one line, in any shell (a unit test looks). The
+  request under "External Tutor" is written by the CLI while the page is built, from a public case.
 - What the Quickstart prints is taken from a run made while the page is built. Each printed line shows, beside it,
   the learner's words and the example tutor's scripted reply (`heard()`); both are read from the repository, the
   Chinese is a translation.

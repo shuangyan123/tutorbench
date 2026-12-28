@@ -17,7 +17,7 @@
 # Each PNG is saved as WebP under the same name in assets/archive/parts/. Writes OUT_DIR/frames.json:
 # where the ledge and the card sit in each other's pictures, in CSS pixels (archive.css .ax-pc uses it).
 import bpy, json, math, os, sys
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 OUT, SPP, TEX = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 PARTS = sys.argv[4:] or ["ledge", "card", "blank", "layer", "marker", "specimen"]
@@ -552,7 +552,7 @@ PIC_W, PIC_H = 994 * X, 684 * X    # twice the picture's CSS size on the card (a
 SHEETS = ["#bcc6da", "#c6c1d3", "#bccac7", "#c9c9d1"]    # misty blue, lilac, sage, grey
 
 
-def core_mat(k, along=3.6):
+def core_mat(k, along=3.6, side=0.29):
     m, nt, b = principled(f"rock{k}")
     t = nt.nodes.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(os.path.join(OUT, f"layer-{k}.png"))
     t.extension = "EXTEND"; t.interpolation = "Cubic"
@@ -571,7 +571,7 @@ def core_mat(k, along=3.6):
     # across the image: round the core (and straight across on its ends); down the image: along the core
     # mirrored round the core (|angle|), so no seam runs down its length
     ang = op("ABSOLUTE", op("DIVIDE", op("ARCTAN2", sep.outputs["Y"], sep.outputs["Z"]), 2 * math.pi))
-    u = op("ADD", op("MULTIPLY", ang, 0.84), 0.29)
+    u = op("ADD", op("MULTIPLY", ang, 0.84), side)
     v = op("ADD", op("MULTIPLY", sep.outputs["X"], along), 0.45)   # keep within the rock's opaque rows
     cx = nt.nodes.new("ShaderNodeCombineXYZ")
     nt.links.new(u, cx.inputs["X"]); nt.links.new(v, cx.inputs["Y"])
@@ -611,7 +611,7 @@ def specimen(k):
     # the core: one length, or two or three pieces with their broken ends a little apart
     R = 0.026
     # every arrangement fits within about 0.25 m, so one camera distance keeps every core the same size
-    mat = core_mat(rock, 3.0 if way == 2 else 3.6)
+    mat = core_mat(rock, 3.0 if way == 2 else 3.6, 0.57 if k == 16 else 0.29)   # the second core of the pebbles shows other stones
     if way == 0:
         runs = [([0.21], 0.0)]
     elif way == 1:
@@ -639,6 +639,12 @@ def specimen(k):
         jog = rnd.uniform(-0.004, 0.004) if broken else 0
         ob.location = (cx * math.cos(yaw0) - (off + jog) * math.sin(yaw0), cx * math.sin(yaw0) + (off + jog) * math.cos(yaw0), R)
         ob.rotation_euler = (math.radians(rnd.uniform(0, 360)), 0, yaw)   # rolled to a different face
+        if LAYERS[rock][0] == "conglomerate":
+            # single stones can be told apart here: the two lines where the picture is mirrored turn to the edges of what
+            # the camera sees, and the pieces go on from one another, as one core that broke
+            ob.rotation_euler[0] = -math.radians(49)   # as steeply as the camera looks down, give or take five degrees
+            ob.data.transform(Matrix.Translation((cx, 0, 0)))
+            ob.location.x -= cx * math.cos(yaw); ob.location.y -= cx * math.sin(yaw)
         x += L + 0.012
     # soft daylight from the upper left, a weaker sun for a definite shadow
     a = bpy.data.lights.new("soft", "AREA"); a.shape = "DISK"; a.size = 1.2; a.energy = 170; a.color = (1.0, 0.98, 0.95)

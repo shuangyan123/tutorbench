@@ -1,4 +1,4 @@
-/* global document, window, navigator, location, URLSearchParams, CustomEvent */
+/* global document, window, location, URLSearchParams */
 // Run and Docs pages of the Spectrum prototype. A port of the live site.js handlers (run console tabs
 // and copy buttons; docs search, category filters and the reference count), made bilingual: labels
 // and status lines carry both languages, and attributes swap with the language toggle.
@@ -18,39 +18,6 @@
   applyAttrs();
   document.addEventListener("langchange", applyAttrs);
 
-  /** copy a text and say so: on the button, and to a screen reader */
-  function write(value, done) {
-    var fallback = function () {
-      var area = document.createElement("textarea"), ok;
-      area.value = value; area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0";
-      document.body.appendChild(area); area.select();
-      try { ok = document.execCommand("copy"); } catch { ok = false; }
-      area.remove(); done(ok);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(value).then(function () { done(true); }, fallback);
-    else fallback();
-  }
-  // the words that were copied light up where they stand (spectrum.js, "copied")
-  function lit(what) { Array.prototype.forEach.call(what, function (el) { document.dispatchEvent(new CustomEvent("copied", { detail: el })); }); }
-  function copyFrom(button, value, from) {
-    var labels = button.querySelectorAll("[data-copy-label]");
-    if (!button.said) button.said = [labels[0].textContent, labels[1].textContent];
-    var active = document.activeElement === button;
-    write(value, function (ok) {
-      if (active) button.focus({ preventScroll: true });
-      if (ok) lit(from);
-      labels[0].textContent = ok ? "Copied" : "Copy failed";
-      labels[1].textContent = ok ? "已复制" : "复制失败";
-      var said = document.querySelector("[data-run-said]");
-      if (said) said.textContent = labels[zh() ? 1 : 0].textContent;
-      window.clearTimeout(button.back);
-      button.back = window.setTimeout(function () {
-        labels[0].textContent = button.said[0]; labels[1].textContent = button.said[1];
-        if (said) said.textContent = "";
-      }, 1800);
-    });
-  }
-
   /* ---- the rack: pointing at a tube draws it out, and what its student says is set below the picture */
   var rack = document.querySelector("[data-rack]");
   if (rack) {
@@ -61,7 +28,8 @@
       drawn = a; a.setAttribute("data-on", "");
       said.querySelector("b").textContent = a.getAttribute("data-n");
       var words = said.querySelector(a.lang === "zh-CN" ? "q .zh" : "q .en") || said.querySelector("q");
-      words.textContent = a.textContent;
+      // the words with their marks: a sum in them stays on one line
+      words.replaceChildren.apply(words, Array.from((a.firstElementChild || a).cloneNode(true).childNodes));
     };
     var twin = function () { if (drawn) draw(tubes.filter(function (a) { return a.getAttribute("data-n") === drawn.getAttribute("data-n") && (a.lang === "zh-CN") === zh(); })[0]); };
     var under = function (e) { return e.target.closest(".rn-rack a"); };
@@ -114,7 +82,7 @@
         var all = b.getAttribute("data-copy-run") === "all";
         var from = b.closest(all ? "[data-run-panel]" : "li");
         var code = from.querySelectorAll(all ? "ol pre code" : "pre code");
-        copyFrom(b, Array.prototype.map.call(code, typed).join("\n"), code);
+        window.Copy.press(b, Array.prototype.map.call(code, typed).join("\n"), code);
       });
     });
   }
@@ -126,7 +94,7 @@
     record.hidden = false;
     record.addEventListener("click", function () {
       var lang = zh() ? "data-zh" : "data-en";
-      copyFrom(record, [zh() ? "TutorBench 运行记录" : "TutorBench run record"].concat(Array.prototype.map.call(form.querySelectorAll("input"), function (box) {
+      window.Copy.press(record, [zh() ? "TutorBench 运行记录" : "TutorBench run record"].concat(Array.prototype.map.call(form.querySelectorAll("input"), function (box) {
         return "- [" + (box.checked ? "x" : " ") + "] " + box.getAttribute(lang) + (zh() ? "：" : ": ");
       })).join("\n") + "\n", form.querySelectorAll("label"));
     });
@@ -145,15 +113,10 @@
 
   /* ---- docs: a copy button on each command block, as on the run console */
   Array.prototype.forEach.call(document.querySelectorAll("[data-copy-code]"), function (button) {
-    var labels = button.querySelectorAll("[data-copy-label]");
-    var say = function (en, zhText) { if (labels[0]) labels[0].textContent = en; if (labels[1]) labels[1].textContent = zhText; };
     button.addEventListener("click", function () {
       var sheet = button.closest(".ops");
       var code = sheet && sheet.querySelector("pre code");
-      if (!code) return;
-      var done = function (ok) { if (ok) lit([code]); say(ok ? "Copied" : "Copy failed", ok ? "已复制" : "复制失败"); window.setTimeout(function () { say("Copy", "复制"); }, 1800); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code.textContent || "").then(function () { done(true); }, function () { done(false); });
-      else done(false);
+      if (code) window.Copy.press(button, code.textContent || "", [code]);
     });
   });
 
@@ -164,8 +127,9 @@
     var clear = docs.querySelector("[data-doc-search-clear]");
     var filters = Array.prototype.slice.call(docs.querySelectorAll("button[data-doc-category]"));
     var entries = Array.prototype.slice.call(docs.querySelectorAll("[data-doc-entry]"));
+    var texts = entries.map(function (entry) { return window.Words.fold(entry.getAttribute("data-doc-search") || ""); });
     var status = docs.querySelector("[data-doc-status]");
-    var empty = docs.querySelector("[data-doc-empty]");
+    var empty = docs.querySelector("[data-doc-empty]"), wider = docs.querySelector("[data-doc-wider]"), elsewhere = 0;
     var active = "all";
     // the index: pointing at an entry, or reaching it with Tab, opens the line about it; one is always open in
     // each group, so the page keeps its height (run.css does this only with a mouse; on touch all lines show)
@@ -186,19 +150,19 @@
     if (sheet) sheet.classList.add("is-live");
     var fill = function (tpl, visible) { return tpl.split("{visible}").join(String(visible)).split("{count}").join(String(entries.length)); };
     var update = function () {
-      var q = field.value.trim().toLowerCase(), visible = 0;
-      entries.forEach(function (entry) {
-        var show = (active === "all" || entry.getAttribute("data-doc-category") === active)
-          && (!q || (entry.getAttribute("data-doc-search") || "").toLowerCase().indexOf(q) !== -1);
+      var q = field.value.trim(), visible = 0, said = window.Words.pick(texts, q);
+      entries.forEach(function (entry, i) {
+        var show = (active === "all" || entry.getAttribute("data-doc-category") === active) && said[i];
         entry.hidden = !show; if (show) visible += 1;
       });
       if (status) {
         var all = visible === entries.length && active === "all" && !q;
         var k = all ? "all" : "f";
         // a published page carries one language only, so each span is looked up by its own class
-        var en = status.querySelector(".en"), zh = status.querySelector(".zh");
-        if (en) en.textContent = fill(status.getAttribute("data-tpl-" + k + "-en"), visible);
-        if (zh) zh.textContent = fill(status.getAttribute("data-tpl-" + k + "-zh"), visible);
+        ["en", "zh"].forEach(function (l) {
+          var said = status.querySelector("." + l);
+          if (said) said.textContent = fill(status.getAttribute("data-tpl-" + k + "-" + l), visible);
+        });
       }
       groups.forEach(function (group) {
         var shown = group.items.filter(function (li) { return !li.hidden; });
@@ -206,6 +170,10 @@
         if (shown.length) open(group, shown.indexOf(group.open) === -1 ? shown[0] : group.open);
       });
       if (empty) empty.hidden = visible !== 0;
+      if (sheet) sheet.hidden = visible === 0;
+      // nothing here: the way on is the same words in every category, or, where no document has them, no words
+      elsewhere = visible ? 0 : said.filter(Boolean).length;
+      if (wider) wider.textContent = zh() ? (elsewhere ? "全部文档里有 " + elsewhere + " 条，看看" : "清空搜索") : (elsewhere ? "Show the " + elsewhere + " in all documents" : "Clear the search");
       if (clear) clear.hidden = q.length === 0;
       // the address keeps the category and the search, so a reload or a shared link shows the same list
       if (window.history && window.history.replaceState) {
@@ -216,12 +184,16 @@
         try { window.history.replaceState(window.history.state, "", location.pathname + (query ? "?" + query : "") + location.hash); } catch { /* sandboxed viewers */ }
       }
     };
-    filters.forEach(function (b) {
-      b.addEventListener("click", function () {
-        active = b.getAttribute("data-doc-category") || "all";
-        filters.forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); });
-        update();
-      });
+    var pick = function (b) {
+      active = b.getAttribute("data-doc-category") || "all";
+      filters.forEach(function (c) { c.setAttribute("aria-pressed", String(c === b)); });
+      update();
+    };
+    filters.forEach(function (b) { b.addEventListener("click", function () { pick(b); }); });
+    if (wider) wider.addEventListener("click", function () {
+      if (!elsewhere) field.value = "";
+      pick(filters[0]);
+      field.focus();
     });
     field.addEventListener("input", update);
     if (clear) clear.addEventListener("click", function () { field.value = ""; update(); field.focus(); });

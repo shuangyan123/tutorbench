@@ -198,13 +198,15 @@
 /* a revision's sentences, lit in the text; the one the reader is at has a line under it */
 .ch-show { display: block; width: fit-content; padding: 3px 0; margin: 6px 0 4px; border: 0; border-bottom: 1px solid var(--lead); background: none; font: 500 14px/1.4 var(--f-ui); color: var(--lead); cursor: pointer; white-space: nowrap; }
 .ch-show[aria-pressed="true"] { background: rgba(255, 214, 198, .6); }
-.ch-was { transition: background-color .4s ease; }
-.ch-was.is-lit { background-color: rgba(255, 214, 198, .55); box-decoration-break: clone; -webkit-box-decoration-break: clone; padding-block: .08em; border-radius: 2px; }
-.ch-was.is-at { background-color: rgba(255, 202, 182, .85); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
-.ch-walk { position: fixed; z-index: 30; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 24px); padding: 6px 8px 6px 18px; border-radius: 26px; background: var(--paper); color: var(--ink); font: 400 14px/1.3 var(--f-ui); box-shadow: var(--float); }
+/* the marker starts under the line above it: painted over the whole line it wiped the tails of its g, p and y */
+.ch-was { background: linear-gradient(var(--mark, transparent), var(--mark, transparent)) 0 100% / 0 calc(100% - .16em) no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; transition: background-size .5s ease-out; }
+.ch-was.is-lit { --mark: rgba(255, 214, 198, .55); background-size: 100% calc(100% - .16em); }
+.ch-was.is-at { --mark: rgba(255, 202, 182, .85); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; }
+.ch-walk { position: fixed; z-index: 30; left: 50%; bottom: max(18px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 24px); white-space: nowrap; padding: 6px 8px 6px 18px; border-radius: 26px; background: var(--paper); color: var(--ink); font: 400 14px/1.3 var(--f-ui); box-shadow: var(--float); }
 .ch-walk[hidden] { display: none; }
 .ch-walk b { min-width: 4.2em; margin-left: 10px; font: 500 14px/1 var(--f-mono); }
 .ch-walk button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 16px; cursor: pointer; }
+.ch-walk button:last-child { font-size: 21px; line-height: 1; }
 .ch-walk button:hover { background: var(--lead-soft); }
 @media (forced-colors: active) { .ch-was.is-lit { background: Mark; color: MarkText; } }
 @media print { .ch-both, .ch-walk { display: none; } .ch-was.is-lit { background: none; } }

@@ -430,7 +430,7 @@
   .ax-q { interpolate-size: allow-keywords; }
   .ax-q::details-content { block-size: 0; overflow-y: clip; transition: block-size .45s cubic-bezier(.22, .7, .2, 1), content-visibility .45s allow-discrete; }
   .ax-q[open]::details-content { block-size: auto; }
-  .ax-q.now::details-content { transition: none; }
+  .ax-q.now::details-content, .refold .ax-q::details-content { transition: none; }
 }
 .ax-q summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 7.4em minmax(0, 1fr) minmax(0, 13em) 1.4em; gap: 6px 18px; align-items: baseline; padding: 16px 0 17px; }
 .ax-q summary::-webkit-details-marker { display: none; }
@@ -589,6 +589,9 @@ html:has(.b-tools) { scroll-padding-top: calc(var(--bar-h) + var(--tools-h, 0px)
   .b-tools { position: static; }
   .b-tools .row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
   .b-tools .row > :first-child { grid-column: 1 / -1; }
+  /* a chosen shelf, type or order has a longer name than "all": two lines then, or the name is cut */
+  .b-tools .row:has(option:not(:first-child):checked) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .b-tools .row:has(option:not(:first-child):checked) > :nth-child(2) { grid-column: 1 / -1; }
   .b-tools select { padding: 0 2px; }
   .b-key { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .b-reg thead { display: none; }
@@ -624,6 +627,7 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
 .ax-preview b { font: var(--label); color: var(--lead); margin-right: 10px; }
 
 /* an empty shelf, before any record is public */
+.ax-empty p { margin: 0 0 14px; }
 .ax-empty { margin: 0; padding: 18px 0; border-top: var(--rule-3); border-bottom: var(--rule-3); font: 400 16px/1.6 var(--f-ui); color: var(--ink-3); }
 
 /* sources kept internally, and what is still missing */
@@ -770,6 +774,7 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
   .ax-parts { interpolate-size: allow-keywords; }
   .ax-part::details-content { block-size: 0; overflow-y: clip; transition: block-size .5s cubic-bezier(.22, .7, .2, 1), content-visibility .5s allow-discrete; }
   .ax-part[open]::details-content { block-size: auto; }
+  .refold .ax-part::details-content { transition: none; }
 }
 .ax-part-link { margin: 26px 0 0; }
 .ax-part-link a { display: inline-block; padding-block: 4px; font: 400 14px/1.4 var(--f-ui); color: var(--ink-3); border-bottom: var(--rule-3); }
@@ -826,6 +831,7 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
 
 /* previous / next record at the end of a record page (the essays' pager, with the record number) */
 .ax-pager { margin-top: 56px; }
+.ax-pager .t { text-wrap: balance; }
 .ax-pager .t .id { font-family: var(--f-mono); font-size: 12px; letter-spacing: .06em; color: var(--ink-3); vertical-align: .2em; margin-right: 4px; }
 
 /* on paper: the cover is a strip above its title, and the shelf, which only turns on a screen, gives way to the link to every record */
@@ -835,4 +841,12 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
   .ax-cv-pic { position: static; height: 74mm; }
   .ax-cv-in { position: static; display: block; padding-block: 9mm 0; }
   .ax-cv-copy { width: auto; }
+}
+/* on paper: no search or filters, no signs for folding, the record's core printed, and room for the name of each event */
+@media print {
+  .b-tools, .ax-verify { display: none !important; }
+  .ax-own, .ax-net-me * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .ax-reg.stack td:nth-child(2) { min-width: 6em; }
+  .ax-q { break-inside: auto; } .ax-q li { break-inside: auto; }
+  summary .pm { display: none; }
 }

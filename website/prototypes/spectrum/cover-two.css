@@ -115,3 +115,28 @@
 .bar .wordmark { transition: opacity .35s; }
 :root[data-on-cover] .bar .wordmark:not(:focus-visible) { opacity: 0; }
 .k2[data-flat] .k2-lens canvas, .k2[data-flat] .k2-r { display: none; } .k2-whole { opacity: 0; transition: opacity .9s ease; } .k2[data-whole] .k2-whole { opacity: 1; }   /* no graphics card to turn it: the still picture stays */
+/* on paper the cover is one sheet: the nameplate, the glass as the reader left it, the question, and the equation with its hints
+   and a line to write the answer on */
+@media print {
+  .k2, .k2-stage { position: static; height: auto !important; min-height: 0; overflow: visible; padding: 0 !important; }
+  .k2-stage { display: grid; grid-template-columns: 1fr 1fr; column-gap: 10mm; align-items: end; }
+  .k2-cast, .k2-r, .k2-lens::before { display: none !important; }
+  .k2-mast { position: static; grid-column: 1 / -1; opacity: 1; }
+  .k2-mast img { height: auto; }
+  .k2-lens { position: relative; grid-column: 1 / -1; width: 128mm !important; height: 128mm !important; margin: 7mm auto 9mm; transform: none !important; }
+  .k2 .k2-side, .k2 .k2-work, .k2[data-gone] :is(.k2-l, .k2-mast), .k2:not([data-gone]) .k2-work { position: static; width: auto; max-width: none; margin: 0; padding: 0; opacity: 1; visibility: visible; transform: none; background: none; border: 0; }
+  .k2-l { grid-column: 1; align-self: start; }
+  .k2 .k2-work { grid-column: 2; align-self: start; }
+  .k2-no { margin: 0 0 4mm; font-size: 9pt; }
+  .k2-title, :root[data-lang="zh"] .k2-title { font-size: 25pt; }
+  .k2-title button { display: inline !important; color: inherit !important; }
+  .k2-title button::after { display: none; }
+  .k2-say { display: none; }
+  .k2-eq { font-size: 25pt; }
+  .k2-steps { display: grid; min-height: 0; margin-top: 4mm; gap: 2.5mm; }
+  .k2-steps li:nth-child(n) { position: static; opacity: 1; transform: none; color: #000; font-size: 11pt; }
+  .k2-steps small { font-size: 8.5pt; }
+  .k2-try { margin-top: 2mm; font-size: 20pt; }
+  .k2-try input { width: 4em; border-bottom-width: .5pt; }
+  .k2-said { display: none; }
+}

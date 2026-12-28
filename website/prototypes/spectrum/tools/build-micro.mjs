@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import process from "node:process";
 import { join } from "node:path";
-import { PROTO, REPO, esc, Z, bi, biE, biPE, frame } from "./site-kit.mjs";
+import { PROTO, REPO, esc, Z, bi, biE, biP, biPE, frame } from "./site-kit.mjs";
 
 // the ending says how many cases the public set holds
 if (JSON.parse(readFileSync(join(REPO, "website/dist/public-data/cases.json"), "utf8")).cases.length !== 48) throw new Error("micro-review: the public set is not forty-eight cases any more, rewrite the ending");
@@ -19,13 +19,6 @@ const ARROW = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l
 const math = (text, en, zh, cls = "") => `<span class="en${cls}" role="math" aria-label="${esc(en)}">${text}</span><span class="zh${cls}" lang="zh-CN" role="math" aria-label="${esc(zh)}">${text}</span>`;
 /** a stacked fraction */
 const fr = (n, d) => `<span class="mr-frac"><span>${n}</span><span>${d}</span></span>`;
-
-const COVER = {
-  file: "selector.webp",
-  alt: ["A selector knob cut from citrine, set in a knurled steel collar on a blue instrument panel. Its three positions read Basically suitable, Has a teaching problem and Not sure; the pointer rests on an unmarked ring, before any choice.",
-    "一枚黄水晶切割的选择旋钮，嵌在滚花钢圈里，装在蓝色仪器面板上。三个档位写着“基本合适”“存在教学问题”“不确定”；指针停在一个空白小圆圈上，还没有做出选择。"],
-  cap: ["The pointer rests: no judgment yet.", "指针停在原位：还没有判断。"],
-};
 
 const OPTIONS = [["suitable", "Basically suitable"], ["problem", "Has a teaching problem"], ["unsure", "Not sure"]];
 
@@ -121,6 +114,15 @@ function talk(t, i) {
   </section>`;
 }
 
+/** The three students side by side: where the reader is, what they said, and the way back to each. */
+const TOPIC = { fractions: ["Adding fractions", "分数相加"], loop: ["A loop that stops early", "提前停下的循环"], area: ["The area of a rectangle", "长方形的面积"] };
+const three = () => `<nav class="wrap mr-three" data-three aria-label="The three students" data-aria-label-en="The three students" data-aria-label-zh="三位学生" hidden>
+    <ol>
+      ${TALKS.map((t, i) => `<li><button type="button" data-student="${i}"><span class="mr-dial" aria-hidden="true"></span><span class="mr-three-t"><b>${bi(...TOPIC[t.id])}</b><span data-said>${bi("Not judged yet", "还没有判断")}</span></span></button></li>`).join("\n      ")}
+    </ol>
+    <span data-three-words hidden><span data-w="mine">${bi("You: ", "你：")}</span><span data-w="ours">${bi("Our reading: ", "我们：")}</span><span data-w="both">${bi("You and we both: ", "你和我们一样：")}</span></span>
+  </nav>`;
+
 function page() {
   const body = `<main id="main" class="mr">
   <header class="wrap mr-head">
@@ -130,16 +132,14 @@ function page() {
 
   ${TALKS.map(talk).join("\n  ")}
 
+  ${three()}
+
   <span data-review-done-message hidden>${bi("Not sent, not saved. Open the other two to see the case for them.", "没有发送，也没有保存。点开另外两项，可以看看它们的理由。")}</span>
 
   <section class="mr-invite" aria-labelledby="micro-review-invitation-title">
     <div class="wrap mr-invite-in">
-      <figure class="cover-plate">
-        <img src="../assets/micro/${COVER.file}" alt="${esc(COVER.alt[0])}" width="900" height="1100" loading="lazy" decoding="async" data-alt-en="${esc(COVER.alt[0])}" data-alt-zh="${esc(COVER.alt[1])}">
-        <figcaption class="kicker">${bi(esc(COVER.cap[0]), esc(COVER.cap[1]))}</figcaption>
-      </figure>
+      <h2 id="micro-review-invitation-title" class="jx-h2">${biE("Curious about independent review?")}</h2>
       <div>
-        <h2 id="micro-review-invitation-title" class="jx-h2">${biE("Curious about independent review?")}</h2>
         ${biPE("p", "jx-p", "Future independent Reviewers would examine AI teaching with shared criteria. You can stop here, or voluntarily learn about the plan.")}
         ${biPE("p", "jx-p", "Teachers, education researchers, and others in education are welcome to contact us. For now, we are only discussing interest in participating.")}
         <p class="cx-actions"><a class="cta cta-ink" href="../contact/index.html">${biE("Contact the project")} ${ARROW}</a><a class="cta cta-line" href="../community/index.html#community-process">${biE("Explore the Reviewer plan")}</a></p>
@@ -151,10 +151,10 @@ function page() {
   </section>
 
   <nav class="wrap end end-r" aria-labelledby="micro-review-next-title">
-    <h2 id="micro-review-next-title">${bi("Three students here.<br>Forty-eight cases in the set.", "这里有三个学生，<br>整套基准有四十八个案例。")}</h2>
+    <h2 id="micro-review-next-title">${bi("Three students here.<br>Forty-eight cases in the&nbsp;set.", "这里有三个学生，<br>整套基准有四十八个案例。")}</h2>
     <div>
-      ${biPE("p", "", "Evaluate your own AI tutor on your machine. Requires the repository and Node.js.")}
-      <p class="cx-actions"><a class="cta cta-ink" href="../run/index.html">${biE("Run a real evaluation with TutorBench")} ${ARROW}</a></p>
+      ${biP("p", "", "Reading them needs nothing installed. To run your own AI tutor on them you need the repository and Node.js.", "读这些案例，什么都不用装。想拿它们评测自己的 AI Tutor，需要仓库源码和 Node.js。")}
+      <p class="cx-actions"><a class="cta cta-ink" href="../data/cases/index.html">${bi("Read the cases", "去读案例")} ${ARROW}</a><a class="cta cta-line" href="../run/index.html">${bi("Run your own tutor", "评测自己的 Tutor")}</a></p>
     </div>
   </nav>
 </main>`;

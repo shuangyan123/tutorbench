@@ -674,16 +674,41 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
   /* on paper the cover is one picture over the title, not a stage a screen high that the page scrolls through */
   .hero { height: auto !important; margin: 0 !important; }
   .hero-stage { position: static; height: auto; min-height: 0; overflow: visible; }
-  .seq { position: static; display: block; width: 92mm !important; height: 92mm !important; margin: 0 auto 8mm; opacity: 1; }
+  .seq { position: static; display: block; width: 150mm !important; height: 150mm !important; margin: 4mm auto 12mm; opacity: 1; }
   .scope-ring, .scope-cap, .seq-read { display: none !important; }
   .hero-copy { position: static !important; width: auto !important; max-width: none !important; padding: 0 var(--gutter) !important; border: 0; background: none; opacity: 1 !important; transform: none !important; }
   .hero-copy, .hero-copy * { animation: none !important; visibility: visible !important; opacity: 1 !important; }
+  .hero .display { font-size: 34pt !important; }
   .hero .cta-row, .disp-more { display: none; }
-  .masthead { margin-top: 0; padding-block: 10mm; }
+  .photo-plate { padding: 0; background: none; break-inside: avoid; }
+  .photo-plate img { height: 205mm !important; }
+  .masthead { margin-top: 0; padding-block: 0 8mm; }
   .optic-fig { position: static !important; }
   .reading { min-height: 0 !important; opacity: 1 !important; break-inside: avoid; }
   .atlas-spread { grid-template-columns: minmax(0, 1fr); }
   .shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10mm; padding-inline: 0; overflow: visible; }
   .spec { width: auto; opacity: 1; filter: none; transform: none; padding: 9pt 0; break-inside: avoid; }
-  .judge-why p[hidden] { display: block; }
+  /* each article of the issue opens a sheet of its own, its number beside its name */
+  .sec { break-before: page; padding-block: 0 8mm; }
+  .sec.notes { break-before: auto; padding-top: 2mm; }
+  .sec .page { display: block; }
+  .sec .page > * { margin-block: 0 5mm; }
+  .sec .page > .fig, .sec .page > .pq, .sec .page > .facts { margin-block: 7mm; }
+  .rail { grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: var(--rule-3); }
+  .rail::after { display: none; }
+  .rail .mount, .rail .mount:first-child { padding: 7pt 7pt 9pt 0; border-bottom: 0; }
+  .essays-all, .toc-more { display: none; }   /* a link with an arrow leads nowhere from paper */
+  .masthead .mast-grid { display: block; } .toc { margin-top: 7mm; } .toc ol a { min-height: 0; padding-block: 6pt; } .masthead .np-gloss { margin-block: 5pt; }
+  .notes li { padding-block: 1pt; } .notes li:last-child { margin: 0; padding: 0; }
+  .masthead { break-before: page; }
+  .sec-no { font-size: 40pt; }
+  .essays img { height: 46mm; }
+  .essays h3 { break-after: auto; }
+  .judge { margin-top: 9mm; background: none; break-inside: avoid; }
+  .judge-opts button { display: grid !important; }
+  .judge-go { display: none; }
+  /* what we think of each answer stands upside down, as the issue's other answers do */
+  .judge-why { transform: rotate(180deg); display: grid; gap: 3mm; counter-reset: why; }
+  .judge-why p, .judge-why p[hidden] { display: grid !important; grid-template-columns: 1.6em minmax(0, 1fr); font-size: 9pt !important; line-height: 1.6 !important; counter-increment: why; animation: none; }
+  .judge-why p::before { content: counter(why, upper-alpha); }
 }
