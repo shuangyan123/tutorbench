@@ -323,7 +323,7 @@ async function wbStart(h, saved, { out, batch, repeats }) {
   await h.click("#wb-4 .wb-confirm");
   await h.click("#wb-4 .wb-start");
 }
-const wbEnd = h => h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 800);
+const wbEnd = h => h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete' && !document.querySelector('#wb-4 .wb-attr-running')", "the run's end, as the page shows it", 800);
 function cleanWorkbench(rel, saved) {
   rmSync(join(repo, rel), { recursive: true, force: true });
   const dir = join(repo, "runs/workbench/configs");
