@@ -859,9 +859,11 @@ test("B1R-UX-08: undecided decision points sit on shared columns at every width"
       await h.until(`!!document.querySelector(".unres-table")`, "the file's undecided points");
       const r = await h.eval(`(() => {
         const tb = document.querySelector(".unres-table"), rows = [...tb.querySelectorAll(":scope > tbody > tr")];
-        // One reason for all of them stands once, in the heading, and takes no column.
+        // One reason for all of them stands once, in the heading, and takes no column: the case runs' own word for it
+        // (no answer, no judge, the judge failed), or the report's where no case run is loaded.
         const whys = [...new Set(st.inst.order.find(x => x.unresolved && x.unresolved.length).unresolved.map(u => u.reason))], head = document.querySelector(".inst-unres h3").textContent;
-        return { rows: rows.length, cells: new Set(rows.map(x => x.children.length)).size, said: whys.length > 1 || head.includes(code(whys[0])), heads: tb.querySelectorAll("thead th").length, width: rows[0].children.length,
+        const words = [code(whys[0]), ...["tutor", "judge", "thin", "nojudge"].map(k => t("whyCase_" + k))];
+        return { rows: rows.length, cells: new Set(rows.map(x => x.children.length)).size, said: whys.length > 1 || words.some(w => head.includes(w)), heads: tb.querySelectorAll("thead th").length, width: rows[0].children.length,
           cols: [...rows[0].children].map((_, i) => new Set(rows.map(x => Math.round(x.children[i].getBoundingClientRect().left))).size),
           sideways: tb.parentElement.scrollWidth > tb.parentElement.clientWidth + 1 };
       })()`);
@@ -1776,6 +1778,15 @@ test("in a long reply only the words the judges quoted are red, and the red leaf
     assert.deepEqual([got.skips, got.head, got.first], [2, "Together", "Read it slowly."], "the heading over it and the line before it stay");
     await pressOn(h.page, ".to-leaf");
     await h.until("(b => b.top > 100 && b.bottom < innerHeight - 40)(document.querySelector('.msg.leak.part .quoted').getBoundingClientRect())", "the quoted words on the screen");
+  });
+});
+
+test("with nothing open, a team finds the way to evaluate its own tutor, and one laptop screen holds every way in", async () => {
+  for (const [lang, steps] of [["en", "https://teachometry.com/run/#health"], ["zh", "https://teachometry.com/zh-cn/run/#health"]]) await withPage({ width: 1366, height: 768, lang }, async h => {
+    await h.until("!document.getElementById('start').hidden", "the ways in");
+    assert.deepEqual(await h.eval("(a => [a.href, a.target, a.rel, !!a.title])(document.querySelector('.start-own a'))"), [steps, "_blank", "noopener", true]);
+    const low = await h.eval("[document.documentElement.scrollHeight - innerHeight, Math.round(innerHeight - Math.max(...[...document.querySelectorAll('.start-own, .start-way')].map(n => n.getBoundingClientRect().bottom)))]");
+    assert.ok(low[0] <= 0 && low[1] >= 0, `no way in lies below the screen: ${low}`);
   });
 });
 

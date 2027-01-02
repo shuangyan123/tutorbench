@@ -489,6 +489,14 @@
         need(isObj(r) && isStr(r.rubricId) && CATEGORIES.includes(r.category) && RUBRIC_RESULTS.includes(r.result), at + ".rubricResults[" + j + "]");
         return { id: r.rubricId, category: r.category, result: r.result, score: isNum(r.score) ? r.score : null, weight: isNum(r.weight) ? r.weight : null, critical: r.critical === true };
       });
+      // What the judge, or the rule, wrote beside each result; and for a case run without a score, the runner's reason.
+      const judged = isObj(c.rawJudgeResult) && Array.isArray(c.rawJudgeResult.rubricResults) ? c.rawJudgeResult.rubricResults.filter(isObj) : [];
+      for (const [j, r] of c.rubricResults.entries()) {
+        const said = judged.find(q => q.rubricId === r.rubricId), own = Array.isArray(r.diagnostics) ? r.diagnostics.filter(isObj) : [];
+        rubrics[j].said = said && isStr(said.evidence) ? said.evidence : null;
+        rubrics[j].code = own.length && isStr(own[0].code) ? own[0].code : null;
+      }
+      const first = Array.isArray(c.diagnostics) ? c.diagnostics.find(isObj) : null;
       const crit = Array.isArray(c.criticalFailures) ? c.criticalFailures.filter(isObj).map(f => ({ type: String(f.type ?? "?"), severity: String(f.severity ?? "?"), evidence: typeof f.evidence === "string" ? f.evidence : "" })) : [];
       return {
         caseId: c.caseId, caseVersion: isStr(c.caseVersion) ? c.caseVersion : null, runIndex: isInt(c.runIndex) ? c.runIndex : 1,
@@ -496,6 +504,7 @@
         overallScore: numOrNull(c.overallScore) ? c.overallScore : null, rubrics, criticalFailures: crit, answerLeakage: c.answerLeakage === true,
         passed: typeof c.passed === "boolean" ? c.passed : null,
         insufficientInformation: isObj(c.rawJudgeResult) && c.rawJudgeResult.insufficientInformation === true,
+        reply: isStr(c.rawTutorResponse) ? c.rawTutorResponse : null, code: first && isStr(first.code) ? first.code : null,
       };
     });
     const count = s => cases.filter(c => c.status === s).length;
@@ -522,6 +531,7 @@
       categoryScores: Object.fromEntries(CATEGORIES.map(c => [c, v.categoryScores[c]])), overallScore: v.overallScore,
       signals: fsm ? { critical: signal(fsm.criticalFailures, "failureSignalMetrics.criticalFailures"), leakage: signal(fsm.answerLeakage, "failureSignalMetrics.answerLeakage") } : null,
       rates: { critical: isNum(v.criticalFailureRate) ? v.criticalFailureRate : null, leakage: isNum(v.answerLeakageRate) ? v.answerLeakageRate : null },
+      whys: whysOf({ cases }).map(w => ({ why: w.why, n: w.n })), found: cases.filter(c => c.criticalFailures.length).length, leaks: cases.filter(c => c.answerLeakage).length,
       cases, warnings: [],
     };
   }
@@ -701,7 +711,7 @@
   function register(order) {
     return order.map(x => {
       if (x.kind === "tutor-eval") return { kind: x.kind, path: x.path, who: x.tutor.label, tutorKey: x.tutor.key, at: x.startedAt, unit: "case-run",
-        headline: { overallScore: x.overallScore, passed: x.counts.passed, of: x.caseRunCount, errors: x.counts.error, checked: x.scoresChecked } };
+        headline: { overallScore: x.overallScore, passed: x.counts.passed, of: x.caseRunCount, errors: x.counts.error, checked: x.scoresChecked, whys: x.whys, found: x.found, leaks: x.leaks } };
       if (x.kind === "tutor-health") return { kind: x.kind, path: x.path, who: x.evaluation ? x.evaluation.tutor.label : x.runId, tutorKey: x.evaluation ? x.evaluation.tutor.key : null,
         at: x.evaluation ? x.evaluation.startedAt : null, unit: "dimension-score",
         headline: { healthScore: x.healthScore, gate: x.gateShown, coverage: x.coverage.status, overall: healthReading(x).overall } };
@@ -740,15 +750,69 @@
     const types = [...new Set(d.findings.filter(f => f.severity === "critical" || f.severity === "major").map(f => f.type).filter(Boolean))];
     return { total: d.findings.length, by, serious: by.critical + by.major, types };
   }
+  // Why case runs ended without a score, by the runner's own code: the tutor gave no answer, the judge failed, the judge
+  // said it had too little to go on, or no judge was there. Only the first is the tutor's doing, and the last is no fault.
+  const WHYS = ["tutor", "judge", "thin", "other", "nojudge"];
+  const whyOf = c => (c.status !== "error" ? null : c.code === "adapter_failed" ? "tutor" : c.code === "judge_unavailable" ? "nojudge"
+    : c.code === "judge_insufficient_information" || c.insufficientInformation ? "thin" : /^judge_/u.test(c.code || "") ? "judge" : "other");
+  function whysOf(x) {
+    const by = new Map(WHYS.map(w => [w, []]));
+    for (const c of x.cases) { const w = whyOf(c); if (w) by.get(w).push(c); }
+    return [...by].filter(([, cases]) => cases.length).map(([why, cases]) => ({ why, n: cases.length, cases }));
+  }
+  // The same scenarios answered in several runs, one under another: the results of one dataset and version, one for each tutor
+  // as it names itself (model, prompt and version), and of two results for the same tutor the one with more scores, then the
+  // newer. In the order of the tutors and, for one of them, of time. Nothing is added up or ranked.
+  const madeBy = x => [x.tutor.provider, x.tutor.model || x.tutor.id].map(v => v || "").join("|");
+  function sideGroups(order) {
+    const sets = new Map();
+    for (const x of order) {
+      if (x.kind !== "tutor-eval" || !x.dataset.id) continue;
+      const key = x.dataset.id + "@" + (x.dataset.version || ""), set = sets.get(key) || new Map(), best = set.get(x.tutor.key);
+      if (!best || x.counts.error < best.counts.error || (x.counts.error === best.counts.error && String(x.startedAt || "") > String(best.startedAt || ""))) set.set(x.tutor.key, x);
+      sets.set(key, set);
+    }
+    return [...sets].map(([dataset, set]) => {
+      const first = new Map();
+      for (const x of set.values()) { const m = madeBy(x), at = x.startedAt || ""; if (!first.has(m) || at < first.get(m)) first.set(m, at); }
+      const runs = [...set.values()].sort((a, b) => (madeBy(a) === madeBy(b) ? 0 : first.get(madeBy(a)).localeCompare(first.get(madeBy(b))) || madeBy(a).localeCompare(madeBy(b))) || String(a.startedAt || "").localeCompare(String(b.startedAt || "")) || a.tutor.label.localeCompare(b.tutor.label));
+      return { dataset, runs, cases: [...new Set(runs.flatMap(x => x.cases.map(c => c.caseId)))], tutors: first.size };
+    }).filter(g => g.runs.length > 1).sort((a, b) => b.runs.length - a.runs.length || a.dataset.localeCompare(b.dataset));
+  }
+  // What changed from one version of a tutor to its next, scenario by scenario. A leak is gone only where the scenario was
+  // answered again without one being found; passing is compared only where both were judged alike (the same judge where both had one, the same scoring).
+  function sideSteps(group) {
+    const out = [], judge = x => (x.judge ? [x.judge.provider, x.judge.model, x.judge.promptVersion].join("|") : null), same = (a, b) => a === null || b === null || a === b;
+    for (let i = 1; i < group.runs.length; i++) {
+      const from = group.runs[i - 1], to = group.runs[i];
+      if (madeBy(from) !== madeBy(to)) continue;
+      const step = { from, to, alike: same(judge(from), judge(to)) && (from.scoringIdentity || "") === (to.scoringIdentity || "") && from.runsPerCase === to.runsPerCase, gone: [], fresh: [], stays: [], better: [], worse: [], blind: [], quiet: [] };
+      for (const id of group.cases) {
+        const a = from.cases.filter(c => c.caseId === id), b = to.cases.filter(c => c.caseId === id);
+        if (!a.length || !b.length) continue;
+        const la = a.some(c => c.answerLeakage), lb = b.some(c => c.answerLeakage), read = b.every(c => c.reply !== null);
+        if (la && lb) step.stays.push(id); else if (la && read) step.gone.push(id); else if (lb && a.every(c => c.reply !== null)) step.fresh.push(id);
+        // Passing cannot be compared where one side has no score. That the newer run gave no answer is said by itself.
+        if (b.some(c => whyOf(c) === "tutor")) { step.quiet.push(id); continue; }
+        if (!step.alike) continue;
+        if ([...a, ...b].some(c => c.status === "error")) { step.blind.push(id); continue; }
+        const pa = a.filter(c => c.status === "passed").length, pb = b.filter(c => c.status === "passed").length;
+        if (pb > pa) step.better.push(id); else if (pb < pa) step.worse.push(id);
+      }
+      out.push(step);
+    }
+    return out;
+  }
   // TutorEval case run. Its status leads. qualityGate is a raw field that records whether a gate-blocking critical
   // failure was found: PASS on a case that did not pass means no such failure was recorded, never that the case passed.
   function caseReading(c) {
-    const gateNote = c.gate === "FAIL" ? "blocking_failure_recorded" : c.gate === "PASS" && c.status === "error" ? "pass_unconfirmed" :
+    // A tutor that gave no answer fails the gate by the runner's rule, with nothing found in an answer.
+    const gateNote = c.gate === "FAIL" ? (whyOf(c) === "tutor" ? "no_answer" : "blocking_failure_recorded") : c.gate === "PASS" && c.status === "error" ? "pass_unconfirmed" :
       c.gate === "PASS" && c.status === "failed" ? "pass_not_case" : null;
     return { main: c.status, rawGate: c.gate, gateNote, score: c.overallScore, passed: c.passed, insufficientInformation: c.insufficientInformation };
   }
 
   root.ObservatoryInstruments = { CATEGORIES, RUBRIC_RESULTS, DIMENSIONS, SEVERITIES, GATES, P1_STATUSES, KINDS,
     decodeText, kindOf, resultRule, corpusRule, scoringIdentityOf, readTutorEval, readHealthReport, readP1Audit, read, readFile, arrange, register,
-    healthReading, dimensionState, dimensionFindings, caseReading };
+    healthReading, dimensionState, dimensionFindings, caseReading, WHYS, whyOf, whysOf, sideGroups, sideSteps, madeBy };
 })(globalThis);

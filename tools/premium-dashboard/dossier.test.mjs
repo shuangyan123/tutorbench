@@ -500,12 +500,14 @@ test("laid out by time, a day's set keeps its systems together; by system, one s
   assert.notEqual(D.arrange(c.entries, "time"), c.entries, "a copy, never the catalogue's own list");
   assert.equal(D.dayOf(null), -1);
   assert.equal(D.dayOf("not a time"), -1);
-  // The desk: heaviest first; within a weight newest day first, a day's systems together, newest first.
-  const desk = deskOf(c, dataset()), L = { crit: 0, warn: 1, info: 2 };
+  // The desk: heaviest first; within a weight what was found in a tutor's answers, then newest day first, a day's systems
+  // together, newest first.
+  const desk = deskOf(c, dataset()), L = { crit: 0, warn: 1, info: 2 }, F = x => (x.found ? 0 : 1);
+  assert.ok(desk.needs.some(F) && !desk.needs.every(F), "the sample has both");
   assert.ok(desk.needs.every((x, i) => i === 0 || (() => { const p = desk.needs[i - 1];
-    return L[p.level] < L[x.level] || (L[p.level] === L[x.level] && (D.dayOf(p.at) > D.dayOf(x.at) || (D.dayOf(p.at) === D.dayOf(x.at)
+    return L[p.level] < L[x.level] || (L[p.level] === L[x.level] && F(p) < F(x)) || (L[p.level] === L[x.level] && F(p) === F(x) && (D.dayOf(p.at) > D.dayOf(x.at) || (D.dayOf(p.at) === D.dayOf(x.at)
       && (D.SYSTEMS.indexOf(p.system) < D.SYSTEMS.indexOf(x.system) || (p.system === x.system && String(p.at || "") >= String(x.at || "")))))); })()),
-  "heaviest first, then by day, system and time");
+  "heaviest first, then what was found, then by day, system and time");
   // The newest few are chosen by time and only then laid out.
   const newest = c.entries.filter(e => desk.recent.some(r => r.id === e.id));
   assert.equal(newest.length, desk.recent.length);
@@ -542,4 +544,29 @@ test("a day in a filter is the viewer's own: a batch begun late in the evening i
     new URL("./dossier.js", import.meta.url).href], { env: { ...process.env, TZ: zone }, encoding: "utf8" }));
   assert.deepEqual(ask("Europe/London"), ["2026-11-30", 0, 1, "", ""]);
   assert.deepEqual(ask("Asia/Shanghai"), ["2026-12-01", 1, 0, "", ""]);
+});
+
+// ---------- a partner's own results (cycle 8) ----------
+const { ownResults } = await import("./own-results.mjs");
+const ownCatalogue = (files = ownResults(IS)) => {
+  const { order, warnings } = I.arrange(files.map(f => I.read(f.value, f.path).item));
+  return D.catalogue({ dataset: null, M, inst: { order, rows: I.register(order), warnings }, sourceKind: "folder", plans: [], streams: [] });
+};
+
+test("a run Core named with a UUID goes by its tutor and version; the id stays where it is looked up, and two alike are told apart", () => {
+  const c = ownCatalogue(), te = c.entries.filter(e => e.system === "tutor-eval"), th = c.entries.filter(e => e.system === "tutor-health");
+  assert.deepEqual(te.map(e => e.title), ["v20", "v19", "v18", "v17"].map(v => "production · prompt " + v));
+  assert.deepEqual(th.map(e => e.title), ["v18", "v17"].map(v => "production · prompt " + v), "a report goes by the tutor it is about");
+  assert.ok(te.every(e => e.named && /^[0-9a-f]{8}-/u.test(e.runId)), "the run's own id is kept");
+  assert.deepEqual(D.select(c.entries, { q: te[0].runId }).map(e => e.id), [te[0].id], "and found");
+  const twice = ownResults(IS, ["v18"]).concat(ownResults(IS, ["v20"])); twice.at(-1).value.tutor.promptVersion = "v18";
+  assert.deepEqual(ownCatalogue(twice).entries.filter(e => e.system === "tutor-eval").map(e => e.title).sort(), ["production · prompt v18 · 0d5b7c1e", "production · prompt v18 · 4cac1e16"]);
+  assert.ok(full().entries.filter(e => e.system === "tutor-eval").every(e => !e.named && e.title === e.runId), "a run someone named keeps its name");
+});
+
+test("desk: what was found in a tutor's answers waits even when every run was scored, and a run without a judge is not called a failure", () => {
+  const needs = deskOf(ownCatalogue(), dataset()).needs;
+  assert.equal(needs.length, 3, JSON.stringify(needs));
+  assert.deepEqual([needs[0].kind, needs[0].found, needs[0].leaks, needs[0].ch], ["found", 12, 12, "conclusion"], "the leaks first, and straight to the answers");
+  assert.deepEqual(needs.slice(1).map(n => [n.kind, n.n, n.of, n.ch, n.whys.map(w => w.why).join()]).sort(), [["errors", 1, 13, "reliability", "thin"], ["errors", 13, 13, "reliability", "tutor,nojudge"]]);
 });

@@ -129,6 +129,19 @@
   // ---------- other evaluations ----------
   // A file's dossier id: its system, its run id where it has one, and its path in the opened folder (two results of one
   // run in two files stay two dossiers).
+  // What an evaluation is called: a run id somebody chose stays; one a machine made says nothing to a reader, so the tutor
+  // stands there as its file names it. Two of one system with the same name get the beginning of their run id.
+  const MACHINE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+  function runNames(list) {
+    const plain = new Map(), many = new Map();
+    for (const x of list) {
+      const tutor = x.kind === "tutor-eval" ? x.tutor : x.kind === "tutor-health" && x.evaluation ? x.evaluation.tutor : null;
+      if (!tutor || !tutor.label || tutor.label.startsWith("?") || !MACHINE_ID.test(x.runId || "")) continue;
+      const key = x.kind + " " + tutor.label;
+      plain.set(x, tutor.label); many.set(key, (many.get(key) || 0) + 1);
+    }
+    return new Map([...plain].map(([x, label]) => [x, many.get(x.kind + " " + label) > 1 ? label + " · " + x.runId.slice(0, 8) : label]));
+  }
   const instrumentId = x => (x.kind === "tutor-eval" ? "tutoreval/" + x.runId + "@" : x.kind === "tutor-health" ? "health/" + x.runId + "@" : "p1/") + x.path;
   function instrumentEntries(inst, opts) {
     if (!inst || !Array.isArray(inst.order)) return [];
@@ -136,8 +149,9 @@
     const idOf = instrumentId;
     const derived = new Map();
     for (const x of inst.order) if (x.kind === "tutor-health" && x.evaluation) derived.set(x.evaluation, [...(derived.get(x.evaluation) || []), idOf(x)]);
+    const names = runNames(inst.order);
     return inst.order.map(x => {
-      const base = { id: idOf(x), system: x.kind, path: x.path, batchId: null, relations: [], has: {} };
+      const base = { named: names.has(x), id: idOf(x), system: x.kind, path: x.path, batchId: null, relations: [], has: {} };
       const elig = synthetic ? { value: "synthetic", rule: "sample" } : null;
       if (x.kind === "tutor-eval") {
         const who = uniq([x.tutor && x.tutor.label]), models = uniq([x.tutor && x.tutor.model, x.judge && x.judge.model]);
@@ -145,10 +159,11 @@
         // that run (offline replay in the local helper, B9-A), whatever the page loaded before; completed, by the
         // helper's progress; eligibility as the protocol sets it (none), never the sample's.
         const run = x.attest || null;
-        return { ...base, title: x.runId, runId: x.runId, who, models, at: x.startedAt,
+        return { ...base, title: names.get(x) || x.runId, runId: x.runId, who, models, at: x.startedAt,
           purpose: { kind: "tutor-eval", cls: null, text: null, from: "file" },
           source: { data: run ? "te-run" : opts.sourceKind || null, mode: run ? "offline_replay" : null, modeFrom: run ? "te-run" : null, tape: false, corpus: x.corpus ? x.corpus.id || null : null },
-          status: { value: run ? "completed" : null, stopped: false, errors: x.counts.error, from: run ? "te-run" : null },
+          status: { value: run ? "completed" : null, stopped: false, errors: x.counts.error, from: run ? "te-run" : null,
+            whys: x.whys || [], found: x.found || 0, leaks: x.leaks || 0 },
           eligibility: run ? { value: "unknown", rule: "protocol" } : elig || { value: "unknown", rule: "protocol" },
           scale: { n: x.caseRunCount, unit: UNITS["tutor-eval"], planned: null },
           relations: (derived.get(x) || []).map(id => ({ kind: "derived", value: id, targets: [id] })),
@@ -156,7 +171,7 @@
       }
       if (x.kind === "tutor-health") {
         const ev = x.evaluation, who = uniq([ev && ev.tutor && ev.tutor.label]);
-        return { ...base, title: x.runId, runId: x.runId, who, models: uniq([ev && ev.tutor && ev.tutor.model]), at: ev ? ev.startedAt : null,
+        return { ...base, title: names.get(x) || x.runId, runId: x.runId, who, models: uniq([ev && ev.tutor && ev.tutor.model]), at: ev ? ev.startedAt : null,
           purpose: { kind: "tutor-health", cls: null, text: null, from: "file" },
           source: { data: opts.sourceKind || null, mode: null, modeFrom: null, tape: false },
           status: { value: null, stopped: false, from: null },
@@ -325,8 +340,9 @@
   // one file says about one evaluation.
   //   needs    stopped (its state is a stop: a batch file's stop, a progress file's terminal stop, a P1 audit that
   //            ended short), conversations waiting for review (under the batch's own first judge configuration, as
-  //            its dossier counts them), a calibration's content review still open, TutorEval case runs that ended in
-  //            an error, reading problems that are this evaluation's own (by the readers' keys, as warningsFor places
+  //            its dossier counts them), a calibration's content review still open, TutorEval case runs without a score
+  //            (and why: the tutor gave no answer, the judge failed, or none was there) or with a serious failure found
+  //            in the tutor's answer, reading problems that are this evaluation's own (by the readers' keys, as warningsFor places
   //            them), and plans not run yet
   //   running  a batch file that says running, a progress file with no end recorded, or the run the local helper says
   //            it is running now
@@ -399,13 +415,18 @@
           const w = reviewWaiting(d.reports.get(e.batchId) || null, (d.reviews && d.reviews.get(e.batchId)) || null);
           if (w) need(e, "calib-review", "warn", "reliability", w);
         }
-      } else if (e.system === "tutor-eval" && s.errors) need(e, "errors", "warn", "reliability", { n: s.errors, of: e.scale.n });
+      } else if (e.system === "tutor-eval" && (s.errors || s.found)) {
+        // A serious failure found in an answer opens on the conclusion, which shows the answer; so does a run where only a
+        // judge is missing, for nothing broke there.
+        const whys = s.whys || [], found = s.found || 0, calm = whys.length > 0 && whys.every(w => w.why === "nojudge");
+        need(e, s.errors ? "errors" : "found", "warn", found || calm ? "conclusion" : "reliability", { n: s.errors || found, of: e.scale.n, whys, found, leaks: s.leaks || 0 });
+      }
       const own = P.own.get(e.id);
       if (own && own.size) need(e, "problems", "warn", "reliability", { n: own.size, codes: uniq([...own.values()].map(w => w.code)) });
     }
-    // Heaviest first; within one weight as the catalogue lays a list out by time: newest day first, one system's lines
+    // Heaviest first, and within one weight what was found in a tutor's answers; then as the catalogue lays a list out by time: newest day first, one system's lines
     // of a day together, newest first.
-    needs.sort((a, b) => LEVELS[a.level] - LEVELS[b.level] || dayOf(b.at) - dayOf(a.at) || systemRank(a.system) - systemRank(b.system)
+    needs.sort((a, b) => LEVELS[a.level] - LEVELS[b.level] || (b.found ? 1 : 0) - (a.found ? 1 : 0) || dayOf(b.at) - dayOf(a.at) || systemRank(a.system) - systemRank(b.system)
       || String(b.at || "").localeCompare(String(a.at || "")) || a.id.localeCompare(b.id) || a.kind.localeCompare(b.kind));
     // The newest few are chosen by time, then laid out as the catalogue lays them out.
     const recent = arrange(entries.filter(e => !busy.has(e.id)).slice(0, input.recent ?? 5), "time");

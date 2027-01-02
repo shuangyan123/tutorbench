@@ -5,9 +5,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, calm, capital, catalogueNow, catEntry, catWhen, clear, code, colon, commonCut, DEMO, DOS, el, eligWord, fmtInt,
-  GLASS, goChapter, goWarnings, leadTitle, M, MOTION, openDossier, openFromSpine, render, renderRail, sampleOn, scaleWord,
-  SEEN, setView, shelfBook, st, statusWord, svg, systemWord, t, tOr, when, yearIn */
+/* global $, calm, capital, catalogueNow, catEntry, catWhen, clear, code, colon, commonCut, DEMO, DOS, dot, el, eligWord,
+  fmtInt, foundWords, GLASS, goChapter, goWarnings, leadTitle, leakPart, listJoin, M, MOTION, openDossier, openFromSpine,
+  render, renderRail, sampleOn, scaleWord, SEEN, setView, shelfBook, st, statusWord, svg, systemWord, t, titleSpan, tOr,
+  when, whyLine, whyShort, yearIn */
 /* exported deskHour, deskLight, setDeskLight, tryDeskLight, deskNow, deskWaiting, renderDesk */
 
 const DESK_SHOWN = 12;
@@ -69,7 +70,14 @@ function needWords(x, e) {
     case "review": return { text: t(x.n === 1 ? "needReviewOne" : "needReview", { n: fmtInt(x.n) }), more: t("needReviewMore") };
     case "calib-review": return { text: t(x.state === "open" && !x.n ? "needCalib_openDone" : "needCalib_" + x.state, { n: x.n == null ? "" : fmtInt(x.n) }) };
     case "planned": return { text: t("needPlanned") };
-    case "errors": return { text: t(x.n === x.of ? "needErrorsAll" : "needErrors", { n: fmtInt(x.n), m: fmtInt(x.of) }) };
+    case "errors": {
+      // What broke comes first; runs that only wait for a judge, and what was found already, stand beside it.
+      const [first, ...rest] = x.whys || [];
+      if (!first) return { text: t(x.n === x.of ? "needErrorsAll" : "needErrors", { n: fmtInt(x.n), m: fmtInt(x.of) }) };
+      if (x.found) return { text: foundWords(x), more: [leakPart(x), listJoin(x.whys.map(w => whyShort(w, x.of)))].filter(Boolean).join(dot), calm: true };
+      return { text: whyLine(first, x.of).replace(/[。.]$/u, ""), more: rest.length ? t("needWhyRest", { l: listJoin(rest.map(w => whyShort(w, x.of))) }) : null, calm: first.why === "nojudge" };
+    }
+    case "found": return { text: foundWords(x), more: [leakPart(x), t("needFoundOf", { n: fmtInt(x.of) })].filter(Boolean).join(dot) };
     case "problems": return { text: t(x.n === 1 ? "needProblemsOne" : "needProblems", { n: fmtInt(x.n) }), tip: x.codes.map(code).join(" · ") };
     default: return { text: x.kind };
   }
@@ -253,12 +261,12 @@ function lineSeen(li, on) {
 function deskLine(x, words, onOpen, chapter) {
   const e = x.id ? catEntry(x.id) : null;
   const li = el("li", { class: "desk-line lv-" + x.level, "data-id": x.id, "data-kind": x.kind || null },
-    el("div", { class: "desk-say" }, el("button", { type: "button", class: "desk-what cat-open", "aria-label": words.which ? capital(words.text) + colon() + words.which : null, "data-tip": words.tip || null, onclick: () => onOpen(li) }, capital(words.text)), words.more ? el("span", { class: "desk-more", text: words.more }) : null, x.kind === "errors" ? errorDots(x.n, x.of) : null),
+    el("div", { class: "desk-say" }, el("button", { type: "button", class: "desk-what cat-open", "aria-label": words.which ? capital(words.text) + colon() + words.which : null, "data-tip": words.tip || null, onclick: () => onOpen(li) }, capital(words.text)), words.more ? el("span", { class: "desk-more", text: words.more }) : null, x.kind === "errors" && !words.calm ? errorDots((x.whys || []).filter(w => w.why !== "nojudge").reduce((k, w) => k + w.n, 0) || x.n, x.of) : null),
     el("span", { class: "desk-ch", text: chapter }),
     el("span", { class: "desk-when num", "data-tip": x.at ? when(x.at) : null }, x.at ? dayHour(x.at) : null, el("span", { class: "desk-go", "aria-hidden": "true" })),
     // Which evaluation it is stands last and small: a person looks for what happened, and only then for its number. Its system
     // is named only where the data holds more than one.
-    el("span", { class: "desk-who" }, e && new Set(catalogueNow().entries.map(systemWord)).size > 1 ? el("span", { class: "desk-sys", text: systemWord(e) }) : null, el("span", { class: "mono", text: e ? e.title : t("deskWholeData") })),
+    el("span", { class: "desk-who" }, e && new Set(catalogueNow().entries.map(systemWord)).size > 1 ? el("span", { class: "desk-sys", text: systemWord(e) }) : null, e ? titleSpan(e) : el("span", { class: "mono", text: t("deskWholeData") })),
     el("button", { type: "button", class: "desk-seen", "aria-label": t("deskSee") + colon() + words.text, onclick: () => deskSeen(x, li) }, tick()));
   li.key = seenKey(x);
   lineSeen(li, SEEN.has(li.key));

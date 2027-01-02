@@ -10,11 +10,13 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global leafBed, timeEl, plateNo, isSpot, noteOpened, $, CLOTH, DOS, GLASS, IN, M, MOTION, announce, latelyOpened, calibPlate, calibRow, catApplyHash, catDims, catEntry, catFigures, closeDrawer, code,
-  contextPlate, dossierCover, el, evState, evalPlate, evidencePlate, exportPack, findingsList,
-  flowerMark, fmtInt, folderWord, foreignFolders, headlineOf, healthPlate, hint, judgeAgreementBlock, p1Plate, plateHead,
-  purposeWord, render, resetNav, ruler, runParams, runParamsOut, scaleWord, specPlate, st, statusWord, studyPlate,
-  spineMark, systemWord, t, takeCover, techDetails, usd, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, whenShort, cardName, tutorName, catalogueNow, catWhen, langWord, whenSpan */
+/* global $, announce, calibPlate, calibRow, cardName, caseTalk, catalogueNow, catApplyHash, catDims, catEntry, catFigures,
+  catWhen, closeDrawer, CLOTH, code, contextPlate, DOS, dossierCover, el, evalPlate, evidencePlate, evState, exportPack,
+  findingsList, flowerMark, fmtInt, folderWord, foreignFolders, foundBlock, GLASS, headlineOf, healthPlate, hint, IN,
+  isSpot, judgeAgreementBlock, langWord, latelyOpened, leafBed, M, MOTION, noteOpened, onlyUnjudged, p1Plate, plateHead,
+  plateNo, purposeWord, render, replyList, resetNav, ruler, runParams, runParamsOut, scaleWord, setView, specPlate,
+  spineMark, st, statusWord, studyPlate, systemWord, t, takeCover, techDetails, timeEl, titleSpan, tOr, tutorName, usd,
+  wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbState, whenShort, whenSpan, whyBlock, whyLine, whyShort */
 /* exported gloss, placeWaiting, DOSSIER_SECS, chapterName, dossierEntry, dossierHash, dossierApplyHash, dossierMemoKey, dossierNumbers, dossierShow, goChapter, leaveDossier,
   openDossier, renderDossier, scopeReset, turnChapter, useScope */
 
@@ -237,7 +239,7 @@ function relationsLine(e) {
   return el("p", { class: "dos-rel small" }, e.relations.flatMap((r, i) => {
     const targets = r.targets.filter(id => catEntry(id));
     return [i ? el("span", { class: "faint", text: " · " }) : null, el("span", { class: "faint", text: t("rel_" + r.kind) + " " }),
-      ...(targets.length ? targets.flatMap((id, j) => [j ? ", " : "", el("button", { type: "button", class: "link-btn mono", onclick: () => openDossier(id) }, catEntry(id).title)])
+      ...(targets.length ? targets.flatMap((id, j) => [j ? ", " : "", el("button", { type: "button", class: "link-btn", onclick: () => openDossier(id) }, titleSpan(catEntry(id)))])
         : [el("span", { class: "mono", text: r.value })]),
       !targets.length && r.kind !== "derived" && r.kind !== "source" ? el("span", { class: "faint", text: " (" + t("relNotLoaded") + ")" }) : null];
   }));
@@ -657,14 +659,16 @@ function instChapter(e) {
   const nums = new Map(inst.order.map((it, i) => [it, i + 1]));
   const ch = st.dossier.ch, row = inst.rows[n - 1];
   if (ch === "diagnostics") return x.kind === "tutor-health" ? healthPlate(x, n, nums) : x.kind === "tutor-eval" ? evalPlate(x, n, nums) : p1Plate(x, n);
-  const sec = plate("inst-" + ch, t("di_" + ch));
+  const sec = plate("inst-" + ch, tOr("di_" + ch + "_" + x.kind, t("di_" + ch)));
   const facts = (pairs) => el("dl", { class: "de-list" }, pairs.filter(p => p && p[1] != null && p[1] !== "").map(([k, v]) => el("div", null, el("dt", { text: k }), el("dd", null, v instanceof Node ? v : String(v)))));
   const see = el("button", { type: "button", class: "link-btn", onclick: () => goChapter("diagnostics") }, t("diSeePlate"));
   if (ch === "conclusion") {
     sec.append(el("p", { class: "dc-lead" }, el("span", { class: "state inst-head" }, ...headlineOf(row))), ruler(row));
-    if (x.kind === "tutor-eval") sec.append(leafBed(x, n) || "");
+    if (x.kind === "tutor-eval") sec.append(foundBlock(x, n) || "", whyBlock(x, n) || "", leafBed(x, n) || "");
     if (x.kind === "tutor-health" && IN.healthReading(x).overall !== "determined") sec.append(el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t("diHealthPartial", { a: x.coverage.assessed ?? "?", t: x.coverage.total ?? "?" })));
-    sec.append(el("p", null, see));
+    // Other runs of the same scenarios are one step away: did the change help?
+    const side = x.kind === "tutor-eval" ? IN.sideGroups(st.inst.order).findIndex(g => g.runs.includes(x)) : -1;
+    sec.append(el("p", { class: "di-ways" }, see, side >= 0 && side < 3 ? el("button", { type: "button", class: "link-btn", onclick: () => MOTION.turn(() => { setView("instruments"); $(side ? "inst-side-" + side : "inst-side").scrollIntoView({ block: "start" }); $("inst-side-t" + side).focus({ preventScroll: true }); }) }, t("sideSee", { n: IN.sideGroups(st.inst.order)[side].runs.length })) : null));
     sec.append(limitsList([{ level: "note", text: t("diOwnUnits_" + x.kind) }, { level: "note", text: t("diNoSum") }, x.kind !== "p1-audit" ? { level: "note", text: t("dcNotLearning") } : null].filter(Boolean)));
   } else if (ch === "protocol") {
     const tutor = x.kind === "tutor-eval" ? x.tutor : x.kind === "tutor-health" && x.evaluation ? x.evaluation.tutor : null;
@@ -677,15 +681,15 @@ function instChapter(e) {
     sec.append(el("p", { class: "small faint", text: t("diNoPlan") }));
   } else if (ch === "evidence") {
     if (x.kind === "tutor-health") { sec.append(el("p", { class: "small muted", text: t("diHealthEvidence") })); sec.append(findingsList(x, x.evaluation ? nums.get(x.evaluation) : null)); }
-    else if (x.kind === "tutor-eval") sec.append(el("p", { class: "small muted", text: t("diEvalEvidence", { n: x.caseRunCount }) }), el("p", null, see));
+    else if (x.kind === "tutor-eval") sec.append(el("p", { class: "small muted", text: [t(x.cases.every(c => caseTalk(x, c)) ? "diEvalTalk" : "diEvalEvidence", { n: x.cases.filter(c => c.reply).length }), onlyUnjudged(x) ? whyLine(x.whys[0], x.caseRunCount) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ") }), ...[replyList(x, n)].flat(), el("p", null, see));
     else sec.append(facts([[t("pTranscripts"), x.transcripts.published + " / " + x.transcripts.planned]]), el("p", { class: "small muted", text: t("diP1Evidence") }));
   } else if (ch === "reliability") {
     if (x.kind === "tutor-health") {
       const R = IN.healthReading(x);
       sec.append(facts([[t("hEvDims"), R.dimensions.assessed + " / " + R.dimensions.total], [t("hEvRecords"), R.records.present + " / " + R.records.expected],
-        [t("hEvErrors"), R.errors ? R.errors.n + " / " + R.errors.of : "—"], [t("hEvUnresolved"), String(R.unresolved)]]));
+        [t(onlyUnjudged(x.evaluation) ? "hEvOpen" : "hEvErrors"), R.errors ? R.errors.n + " / " + R.errors.of : "—"], [t("hEvUnresolved"), String(R.unresolved)]]));
     } else if (x.kind === "tutor-eval") {
-      sec.append(facts([[t("diErrors"), x.counts.error + " / " + x.caseRunCount], [t("eCritical"), x.signals ? t("eSignal", { c: x.signals.critical.confirmed, a: x.signals.critical.absent, u: x.signals.critical.unavailable }) : null]]));
+      sec.append(whyBlock(x, n) || "", facts([[t(onlyUnjudged(x) ? "hEvOpen" : "diErrors"), x.counts.error + " / " + x.caseRunCount], [t("eCritical"), x.signals ? t("eSignal", { c: x.signals.critical.confirmed, a: x.signals.critical.absent, u: x.signals.critical.unavailable }) : null]]));
     } else {
       sec.append(facts([[t("pP2"), x.p2Eligible ? t("yes") : t("no")], [t("pVerdict"), x.verdict], [t("pPositions"), x.positions.attempted + " / " + x.positions.planned]]), el("p", null, see));
     }
@@ -695,7 +699,7 @@ function instChapter(e) {
     sec.append(facts(x.kind === "p1-audit" ? [[t("pStop"), x.stopReason ? code(x.stopReason) : t("pStopNone")], [t("pLastCall"), x.ledger.lastCall ? timeEl(x.ledger.lastCall) : null],
       [t("pLedger"), x.ledger.usd == null ? null : "$" + x.ledger.usd], [t("diAttempts"), x.ledger.attempts]]
       : [[t("diStarted"), x.startedAt ? timeEl(x.startedAt) : x.evaluation && x.evaluation.startedAt ? timeEl(x.evaluation.startedAt) : null], [t("diFinished"), x.finishedAt ? timeEl(x.finishedAt) : null],
-        [t("diCaseRuns"), x.kind === "tutor-eval" ? x.counts.passed + " / " + x.caseRunCount + " · " + t("diErrorsN", { n: x.counts.error }) : x.coverage.caseRuns != null ? x.coverage.caseRuns + " / " + x.coverage.caseRunsExpected : null]]));
+        [t("diCaseRuns"), x.kind === "tutor-eval" ? [x.caseRunCount, x.counts.error < x.caseRunCount ? t("instPassedOf", { p: x.counts.passed, n: x.caseRunCount }) : null, ...x.whys.map(w => whyShort(w, x.caseRunCount))].filter(Boolean).join(" · ") : x.coverage.caseRuns != null ? x.coverage.caseRuns + " / " + x.coverage.caseRunsExpected : null]]));
     sec.append(el("p", { class: "small faint", text: t("diNoLedger_" + x.kind) }));
   } else {
     sec.append(el("p", { class: "empty-note", text: t("diNoPack") }), facts([[t("instFile"), x.path]]));
