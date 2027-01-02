@@ -41,7 +41,7 @@ const CARD = { fractions: ["Comparing fractions", "比较分数"], loops: ["A lo
 // The rows show a long conversation with its middle left out, by the tool's own rule (GLASS.fold in look/glass.js), and no
 // more turns than most of them have, so that all rows are one height; observatory.js folds the drawn plants the same way.
 const SHOWN = 4;
-const GLASS = vm.runInNewContext(`${readFileSync(join(TOOL, "look", "glass.js"), "utf8")}\n;GLASS`, { window: { Image: class {} }, document: {}, URL });
+const GLASS = vm.runInNewContext(`${readFileSync(join(TOOL, "look", "glass.js"), "utf8")}\n;GLASS`, { window: { Image: class {}, addEventListener: () => {} }, document: {}, URL });
 const folded = (d) => { const f = GLASS.fold({ n: d.n, levels: d.h, leaks: new Set(d.x) }, SHOWN); return { ...d, n: f.n, h: f.levels, x: [...f.leaks], cuts: f.cuts ?? [] }; };
 const STEP = 46 / 15;                         // one turn of a line drawing
 const r1 = (v) => String(Math.round(v * 10) / 10);
@@ -273,13 +273,14 @@ const ARRIVAL_CSS = `
 .arrive img { position: absolute; display: block; transition: opacity .16s; }
 .arrive.rows { z-index: 56; background: none; }
 .arrive.rows img { transform-origin: 0 0; }
+.arrive-say { position: absolute; margin: 0; color: var(--ink-2); animation: arrive-say .5s both; } @keyframes arrive-say { from { opacity: 0; } }
 `;
 const ARRIVAL_SCRIPT = `<script>
   (function () {
     var KEY = "teachometry-arrival", a = null;
     try { a = JSON.parse(window.sessionStorage.getItem(KEY)); window.sessionStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
     if (!a || Date.now() - a.t > 9000) return;
-    var since = Date.now(), open = 0, paper = sheet("arrive"), rows = a.rows && sheet("arrive rows"), pictures = (a.rows || [a]).map(show);
+    var since = Date.now(), open = 0, told = false, paper = sheet("arrive"), rows = a.rows && sheet("arrive rows"), pictures = (a.rows || [a]).map(show);
     function sheet(name) { var n = document.createElement("div"); n.className = name; n.setAttribute("aria-hidden", "true"); document.body.appendChild(n); return n; }
     function show(p) {
       var picture = new Image(); picture.alt = "";
@@ -329,8 +330,20 @@ const ARRIVAL_SCRIPT = `<script>
         if (done) settle(); else window.requestAnimationFrame(step);
       });
     }
+    // On a slow line the paper says what the page under it says, in the same place, unless a plant lies there.
+    function tell() {
+      var from = document.getElementById("banner");
+      if (told || !from || from.hidden || Date.now() - since < 1200) return;
+      told = true;
+      var p = document.createElement("p"), r = from.getBoundingClientRect(), look = window.getComputedStyle(from);
+      if (pictures.some(function (x) { var b = x.getBoundingClientRect(); return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top; })) return;
+      p.className = "arrive-say"; p.textContent = from.textContent;
+      p.style.cssText = "left:" + r.left + "px;top:" + (r.top + parseFloat(look.paddingTop)) + "px;width:" + r.width + "px;font:" + look.font + ";letter-spacing:" + look.letterSpacing;
+      paper.appendChild(p);
+    }
     (function wait() {
       var at = drawn();
+      if (!at) tell();
       if (!at && Date.now() - since < 9000) { window.requestAnimationFrame(wait); return; }
       if (rows) { home(at); return; }
       if (a.run) pictures[0].remove(); else pictures[0].style.opacity = "0";   // the tool's own plant has taken its place, over the paper

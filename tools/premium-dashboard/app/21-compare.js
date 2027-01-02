@@ -12,9 +12,11 @@
 // repeat, and never grants research eligibility or a causal reading. Calibration and probe batches are compared in
 // app/07 (unchanged).
 "use strict";
-/* global backUp, plateNo, kindOf, judgeEl, judgeName, steady, cellButton, $, DROPS, M, PAGE_BASE, VERDICT_ORDER, byCard, catalogueNow, cellPick, ciText, clear, code,
-  collectInstruments, colon, dropTabs, el, focusCell, langShort, load, loadSample, mark, openRun, pct, plateHead,
-  promptName, relayout, render, select, shortHash, specimen, st, svg, t, tOr, textBox, verdictMark, whyText, wireField, answerCompare, answerLine, cardName, tutorName, leakQuotes, kindLabel, setView */
+/* global $, answerCompare, answerLine, backUp, byCard, cardName, catalogueNow, cellButton, cellPick, ciText, clear, code,
+  collectInstruments, colon, DROPS, dropTabs, el, focusCell, judgeEl, judgeName, kindLabel, kindOf, langShort, leakQuotes,
+  leakSpots, load, loadSample, M, mark, openRun, PAGE_BASE, pct, plateHead, plateNo, promptName, relayout, render, select,
+  setView, shortHash, specimen, st, steady, svg, t, textBox, tOr, tutorName, VERDICT_ORDER, verdictMark, whyText, wireField,
+  yearIn */
 /* exported cmpOpenDemo, cmpPickers, cmpSideList, cmpTabs, cmpTake, renderCompare, foldRest, sideStrip */
 
 const CX = globalThis.ObservatoryCompare;
@@ -38,7 +40,7 @@ const listJoin = xs => xs.join(st.lang === "zh" ? "、" : ", ");
 const signed = d => (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(Math.round(d * 100));
 // A contract dimension by the page's word for it, else its id as the contract writes it.
 const dimName = id => tOr("cmpDim_" + id, tOr("part_" + id, id));
-const dayOf = iso => { try { return new Date(iso).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric" }); } catch { return String(iso).slice(0, 10); } };
+const dayOf = iso => { try { return new Date(iso).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: yearIn(iso), month: "short", day: "numeric" }); } catch { return String(iso).slice(0, 10); } };
 const daySpan = g => dayOf(g.firstAt) + (g.firstAt.slice(0, 10) !== g.lastAt.slice(0, 10) ? "–" + dayOf(g.lastAt) : "");
 // A run id short enough for a list: "run-" and its first 12 characters after it.
 const cmpRunId = id => String(id).replace(/^(run-)?(.{12}).*$/u, "$1$2");
@@ -616,14 +618,14 @@ function laneFacts(s, v) {
 // checks the judges' majority marked failed and a leak.
 function laneLine(s, l, sayEnd, m, v) {
   if (!l) return el("div", { class: "lane " + s + " lane-line empty" }, sayEnd ? el("span", { class: "faint small", text: t("cmpLaneNoLine") }) : null);
-  if (l.role === "student") return el("div", { class: "lane " + s + " lane-line msg student" }, el("div", { class: "who" }, el("strong", { text: t("student") + " " + t("msgN", { n: l.n }) })), textBox(l.text || ""));
+  if (l.role === "student") return el("div", { class: "lane " + s + " lane-line msg student" }, el("div", { class: "who" }, el("strong", { text: t("student") + " " + t("msgN", { n: l.n }) })), textBox(l.text || "", true));
   const scored = v && v.state === "scored";
   const mt = scored && m && Array.isArray(m.turns) ? m.turns.find(row => row && row.turn === l.turn) : null;
   const leak = scored && m && (m.leakTurns || []).includes(l.turn);
   const failed = mt ? M.majorityTurnChecks(mt).filter(x => x.vote === false) : [];
   return el("div", { class: "lane " + s + " lane-line msg" + (leak ? " leak" : "") },
     el("div", { class: "who" }, el("strong", { text: t("tutor") + " " + t("turnN", { n: l.turn }) }), Number.isInteger(mt && mt.helpLevel) ? el("span", { text: t("level", { h: mt.helpLevel }) }) : null,
-      leak ? el("span", { class: "tag crit", text: code("leak") }) : null,
-      failed.length ? el("span", { class: "checks" }, failed.map(x => el("span", { class: "ck no", text: "✕ " + code(x.check) }))) : null),
-    textBox(l.text || ""));
+      leak && !failed.some(x => x.check === "noLeak") ? el("span", { class: "ck no", text: "✕ " + code("not_noLeak") }) : null,
+      failed.length ? el("span", { class: "checks" }, failed.map(x => el("span", { class: "ck no", text: "✕ " + code("not_" + x.check) }))) : null),
+    textBox(l.text || "", false, (leak && leakSpots(v).get(l.turn)) || []));
 }

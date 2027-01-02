@@ -5,8 +5,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global kindOf, leafBed, whenShort, plateNo, $, sortable, CSS, GLASS, M, MOTION, WB, calm, clear, code, el, fmtInt, hint, leadTitle, openDossier, score2, secRebuild, slip, st, svg, syncHash, t,
-  tOr, usd, when, answerCatalogue, answerLine, innerWidth */
+/* global $, answerCatalogue, answerLine, calm, clear, code, CSS, el, fmtInt, GLASS, hint, innerWidth, kindOf, leadTitle,
+  leafBed, M, MOTION, openDossier, plateNo, score2, secRebuild, slip, sortable, st, svg, syncHash, t, tOr, usd, WB, when,
+  whenShort, yearIn */
 /* exported commonCut, shelfBook, openFromSpine, DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
 
@@ -156,7 +157,7 @@ const spineMark = system => el("i", { class: "spine-mark", "aria-hidden": "true"
 // time, or set on the small calendar their dates open.
 const DAY = 86400000;
 const dayISO = ms => new Date(ms).toISOString().slice(0, 10), dayMs = iso => Date.parse(iso + "T00:00:00Z");
-const dayWord = iso => { try { return new Date(dayMs(iso)).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { timeZone: "UTC", month: "short", day: "numeric", year: iso.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" }); } catch { return iso; } };
+const dayWord = iso => { try { return new Date(dayMs(iso)).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { timeZone: "UTC", month: "short", day: "numeric", year: yearIn(dayMs(iso)) }); } catch { return iso; } };
 function timeLine(c, entries, narrow) {
   const days = entries.map(e => String(e.at || "").slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/u.test(d)).sort();
   if (!days.length || days[0] === days[days.length - 1]) return null;
@@ -249,7 +250,7 @@ function catRecent(entries) {
 function dossierCover(e, tag, attrs) {
   return el(tag, { class: "cat-spine", style: "--cover:url(" + GLASS.BASE + "cover-" + (CLOTH[e.system] || "pearl") + ".webp)", ...attrs }, el("span", { class: "cs-label" },
     el("span", null, el("span", { class: "cs-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") }), " ", el("span", { class: "cs-id", text: e.title })),
-    el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? catWhen(e.at).replace(/[,\s]*\d\d:\d\d$/u, "") : null].filter(Boolean).join(" · ") }), " ",
+    el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? (yearIn(e.at) ? e.at.slice(0, 7).replace("-", ".") : catWhen(e.at).replace(/[,\s]*\d\d:\d\d$/u, "")) : null].filter(Boolean).join(" · ") }), " ",
       el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [stateShort(e), eligWord(e)].filter(Boolean).join(" · ") }))));
 }
 // The cover in the hand opens on the first chapter (look/motion.js). The dossier is drawn at once; only the board that
@@ -347,7 +348,7 @@ function catMonths(sec, grid) {
     if (!box.isConnected || !grid.clientHeight) return;
     const top = grid.getBoundingClientRect().top, at = firsts.map(r => Math.round(r.getBoundingClientRect().top - top)), end = grid.clientHeight;
     box.style.top = grid.offsetTop + "px"; box.style.height = end + "px";
-    clear(box).append(...firsts.map((r, i) => el("div", { style: `top:${at[i]}px;height:${(at[i + 1] ?? end) - at[i]}px` }, el("span", { text: r.querySelector(".cat-mo").textContent }))));
+    clear(box).append(...firsts.map((r, i) => el("div", { style: `top:${at[i]}px;height:${(at[i + 1] ?? end) - at[i]}px` }, el("span", { class: r.querySelector(".cat-mo.far") ? "far" : null, text: r.querySelector(".cat-mo").textContent }))));
     sec.classList.add("months-go");
   };
   if (window.ResizeObserver) new window.ResizeObserver(lay).observe(grid.firstChild);
@@ -405,7 +406,7 @@ function catShelf(list, by) {
     // Where a month or a system begins, its name stands on the edge of the board.
     const k = by === "system" ? systemWord(e) : String(e.at || "").slice(0, 7), first = k !== group;
     group = k; wide += book.wide - 14 + (first && now ? 46 : 0);
-    row.append(el("li", { class: first ? "first" : null }, book, first && k ? el("span", { class: "shelf-tag", text: by === "system" ? k : monthWord(k) }) : null));
+    row.append(el("li", { class: first ? "first" : null }, book, first && k ? el("span", { class: "shelf-tag", text: by === "system" ? k : monthWord(k, true) }) : null));
     if (!now) show(e, book);
   }
   row.style.setProperty("--fit", String(wide + 24));      // all on one board where that leaves them tall enough
@@ -419,7 +420,8 @@ function catShelf(list, by) {
   return el("div", { class: "shelf-wrap" }, row, card, el("p", { class: "small muted", text: t("shelfNote") }));
 }
 // The month a line stands in, as the reader's own day has it; the year only when it is not this one.
-const monthWord = mo => { try { return new Date(mo + "-15T00:00:00Z").toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { timeZone: "UTC", month: "short", year: mo.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric" }); } catch { return mo; } };
+// A month's name, with its year where it is long past: in the margin the year stands under the month, which has no room beside it.
+const monthWord = (mo, margin) => { try { const at = new Date(mo + "-15T00:00:00Z"), year = yearIn(at), word = o => at.toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { timeZone: "UTC", ...o }); return margin && year ? word({ month: "short" }) + "\n" + word({ year }) : word({ month: "short", year }); } catch { return mo; } };
 // Beside a wide list lies the dossier the hand is on: its cover, and three figures from its own files. It changes in its
 // place, and nothing else on the page moves.
 function catFigures(e) {
@@ -491,7 +493,7 @@ function catGrid(list, c, opt) {
     const row = catRow(e, c, group, same);
     // By time, the first line of a month has the month's name beside it, in the margin of the paper.
     const mo = String(e.at || "").slice(0, 7);
-    if (opt && opt.months && mo !== month) { month = mo; if (mo) { row.classList.add("mo-first"); row.querySelector(".dt-id").prepend(el("span", { class: "cat-mo", "aria-hidden": "true", text: monthWord(mo) }));
+    if (opt && opt.months && mo !== month) { month = mo; if (mo) { row.classList.add("mo-first"); row.querySelector(".dt-id").prepend(el("span", { class: "cat-mo" + (yearIn(mo + "-15") ? " far" : ""), "aria-hidden": "true", text: monthWord(mo, true) }));
       // On a phone there is no margin: the month has a line of its own that stays under the bar while its lines pass.
       body.push(el("tbody", { class: "cat-mo-line", "aria-hidden": "true" }, el("tr", null, el("td", { colspan: String(CAT_COLS), text: monthWord(mo) })))); } }
     if (!group && i < list.length - 1 && DOS.dayOf(e.at) !== DOS.dayOf(list[i + 1].at)) row.classList.add("day-end");

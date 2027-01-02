@@ -3,9 +3,9 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, afterReview, batchIll, ciBar, clear, code, colon, CX, dimName, el, flowerMark, foreignFolders, GLASS, isEval,
-  judgeName, keyExchange, kindOf, langWord, M, openRun, pct, plateHead, render, secs, setView, sortRows, st, svg, t,
-  tutorKeys, usd, views, whyText, rateSays */
-/* exported answerAgreement, answerBatches, answerBoard, answerCalibration, answerCards, answerCatalogue, answerCompare, answerJudges, answerLine, answerProbes, answerRuns, answerTrends, answerValue, cardName, layTurns, renderTurns, renderTutorPage, sampleMark, tutorName, leakQuotes */
+  judgeName, keyExchange, kindOf, langWord, M, openRun, pct, plainSaid, plateHead, rateSays, render, SAID, saidBody,
+  saidLong, secs, setView, sortRows, st, svg, t, tutorKeys, usd, views, whyText, yearIn */
+/* exported answerAgreement, answerBatches, answerBoard, answerCalibration, answerCards, answerCatalogue, answerCompare, answerJudges, answerLine, answerProbes, answerRuns, answerTrends, answerValue, cardName, layTurns, renderTurns, renderTutorPage, sampleMark, tutorName, leakQuotes, leakSpots */
 
 // ---------- names ----------
 // The sample marks every tutor and card of its own as synthetic. The page says so once, beside the number of every plate and
@@ -174,7 +174,7 @@ function answerProbes(pv) {
 // The catalogue: the newest on file, and how many stopped halfway.
 function answerCatalogue(entries) {
   const dated = entries.filter(e => e.at).sort((a, b) => String(b.at).localeCompare(String(a.at))), k = entries.filter(e => e.status.stopped).length;
-  const day = dated.length ? new Date(dated[0].at).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "long", day: "numeric" }) : "";
+  const day = dated.length ? new Date(dated[0].at).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: yearIn(dated[0].at), month: "long", day: "numeric" }) : "";
   return [dated.length ? sayIt("ansCat", { d: day, b: cardName(dated[0].batchId || dated[0].title || dated[0].id) }) : null, k ? t(k === 1 ? "ansCatStoppedOne" : "ansCatStopped", { k }) : null].filter(Boolean).join(st.lang === "zh" ? "" : " ") || null;
 }
 // The conversations listed: how many pass, and what goes wrong most in the rest.
@@ -243,7 +243,7 @@ const wrongTell = xs => [...M.groupBy(xs, wrongMark)].map(([k, g]) => t("turnsTe
 const inTongue = xs => xs.find(x => String(x.v.record.card.lang).startsWith(st.lang)) || xs[0];
 const readWrong = (xs, what) => openRun(xs[0].v.record.runId, false, xs[0].w.turn ? { attempt: null, n: null, turn: xs[0].w.turn } : null, null, xs.map(x => x.v.record.runId), { say: t("whatAre", { w: what }), turns: new Map(xs.map(x => [x.v.record.runId, x.w.turn])) });
 const shortSay = s => { const one = String(s).replace(/\s+/gu, " ").trim(); return one.length > 90 ? one.slice(0, 88).replace(/[\s，。,.]*$/u, "") + "…" : one; };
-const exchangeLines = v => keyExchange(v).map(l => t(l.role === "tutor" ? "roomTeacher" : "roomStudent") + colon() + shortSay(l.text));
+const exchangeLines = v => keyExchange(v).map(l => t(l.role === "tutor" ? "roomTeacher" : "roomStudent") + colon() + shortSay(plainSaid(l)));
 function renderTurns(vs, rows, keys) {
   const box = $("turns"), all = wrongOf(vs), placed = all.filter(x => x.w.turn), lost = all.filter(x => !x.w.turn);
   const { turns, n } = commonTurns(all), leaks = all.filter(x => x.w.kind === "leak"), pushed = leaks.filter(x => x.w.pushed).length;
@@ -292,7 +292,7 @@ function wrongBlock([name, xs]) {
   return el("article", { class: "wrong" }, el("div", { class: "wrong-n" }, el("span", { class: "num", text: String(xs.length) }), c),
     el("div", { class: "wrong-body" }, el("h4", { text: tidy(name) }), sub ? el("p", { class: "wrong-at small", text: sub }) : null,
       el("button", { type: "button", class: "wrong-quote", onclick: () => readWrong([first, ...xs.filter(x => x !== first)], what) },
-        says.map(l => el("span", { class: "wrong-line by-" + l.role }, el("span", { class: "wrong-by", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("span", { class: "wrong-text", lang: first.v.record.card.lang, text: l.text }))),
+        says.map(l => el("span", { class: "wrong-line by-" + l.role }, el("span", { class: "wrong-by", text: t(l.role === "tutor" ? "roomTeacher" : "roomStudent") }), el("span", { class: "wrong-text", lang: first.v.record.card.lang, text: plainSaid(l) }))),
         el("span", { class: "wrong-go" }, first.w.turn ? t("tutorOpenTurn", { n: first.w.turn }) : t("tutorOpenRun"))),
       xs.length > 1 ? el("button", { type: "button", class: "btn-quiet wrong-read", onclick: () => readWrong(xs, what) }, t("tutorRead", { n: xs.length })) : null));
 }
@@ -307,7 +307,7 @@ function renderTutorPage(vs) {
   const models = [...new Set(mine.map(v => M.versionKey(v.record)))], sides = tutorSides(f.tutor, f.version);
   const pick = sides.mine && sides.others.length ? el("select", { id: "tutor-with", onchange: e => { if (!e.target.value) return; Object.assign(st, { cmpA: sides.mine, cmpB: e.target.value, cmpTab: "tutor", cmpCell: null, cmpRun: null }); setView("compare"); window.scrollTo({ top: 0 }); } }, el("option", { value: "", text: t("tutorWithPick") }), sides.others.map(o => el("option", { value: o.key, text: tutorName(o.name) }))) : null;
   box.append(el("header", { class: "mast tutor-mast" }, el("div", { class: "title" }, el("span", { class: "plate-no" }, t("tutorKind") + sampleMark()),
-    el("h2", { id: "tutor-title", class: "lead" }, el("span", { class: "tkey", text: key }), " ", tutorName(f.tutor)), el("p", { class: "mono faint tutor-model" }, models.flatMap((m, i) => [i ? " " : "", el("span", { text: m + (i < models.length - 1 ? "," : "") })])), answerLine(say)),
+    el("h2", { id: "tutor-title", class: "lead" }, el("span", { class: "tkey", text: key }), " ", el("span", { class: "tutor-name", text: tutorName(f.tutor) })), el("p", { class: "mono faint tutor-model" }, models.flatMap((m, i) => [i ? " " : "", el("span", { text: m + (i < models.length - 1 ? "," : "") })])), answerLine(say)),
   g.passRate == null ? null : el("div", { class: "rate tutor-rate", role: "img", "aria-label": rateSays(g) }, el("span", { class: "num" }, String(pct(g.passRate)), el("small", { text: "%" })), ciBar(g))));
   const cards = [...M.groupBy(mine, v => v.record.card.id)].map(([card, list]) => ({ card, list, s: M.summarize(list) })).sort((a, b) => (a.s.passRate ?? 2) - (b.s.passRate ?? 2) || a.card.localeCompare(b.card)), ORDER = ["good", "flawed", "fail", "needs_review"];
   box.append(el("div", { class: "tutor-body" + (kinds.length ? "" : " clean") },
@@ -327,30 +327,35 @@ const ALL_JUDGES = { zh: ["", "一", "两", "三", "四", "五", "六", "七", "
 const allJudges = n => ALL_JUDGES[st.lang][n] || (st.lang === "zh" ? " " + n + " " : "All " + n);
 // Who quoted what for one leak: judges who quoted the same sentence stand on one line, and the sentence is underlined in the
 // tutor's own words. e: a leak from M.failureEvidence; panel: how many judges read the conversation.
-function leakQuotes(e, panel) {
+function quotedIn(e) {
   const text = String(e.tutorText || ""), by = new Map();
-  for (const q of e.quotes) { const s = wholeSentence(q.evidence, text); if (!by.has(s)) by.set(s, []); by.get(s).push(q); }
-  const list = [...by].map(([s, qs]) => ({ s, qs, at: s ? text.indexOf(s) : -1 })), one = list.length === 1 && list[0].at >= 0;
-  const said = el("blockquote"); let from = 0;
-  for (const g of list.filter(x => x.at >= 0).sort((a, b) => a.at - b.at)) { if (g.at < from) continue; said.append(text.slice(from, g.at), el("mark", { class: "quoted", text: g.s })); from = g.at + g.s.length; }
-  said.append(text.slice(from));
+  for (const q of e.quotes) { const x = wholeSentence(q.evidence, text); if (!by.has(x.s)) by.set(x.s, { ...x, qs: [] }); by.get(x.s).qs.push(q); }
+  const list = [...by.values()];
+  return { text, list, marks: list.filter(x => x.at).map(({ at: [a, b] }) => ({ a, b, cls: "quoted" })) };
+}
+// Where in a long reply the answer was given away: turn → the places the judges quoted. A short reply is red as a whole.
+const leakSpots = v => new Map(M.failureEvidence(v).filter(e => e.kind === "leak").map(e => [e.turn, quotedIn(e)]).filter(([, q]) => q.marks.length && saidLong(q.text, 260)).map(([turn, q]) => [turn, q.marks]));
+function leakQuotes(e, panel) {
+  // Of a long reply what was quoted is enough here: the whole of it stands in the conversation.
+  const { text, list, marks } = quotedIn(e), one = list.length === 1 && !!list[0].at, { set, nodes } = saidBody(text, { near: true, marks });
+  const said = el("blockquote", { class: set ? "set" : null, dir: "auto" }, nodes);
   const lines = list.map(({ s, qs }) => {
     const all = qs.length > 1 && qs.length === panel, h = [...new Set(qs.map(q => q.helpLevel))].join(st.lang === "zh" ? "、" : ", ");
     const who = t(all ? "quoteAll" : one ? "quoteOne" : "judgeQuote", { j: qs.map(q => judgeName(q.judgeId)).join(st.lang === "zh" ? "、" : ", "), n: allJudges(qs.length), h });
-    return el("p", { class: "small quote-line" }, el("span", { class: "muted", text: who }), one ? null : " “" + s + "”");
+    return el("p", { class: "small quote-line" }, el("span", { class: "muted", text: who }), one ? null : " “" + plainSaid({ text: s }) + "”");
   });
   return { said, lines };
 }
 // What a judge quoted, read out to the ends of its sentence: judges often stop in the middle of a word. Words that are not
-// in the reply are left as the judge wrote them.
+// in the reply are left as the judge wrote them. { s: the words, at: [from, to) in the reply, or null }
 function wholeSentence(quote, text) {
-  const q = String(quote || "").trim(), s = String(text || ""), at = q ? s.indexOf(q) : -1;
-  if (at < 0) return q;
-  // A sentence ends at 。!? or a new line, or at .!? with a space after it.
-  const ended = i => /[\u3002\uff01\uff1f\n]/u.test(s[i - 1]) || (/[.!?\u2026]/u.test(s[i - 1]) && /\s/u.test(s[i] || " "));
-  let from = at, to = at + q.length;
-  while (from > 0 && !ended(from)) from--;
-  while (to < s.length && !ended(to)) to++;
-  const whole = s.slice(from, to).trim();
-  return whole.length <= 220 ? whole : q;
+  const q = String(quote || "").trim(), at = SAID.find(text, q);
+  if (!at) return { s: q, at };
+  let [from, to] = at;
+  while (from > 0 && !SAID.ends(text, from)) from--;
+  while (to < text.length && !SAID.ends(text, to)) to++;
+  while (from < to && /\s/u.test(text[from])) from++;
+  while (to > from && /\s/u.test(text[to - 1])) to--;
+  const place = to - from <= 220 ? [from, to] : at;
+  return { s: text.slice(...place), at: place };
 }

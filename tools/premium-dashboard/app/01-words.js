@@ -490,6 +490,9 @@ Object.assign(CODES.en, {
 // Links, agreement and the regression filter.
 Object.assign(T.zh, {
   linkWaiting: "地址里带着一个链接，载入它所在的 runs 文件夹后就会打开那个画面。",
+  asWritten: "显示原文符号", asWrittenTip: "这段对话里有加粗、列表、代码或公式的符号，这里排成了它们该有的样子。按一下看记录里的原文；记录本身没有改动。", saidTable: "表格",
+  linkAway: "这条链接指的内容不在合成示例里。打开它原来的评测数据文件夹，就会接着打开那个画面。", linkPart: "这条链接指的内容，有的不在这个文件夹里。现在看到的是对得上的部分。", linkDrop: "知道了",
+  flowersLost: "花的图片没有加载到。数字、名字和对话原文都在，照常能看。", flowersAgain: "再加载一次",
   copyLink: "复制链接", copyLinkTip: "复制当前画面的地址：视图、筛选、选中的格子和打开的对话都在里面。别人打开同一个 runs 文件夹，就能看到同样的画面。",
   linkCopied: "已复制", linkCopyFailed: "没复制上，请从地址栏复制",
   dropLabel: "显示哪些格子", drop_all: "全部", drop_down: "B 更低", drop_10: "低 10 点以上", drop_20: "低 20 点以上",
@@ -508,6 +511,9 @@ Object.assign(T.zh, {
 });
 Object.assign(T.en, {
   linkWaiting: "The address holds a link; it opens once its runs folder is loaded.",
+  asWritten: "Show as recorded", asWrittenTip: "This conversation is written with symbols for bold words, lists, code or formulas; they are set here as they were meant to look. Press to see the text as recorded; the record itself is unchanged.", saidTable: "Table",
+  linkAway: "This link points at something the synthetic sample does not hold. Open the evaluation data folder it came from, and the page goes on to it.", linkPart: "Part of what this link points at is not in this folder. What you see is the part that is.", linkDrop: "Got it",
+  flowersLost: "The pictures of the flowers did not load. Every number, name and conversation is here to read as usual.", flowersAgain: "Load them again",
   copyLink: "Copy link", copyLinkTip: "Copies the address of what is on screen: view, filters, picks and the open conversation. Anyone who opens it with the same runs folder sees the same screen.",
   linkCopied: "Copied", linkCopyFailed: "Could not copy; use the address bar",
   dropLabel: "Which cells to show", drop_all: "All", drop_down: "B lower", drop_10: "10+ points lower", drop_20: "20+ points lower",
@@ -1103,7 +1109,7 @@ Object.assign(T.zh, {
   railVersionDemoTip: "官网上的这份观测台只读合成示例，随网站一起更新。你打开的文件只在这个浏览器里读取，不上传。",
   viewStart: "开始", viewNow: "已切换到{v}", viewRestored: "已切换到{v}，回到上次看到的位置",
   toTop: "回到顶部", openFolderShort: "打开文件夹", loadSampleShort: "载入示例",
-  statusNone: "尚未载入数据", statusFailed: "合成示例没能载入，刷新页面再试", readingFolder: "正在读取 {name}（{n} 个文件）……",
+  statusNone: "尚未载入数据", statusFailed: "合成示例没能载入，刷新页面再试", readingFolder: "正在读取「{name}」（{n} 个文件）……",
   statusProblems: "{n} 类读取问题", statusProblem1: "1 类读取问题", statusProblemsTip: "载入时发现的问题。点一下跳到问题列表。",
   statusFiltered: "已筛选", statusFilteredTip: "当前只看：{f}。改筛选在页面顶部。",
   statusLink: "链接待载入",

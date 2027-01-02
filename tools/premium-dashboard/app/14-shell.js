@@ -224,8 +224,8 @@ function renderStatus() {
   if (shutBar) shutBar(false);
   const box = el("p"), d = st.dataset;
   let short = null, kind = "none", text = t("statusNone");
-  if (st.reading) { kind = "loading"; text = t("readingFolder", { name: st.reading.name, n: fmtInt(st.reading.files) }); }
-  else if (!d && st.sampleLoading === true) { kind = "loading"; text = t("demoLoading"); }
+  if (!d && (st.reading || st.sampleLoading === true)) text = null; // the page says it large (render, app/02)
+  else if (st.reading) { kind = "loading"; text = t("readingFolder", { name: st.reading.name, n: fmtInt(st.reading.files) }); }
   else if (!d && st.sampleLoading === "failed") { kind = "failed"; text = t("statusFailed"); }
   else if (d) {
     const vars = { runs: d.runs.length, batches: d.batches.length, name: st.source.name || "", f: st.source.folders || 1 };
@@ -240,7 +240,7 @@ function renderStatus() {
     barSlip(src, () => [el("p", { class: "slip-say", text: kind === "sample" ? t("srcSampleSay") : t("srcFolderSay", { name: st.source.name || "" }) }), el("p", { class: "slip-note", text: text.split(" · ").slice(1).join(" · ") || text }),
       ...(st.intake && !DEMO ? [el("button", { type: "button", class: "slip-item slip-line", onclick: () => { st.intakeOpen = true; render(); const n = $("intake"); if (n) n.scrollIntoView({ block: "nearest" }); } }, el("span", { text: t("findIntake") }))] : [])]);
     box.append(src);
-  } else box.append(el("span", { class: "st-src " + kind }, el("span", { text })));
+  } else if (text) box.append(el("span", { class: "st-src " + kind }, el("span", { text })));
   // Most serious first: what stops work (the helper, Core), then reading problems. On a narrow bar the source line
   // gives way first, then the less serious chips.
   const env = envIssues();
@@ -256,7 +256,7 @@ function renderStatus() {
   if (quota) box.append(quota);
   const filters = d ? activeFilters() : [];
   if (filters.length) box.append(el("button", { type: "button", class: "st-chip", "data-tip": t("statusFilteredTip", { f: filters.join(" · ") }), onclick: goFilters }, t("statusFiltered")));
-  HEADS.data = text;
+  HEADS.data = text || "";
   // The same words as before stay as they stand: nothing to measure again.
   const raw = box.innerHTML;
   if (raw === statusRaw) return;
@@ -270,7 +270,7 @@ function renderStatus() {
 // reminders there are. So opening the sample or a folder does not push the page down; only the narrowest phones need the second for the reminder.
 function barOne() {
   const n = $("source").children;
-  document.documentElement.classList.toggle("bar-one", n.length === 1 || (n.length === 2 && n[1].classList.contains("quota") && window.innerWidth >= 360));
+  document.documentElement.classList.toggle("bar-one", n.length < 2 || (n.length === 2 && n[1].classList.contains("quota") && window.innerWidth >= 360));
 }
 // A full bar: the source keeps a few words and the less serious chips step aside whole (never cut, never focusable
 // while unseen); what they say is also at the top of the view. The most serious chip always stays.
@@ -334,7 +334,7 @@ function renderContext(show) {
 // Each view keeps where it was scrolled to, for as long as what it shows stays the same: the same data, filters, list
 // search, batch picked and language. Coming back to it puts it there again; anything else starts at the top. The
 // browser scrolls the document itself, so keys, find in page and the back button work as anywhere else.
-const SHELL = { shown: null, memo: new Map(), sig: "", reset: false, loads: 0, restored: false };
+const SHELL = { shown: null, name: "", memo: new Map(), sig: "", reset: false, loads: 0, restored: false };
 // The page puts each view in its place itself. Left to the browser, Back would first scroll the view being left to the
 // place of the address it goes back to, before the address is read, and that view would keep the wrong place.
 try { window.history.scrollRestoration = "manual"; } catch { /* an old browser or a closed frame: the browser's own rule */ }
@@ -349,6 +349,13 @@ function scrollSig() {
 for (const type of ["click", "change", "keydown", "input"]) {
   document.addEventListener(type, () => setTimeout(() => { if (SHELL.shown && SHELL.shown === memoKey()) SHELL.sig = scrollSig(); }, 0));
 }
+// What the page is called in the browser's tab and history, on a printed sheet and as a saved PDF: the conversation that is
+// open, or the tutor whose page it is, and else the view.
+function nameThePage() {
+  const open = !$("drawer").hidden ? $("drawer-title") : st.view === "runs" && !$("tutor").hidden ? $("tutor").querySelector(".tutor-name") : null;
+  document.title = (open ? open.textContent + " · " : "") + SHELL.name + " · " + BASE_TITLE;
+  HEADS.view = t("title") + " · " + (open ? open.textContent : SHELL.name);
+}
 // Where a place's scroll position is kept: per view, and per chapter of each dossier.
 const memoKey = () => dossierMemoKey() || shellView();
 const smooth = () => { try { return !window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
@@ -359,8 +366,8 @@ function renderShell(y) {
   SHELL.restored = false;
   // First all that is written, then all that is measured, so that the page is laid out once and not after every part.
   $("view-title").textContent = name;
-  document.title = name + (dos ? " · " + dos.title : "") + " · " + BASE_TITLE;
-  HEADS.view = t("title") + " · " + name + (dos ? " · " + dos.title : "");
+  SHELL.name = name + (dos ? " · " + dos.title : "");
+  nameThePage();
   $("rail").setAttribute("aria-label", t("navLabel"));
   $("nav-close").setAttribute("aria-label", t("navClose"));
   renderStatus();
@@ -818,12 +825,13 @@ function slideFade(n) {
 function slideHint(n, kind) {
   if (slideSeen.has(kind) || calm() || !window.matchMedia("(pointer: coarse)").matches || n.scrollLeft > 1 || slideFade(n) < 40) return;
   slideSeen.add(kind);
-  const t0 = window.performance.now(), snap = n.style.scrollSnapType; let stop = false;
+  const t0 = window.performance.now(), snap = n.style.scrollSnapType; let stop = false, at = n.scrollLeft;
   const end = () => { stop = true; n.style.scrollSnapType = snap; };
   n.style.scrollSnapType = "none"; n.addEventListener("pointerdown", end, { once: true }); n.addEventListener("touchstart", end, { once: true, passive: true });
   window.requestAnimationFrame(function step(now) {
     if (stop || !n.isConnected) return;
-    const q = Math.min(1, Math.max(0, now - t0 - 260) / 1100); n.scrollLeft = Math.round(34 * Math.sin(Math.PI * q ** .72) ** 1.4);
+    if (Math.abs(n.scrollLeft - at) > 2) { end(); return; }     // moved by someone else: it is theirs
+    const q = Math.min(1, Math.max(0, now - t0 - 260) / 1100); n.scrollLeft = at = Math.round(34 * Math.sin(Math.PI * q ** .72) ** 1.4);
     if (q < 1) window.requestAnimationFrame(step); else end();
   });
 }
