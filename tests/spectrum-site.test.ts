@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { runInNewContext } from "node:vm";
 import { join, posix } from "node:path";
 import { buildWebsite } from "../src/cli/website-build.js";
-import { breakShortChinese, journalFeed, keepLanguage, keepTogether, localizeMarkup, minifyCss, partsOfTitle, prefetchRules, scaleWithWindow, SEARCH_ALSO, searchRecord, shareCardCover, shareCardFor, sizesWithWindow, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
+import { breakShortChinese, journalFeed, keepLanguage, keepTogether, localizeMarkup, minifyCss, partsOfTitle, prefetchRules, scaleWithWindow, SEARCH_ALSO, searchRecord, shareCardCover, shareCardFor, sizesWithWindow, withAlternateLocale, withOlderWindowHeight, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
 import { arroganceSectionId, beyondWinningSectionId, journalEssaySectionId, learningAccessSectionId } from "../src/cli/blog-series.js";
 import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "../src/cli/indexnow.js";
 import { siteFaq } from "../src/site/faq.js";
@@ -1551,6 +1551,41 @@ test("a large window sets the page larger: measures count in the root's size, qu
     sizesWithWindow('<img sizes="(max-width: 640px) 40vw, 260px"><link sizes="32x32">'),
     '<img sizes="(max-width: 640px) 40vw, max(260px, 130px + 8.125vw)"><link sizes="32x32">',
   );
+});
+
+test("browsers that do not know svh get the same measures in vh, and only they", async () => {
+  assert.equal(
+    withOlderWindowHeight(".a{color:red;height:min(100svh,70vw);--top:calc(2svh + 4px)}.b{height:50vh}"),
+    ".a{color:red;height:min(100svh,70vw);--top:calc(2svh + 4px)}@supports not (height:1svh){.a{height:min(100vh,70vw);--top:calc(2vh + 4px)}}.b{height:50vh}",
+  );
+  // inside a query the twin stays inside it, and a picture's address is no measure
+  assert.equal(
+    withOlderWindowHeight('@media (max-width:4px){.a{height:9svh}.b{background:url("data:x;{}")}}'),
+    '@media (max-width:4px){.a{height:9svh}@supports not (height:1svh){.a{height:9vh}}.b{background:url("data:x;{}")}}',
+  );
+  for (const sheet of ["home", "method", "cover-two", "about", "results"]) {
+    const css = minifyCss(await readFile(`website/prototypes/spectrum/${sheet}.css`, "utf8"));
+    const twins = withOlderWindowHeight(css);
+    assert.equal(twins.replaceAll(/@supports not \(height:1svh\)\{[^{}]*\{[^{}]*\}\}/gu, ""), css, `${sheet}.css keeps its own rules as they are`);
+    assert.ok(!/\dsvh/u.test(css) || twins.length > css.length, sheet);
+  }
+});
+
+test("on a Chinese page a screen reader hears Chinese: no part, button or picture has an English name only", async () => {
+  let heard = 0;
+  for (const file of (await readdir(join(spectrum, "zh-cn"), { recursive: true })).filter((name) => /(?:^|[\\/])index\.html$/u.test(name))) {
+    // the working screens of Observatory name their tutors, and its try page is the tool itself
+    if (/^observatory[\\/]/u.test(file)) continue;
+    const page = withoutScripts(await readFile(join(spectrum, "zh-cn", file), "utf8"));
+    for (const [tag, name = ""] of page.matchAll(/<[a-z][^<>]*?\s(?:aria-label|alt)="([^"]*)"[^<>]*>/gu)) {
+      if (!/[a-z]{2}/iu.test(name) || /\p{Script=Han}/u.test(name) || /^(?:— )?Teachometry$|^No\. \d/u.test(name)) continue;
+      // home.js names these two once it has filled them
+      if (/\sdata-(?:filters|shelf)[\s=>]/u.test(tag)) continue;
+      assert.fail(`zh-cn/${file}: ${tag}`);
+    }
+    heard += 1;
+  }
+  assert.ok(heard > 90, String(heard));
 });
 
 test("a Chinese title of two or three parts keeps each part whole where the browser would cut through it", async () => {

@@ -16,6 +16,39 @@
     root.setAttribute("data-hover", "");
   }, { passive: true });
 
+  /* ------------------------------------------------------------ older iPhones: where a Chinese line may break
+     Titles and short texts are held together and break between phrases (spectrum.css, word-break: keep-all). Safari up to
+     16 then breaks at no comma or full stop either: a sentence ran off the screen, or its comma began the next line.
+     Only a browser that does so gets a mark (<wbr>) after each of them; every other one keeps the page as it came. */
+  (function () {
+    if (root.getAttribute("data-route-lang") !== "zh" || !window.CSS || window.CSS.supports("word-break", "auto-phrase")) return;
+    var probe = document.createElement("span");
+    probe.textContent = "一，一"; probe.style.cssText = "position:absolute;visibility:hidden;width:1em;font:16px/16px serif;word-break:keep-all;overflow-wrap:normal";
+    document.body.appendChild(probe);
+    var breaks = probe.offsetHeight > 20;
+    probe.remove();
+    if (breaks) return;
+    var walk = document.createTreeWalker(document.body, 4), texts = [], before = null, stop = /[，；：。？！、][”’」\u300f）》\u3011]*(?![”’」\u300f）》\u3011，；：。？！、…—“‘「\u300e（《\u3010\s])/g;
+    while (walk.nextNode()) if (/[，；：。？！、]/.test(walk.currentNode.data) && !walk.currentNode.parentNode.closest("script, style, template, title, textarea, pre, code, svg")) texts.push(walk.currentNode);
+    texts.forEach(function (text) {
+      var box = text.parentNode, kept = window.getComputedStyle(box), last;
+      // a comma in a piece of its own joins the piece it follows
+      before = box.previousSibling;
+      if (/^[，；：。？！、]$/.test(text.data) && before && before.nodeType === 1 && before.className === box.className && (last = before.lastChild)) {
+        while (last && last.nodeType === 1 && last.tagName === "WBR") last = last.previousSibling;
+        if (last && last.nodeType === 3) { last.data += text.data; box.before(document.createElement("wbr")); text.data = ""; return; }
+      }
+      if (kept.wordBreak !== "keep-all") return;
+      if (kept.whiteSpace === "nowrap") {   // kept on one line: it breaks where it ends
+        if (/[，；：。？！、][”’」\u300f）》\u3011]*$/.test(text.data) && !text.nextSibling) box.after(document.createElement("wbr"));
+        return;
+      }
+      var parts = text.data.replace(stop, "$&\u0000").split("\u0000");
+      parts.slice(1).forEach(function (part, i) { text.before(parts[i], document.createElement("wbr")); });
+      text.data = parts[parts.length - 1];
+    });
+  })();
+
   /* ------------------------------------------------------------ 0 a new page opens at its top
      Some preview hosts carry the previous page's scroll position across a link. A new page starts at
      the top; a #anchor and the back/forward buttons keep their own position. */

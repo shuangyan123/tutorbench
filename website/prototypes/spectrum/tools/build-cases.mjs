@@ -153,8 +153,8 @@ function libraryPage(cover) {
       </div>
       <div class="cx-controls">
         <label class="cx-search"><span class="sr-only">${biE("Search cases…", "搜索案例…")}</span><input id="case-search" type="search" placeholder="Search cases…" data-ph-en="Search cases…" data-ph-zh="搜索案例…" autocomplete="off" data-case-search></label>
-        <div class="cx-views" role="group" aria-label="Case display mode"><button type="button" data-case-view="cards" aria-pressed="true">${biE("Cards")}</button><button type="button" data-case-view="compact" aria-pressed="false">${biE("Compact")}</button></div>
-        <label class="cx-sort"><span>${biE("Sort by")}</span><select data-case-sort aria-label="Sort cases">${[["case-id-asc", "Case ID (A → Z)"], ["case-id-desc", "Case ID (Z → A)"], ["subject", "Subject"], ["learner-level", "Learner level"], ["task-difficulty", "Task difficulty"]].map(([v, t]) => `<option value="${v}" data-en="${esc(t)}" data-zh="${esc(Z(t))}">${esc(t)}</option>`).join("")}</select></label>
+        <div class="cx-views" role="group" aria-label="Case display mode" data-aria-label-en="Case display mode" data-aria-label-zh="案例的显示方式"><button type="button" data-case-view="cards" aria-pressed="true">${biE("Cards")}</button><button type="button" data-case-view="compact" aria-pressed="false">${biE("Compact")}</button></div>
+        <label class="cx-sort"><span>${biE("Sort by")}</span><select data-case-sort aria-label="Sort cases" data-aria-label-en="Sort cases" data-aria-label-zh="案例排序">${[["case-id-asc", "Case ID (A → Z)"], ["case-id-desc", "Case ID (Z → A)"], ["subject", "Subject"], ["learner-level", "Learner level"], ["task-difficulty", "Task difficulty"]].map(([v, t]) => `<option value="${v}" data-en="${esc(t)}" data-zh="${esc(Z(t))}">${esc(t)}</option>`).join("")}</select></label>
       </div>
     </div>
     <div class="cx-results" id="case-list" tabindex="-1" data-case-results data-view="cards" data-page-size="12">

@@ -280,7 +280,7 @@ function runPage() {
     <p class="wrap rn-said" aria-hidden="true" data-rack-said><b>1</b><q>${bi(esc(RACK[0].en.tutorInput.studentMessage), esc(RACK[0].zh.tutorInput.studentMessage))}</q></p>
   </header>
 
-  <section class="rn-bench" aria-label="${esc("Run workflows")}">
+  <section class="rn-bench" aria-label="Run workflows" data-aria-label-en="Run workflows" data-aria-label-zh="运行工作流">
     <div class="wrap">
       ${console_()}
       ${releaseBoundary()}

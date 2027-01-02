@@ -303,6 +303,16 @@ The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A h
   A title of two or three parts (「所有档案，一页看完。」) breaks at its comma: `partsOfTitle` marks the parts
   (`<zh-part>`), and only where the browser cannot break by phrase (Safari, Firefox) is each part a box. In
   Chrome a box would hide the title from Ctrl+F and from links to its words, and it needs none.
+- **Older browsers** (a school's computers, a classroom screen, an iPhone that stops at iOS 16) show every page
+  whole. What they lack is made up for in three places: the build writes each measure in `svh` again in `vh`
+  for browsers from before the end of 2022 (`withOlderWindowHeight` in `src/cli/spectrum-site.ts`);
+  `spectrum.js` tells Safari up to 16 where a Chinese line held together may break, since that one breaks at
+  no comma; and what only looks better by `:has()`, container units or `subgrid` must still read without them.
+  Looked at in Chromium 94, 101 and 107, Firefox 115 and the WebKit of Safari 16.4.
+- **Names for a screen reader** are written once per language (`data-aria-label-en`, `-zh`, `data-alt-…`). The
+  parts every page has (header, footer, contents) have theirs in `SPOKEN_ZH` in `src/cli/spectrum-site.ts`.
+- **On every frame of a scroll** a script writes only what changed: a word or an attribute written again, even the
+  same one, can have the whole page styled again (`:has()` on the body does that).
 - **A phone held sideways** (about 740 × 360 to 932 × 430): a cover shows its whole title on the first screen.
   The rules are `(min-aspect-ratio: 16/10)` with a `max-height`, beside each cover's phone rules.
 - **While a page arrives** nothing stands where it will not stay: `cases.css` shows the twelve cards the

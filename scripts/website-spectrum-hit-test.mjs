@@ -818,6 +818,43 @@ export async function runSpectrumHitTest(directory, executable = findBrowser()) 
       if (!kept) failures.push(`address ${url}: the ${label} did not open as asked`);
       if (!address) failures.push(`address ${url}: the filters fell out of the address`);
     }
+    // The phone's contents button follows the reader, and is written to only when the section changes: each write has the page styled again.
+    await page.viewport(390, 844);
+    await visit(origin + "/methodology/", 1);
+    const written = await page.evaluate(`(async () => {
+      const button = document.querySelector(".toc-btn"), frame = () => new Promise(requestAnimationFrame);
+      scrollTo({ top: document.querySelector("article h2 ~ p").getBoundingClientRect().top + scrollY + 900, behavior: "instant" });
+      for (let i = 0; i < 12; i += 1) await frame();
+      if (!button || button.hidden) return "the button is not there";
+      let writes = 0;
+      new MutationObserver((records) => { writes += records.length; }).observe(button, { attributes: true, childList: true, characterData: true, subtree: true });
+      for (let i = 0; i < 30; i += 1) { scrollBy({ top: 4, behavior: "instant" }); await frame(); }
+      await frame();
+      return writes > 4 ? writes + " writes in 30 frames of a scroll" : "";
+    })()`);
+    checks += 1;
+    if (written) failures.push(`contents button 390px /methodology/: ${written}`);
+    // Safari up to 16 breaks a text held together at no Chinese comma: there the script gives it marks, and changes no word.
+    // Chrome does break there, so it is made to answer as that Safari would.
+    for (const older of [false, true]) {
+      const put = older ? await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `{
+        const supports = CSS.supports.bind(CSS), height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+        CSS.supports = (...asked) => asked[1] === "auto-phrase" ? false : supports(...asked);
+        Object.defineProperty(HTMLElement.prototype, "offsetHeight", { get() { return this.textContent === "一，一" ? 16 : height.get.call(this); } });
+      }` }) : null;
+      await visit(origin + "/zh-cn/leaderboard/", 1);
+      const wrong = await page.evaluate(`(async () => {
+        const came = new DOMParser().parseFromString(await (await fetch(location.href)).text(), "text/html"), words = (doc) => doc.querySelector("main").textContent.replace(/\\s+/g, "");
+        const marks = document.querySelectorAll("main wbr").length - came.querySelectorAll("main wbr").length;
+        const lone = [...document.querySelectorAll("main dd .zh")].filter((piece) => /^[，、。]$/.test(piece.textContent)).length;
+        if (words(document) !== words(came)) return "its words changed";
+        if (${older} && (marks < 20 || lone)) return marks + " marks, " + lone + " commas that may begin a line";
+        return !${older} && marks ? "it was given " + marks + " marks it does not need" : "";
+      })()`);
+      if (put) await page.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: put.identifier });
+      checks += 1;
+      if (wrong) failures.push(`line marks ${older ? "as Safari 16" : "as Chrome"} /zh-cn/leaderboard/: ${wrong}`);
+    }
   };
   // Part: what a reader presses and what answers, and the printed page.
   const controls = async ({ page, visit, press }) => {
