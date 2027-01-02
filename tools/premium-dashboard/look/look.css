@@ -1384,7 +1384,7 @@ table.wb-matrix { width: 100%; } table.wb-matrix th, table.wb-matrix td { font-s
 @media (prefers-reduced-motion: reduce) { .wb-cmd-v { transition: none; } .wb-cmd-v:hover { transform: none; } }
 
 /* ---------- a new evaluation: the form, and the slip that fills in beside it ---------- */
-.ne-three { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 18px 20px; } .ne-three > .rate-fig { min-width: 0; align-content: start; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; } .ne-more > summary { font-size: 15.5px; color: var(--ink-2); } .ne-more[open] > summary { margin-bottom: 12px; } .ne-more .ne-sum-k { margin: 20px 0 10px; }
+.ne-three { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 20px; } .ne-three > .rate-fig { min-width: 0; align-content: start; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; } .ne-more > summary { font-size: 15.5px; color: var(--ink-2); } .ne-more[open] > summary { margin-bottom: 12px; } .ne-more .ne-sum-k { margin: 20px 0 10px; }
 details.ne-fixed-box > summary { padding: 14px 0; } details.ne-fixed-box > summary .ne-sub { margin-right: 16px; } details.ne-fixed-box > summary .faint { font-size: 15px; }
 
 .ne-top { gap: 18px; padding-top: clamp(30px, 3.4vw, 64px); } .ne-top .lead { margin-bottom: 8px; }

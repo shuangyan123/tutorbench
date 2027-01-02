@@ -19,7 +19,7 @@
 //   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global allNotes, CanvasRenderingContext2D, casePicks, ClipboardEvent, DataTransfer, document, drawKeep, Event, File, getComputedStyle, GLASS, HEADS, kindOf, leakSpots, loadFiles, loadSampleScripts, navigator, openRun, paintPlant, render, ROOM, SEEN, setTimeout, setView, st, Storage, structuredClone, textBox, views, window */
+/* global allNotes, CanvasRenderingContext2D, casePicks, ClipboardEvent, DataTransfer, document, drawKeep, Event, File, getComputedStyle, GLASS, HEADS, kindOf, leakSpots, loadFiles, loadSampleScripts, localStorage, navigator, openRun, paintPlant, render, ROOM, SEEN, setTimeout, setView, st, Storage, structuredClone, textBox, views, window */
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
