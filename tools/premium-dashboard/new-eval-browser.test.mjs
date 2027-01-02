@@ -25,7 +25,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
-import { pressOn } from "./browser-press.mjs";
+import { pressOn, RUN_SHOWN } from "./browser-press.mjs";
 import { writeDemo } from "./demo-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -411,7 +411,7 @@ test("with the helper: Core's materials, a quick test planned, confirmed and sta
       assert.match(await h.text("#wb-5 .wb-start"), /^Start offline run$/u);
       // Two presses in one go start it once: the plan is used up on the page before the request leaves.
       await h.call(() => { const b = document.querySelector("#wb-5 .wb-start"); b.click(); b.click(); return true; });
-      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.live && st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 300);
+      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.live && st.wb.live.state && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the run's end", 300);
       const runs = await calls(h, "POST /api/run");
       assert.equal(runs.length, 1, "one start");
       const sent = await h.eval("neNow().plan.form");
@@ -577,7 +577,7 @@ test("with the helper: the workbench keeps the same rule: confirm, start once, s
       await h.click("#wb-4 .wb-resume-confirm");
       assert.match(await h.text("#wb-4 .wb-start"), /^Resume$/u);
       await h.click("#wb-4 .wb-start");
-      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete'", "the end", 600);
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the end", 600);
       assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal]"), [0, 400, 400]);
       assert.equal((await calls(h, "POST /api/run")).length, 2, "one start, one resume");
     });
@@ -696,7 +696,8 @@ async function quickRun(h, saved, out, batch) {
   await nePlan(h, saved);
   await h.click("#ne-confirm");
   await h.click("#wb-5 .wb-start");
-  await h.until(o => st.wb.run && st.wb.run.out === o && st.wb.run.state === "exited" && st.wb.live.state && st.wb.live.state.phase === "complete", "the run's end in " + out, 300, [out]);
+  await h.until(o => st.wb.run && st.wb.run.out === o && st.wb.run.state === "exited" && st.wb.live.state && st.wb.live.state.phase === "complete"
+    && ![...document.querySelectorAll(".wb-stop, .wb-attr-running")].some(n => n.getClientRects().length), "the run's end in " + out, 300, [out]);
 }
 
 test("with the helper (R01): a config read that comes back last never replaces the config chosen after it, nor its changes, its saved copy or its plan", { timeout: 300000 }, async t => {
@@ -839,6 +840,8 @@ test("with the helper (R03): a run in one folder is not the run, the progress or
       // The first progress changes how tall what stands above the controls is (the bed of the plan gives way to the nursery
       // below them). Drawn once as before it was read, then read again from the start: Stop stays where it is on the
       // screen, under the pointer.
+      // The way to the plan's plate, begun when the plan was made, is over first: a person who changes the view presses something, and a press ends it.
+      await h.until("!WB_WAY.id || performance.now() >= WB_WAY.until", "the page at rest");
       const moved = await h.eval(`(async () => {
         const top = () => document.querySelector("#wb-4 .wb-stop").getBoundingClientRect().top, L = st.wb.live;
         L.reader = WB.progressReader(L.batchId);
@@ -1045,7 +1048,7 @@ test("with the helper: a start whose answer is lost after the child started is t
       });
       await h.click("#wb-5 .wb-start");
       await h.until("!!st.wb.launch && !!st.wb.launch.error", "the lost answer");
-      await h.until("st.wb.run && st.wb.run.planId === neNow().plan.planId && st.wb.run.state === 'exited' && st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 300);
+      await h.until("st.wb.run && st.wb.run.planId === neNow().plan.planId && st.wb.run.state === 'exited' && st.wb.live.state && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the run's end", 300);
       assert.match(await h.text("#wb-5 .wb-run-said"), /^The run ended normally \(exit code 0\) and Core reports the batch complete\. .*not that the evaluation passed/u);
       assert.equal(await h.eval("wbGate(neNow().plan)"), "used");
       assert.equal((await calls(h, "POST /api/run")).length, 1);
@@ -1218,7 +1221,7 @@ test("with the helper (R07): leaving the view during a run and coming back to th
       await h.eval("location.hash = '#new'; true");
       await h.until("st.view === 'new' && !!document.getElementById('wb-5')", "the new evaluation again");
       assert.ok(await polls() <= 5, "one polling chain after coming back");
-      await h.until("st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run followed to its end", 300);
+      await h.until("st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the run followed to its end", 300);
       await h.until("!/^The run has started/u.test(document.querySelector('#wb-5 .wb-run-line').textContent)", "the line drawn again");
       assert.match(await h.text("#wb-5 .wb-run-said"), /^The run ended normally \(exit code 0\) and Core reports the batch complete\./u);
       // The workbench view, the same way.
@@ -1259,7 +1262,7 @@ test("with the helper (first run): the page opens on Start, an empty workbench h
       assert.equal(confirmed.focus, "wb-5-title");
       await h.click("#wb-5 .wb-start");
       for (let i = 0; i < 6; i++) { await sleep(150); seen(await at(), "while it starts"); }
-      await h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 300);
+      await h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the run's end", 300);
       await h.until(() => !!document.querySelector("#wb-5 .wb-run-line.ok"), "the line of its end");
       await sleep(300);
       seen(await at(), "at its end");
@@ -1412,7 +1415,7 @@ test("with the helper (UX-02): after a stop, Continue the run asks Core for what
       assert.deepEqual(await asked(), [0, 1, 0], "confirmed is neither unstopped nor started");
       assert.equal(existsSync(join(repo, out, "stop", batch)), true);
       await h.click("#wb-5 .wb-start");
-      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete'", "the end", 600);
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the end", 600);
       assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal, st.wb.run.batchId]"), [0, 300, 300, batch]);
       // Resume withdrew the marker, then started: in that order, once each.
       assert.deepEqual(await h.call(() => window.__spy.calls.map(c => c[0]).filter(k => k === "POST /api/unstop" || k === "POST /api/run")), ["POST /api/unstop", "POST /api/run"]);
