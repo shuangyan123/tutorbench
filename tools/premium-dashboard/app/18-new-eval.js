@@ -22,10 +22,11 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, svg, fig, NURSERY, fmtInt, oneOf, langShort, DEMO, M, PR, WB, WB_CAL_FIELDS, clear, crypto, el, ident, leadTitle, neProto, prChooser, prLive, prSwitch,
-  preBlock, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st, t, wbAlert, wbApi, wbBusy, wbCmd,
-  wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbHead, wbHeld, wbHoldRedraws, wbMoneyPlate,
-  wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable, judgeEl, judgeName */
+/* global $, clear, crypto, DEMO, el, fig, fmtInt, ident, judgeEl, judgeName, langShort, leadTitle, M, neProto, NURSERY,
+  oneOf, PR, prChooser, preBlock, prLive, prSwitch, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st,
+  svg, t, WB, WB_CAL_FIELDS, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate,
+  wbGateWord, wbGoOn, wbHead, wbHeld, wbHoldRedraws, wbKeep, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan,
+  wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
 /* exported neApplyHash, neConfirmPlate, neHash, neModeNow, neModes, neStage, neRefresh, neTouch, newAvailable, renderNew, renderNewLive */
 
 const NE_MODES = ["quick", "full", "import"];
@@ -418,7 +419,7 @@ function renderNewLive() {
     if (!found.current) money.classList.add("ne-old");
     kids.push(money, neConfirmPlate(d, found), wbProgressPlate(plan, { n: 5, hold, entry, form: () => neFormNow(d), replan: () => neMakePlan(d), resumePlan, reread, confirmHere: false }));
   }
-  clear(live).append(...kids);
+  wbKeep(live, () => clear(live).append(...kids));
   if (!found || !found.current) { const p2 = $("wb-2"); if (p2 && plan) p2.classList.add("ne-old"); }
 }
 
@@ -847,7 +848,7 @@ async function neMakePlan(d, opts) {
   w.planSel = w.plans.length - 1;
   w.streamSel = null;
   d.plan = entry;
-  if (!(opts && opts.stay)) setTimeout(() => { const h = $("wb-2-title"); if (h && st.view === "new") { h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true }); } }, 0);
+  if (!(opts && opts.stay)) setTimeout(() => { if (st.view === "new") wbGoOn("wb-2"); }, 0);
 }
 
 // The setup's config and card folder read again (a file changed on disk after it was read): Core is asked again, and
@@ -894,10 +895,10 @@ function neConfirmPlate(d, found, opts) {
   const check = neShaCheck(entry);
   const cfg = "cfg" in o ? o.cfg : (neConfig(d.config) || {}).config || null;
   const items = [
-    ["size", t("neRevSize"), [t("neRevSizeV", { n: n.jobs, line: t("wbCountsLine", { n: n.new, c: n.complete, r: n.restart, u: n.unknown }) }),
+    ["size", t("neRevSize"), [n.new === n.jobs ? t("neRevSizeNew", { n: n.jobs }) : t("neRevSizeV", { n: n.jobs, line: t("wbCountsLine", { n: n.new, c: n.complete, r: n.restart, u: n.unknown }) }),
       t("neRevCalls", { l: sum("logical") ?? "—", x: sum("transport") ?? "—" })]],
-    ["money", t("neRevMoney"), [t("neRevMoneyV", { e: wbUsd(b.envelope), s: t("wbEnvStatus_" + plan.costEnvelopeUsd.status), b: wbUsd(b.budget), h: wbUsd(b.hardCap) }),
-      t("wbWithin_" + within) + (b.simulated ? " · " + t("wbSimulated") : "")], within === "no" ? "bad" : null],
+    ["money", t("neRevMoney"), [b.simulated ? t("wbSimulated") : null, t(b.simulated ? "neRevMoneyIf" : "neRevMoneyV", { e: wbUsd(b.envelope), s: t("wbEnvStatus_" + plan.costEnvelopeUsd.status), b: wbUsd(b.budget), h: wbUsd(b.hardCap) })
+      + " · " + t("wbWithin_" + within)].filter(Boolean), within === "no" ? "bad" : null],
     ["issues", t("neRevIssues"), [t("neRevIssuesV", { b: plan.blockers.length, w: plan.warnings.length, u: plan.unchecked.length })], plan.blockers.length ? "bad" : null],
     ["versions", t("neRevVersions"), [t("neRevConfig", { s: (plan.configSha256 || "—").slice(0, 19) + "…", c: t("neSha_" + check) }),
       plan.cards.map(c => c.id + "@" + c.version).join(", ") || "—",
@@ -932,8 +933,7 @@ function neConfirmPlate(d, found, opts) {
     act.append(el("button", { type: "button", class: "btn-primary", id: "ne-confirm", disabled: !all, onclick: () => {
       wbConfirm(entry);
       renderNewLive();
-      const b5 = $("wb-5-title");
-      if (b5) b5.focus({ preventScroll: true });
+      wbGoOn("wb-5");
     } }, t("neConfirm")));
     if (full && !all) act.append(el("span", { class: "small faint", text: t("neTickAll") }));
   }

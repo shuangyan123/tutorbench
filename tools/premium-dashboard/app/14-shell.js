@@ -6,8 +6,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global render, $, calm, deskLight, setDeskLight, tryDeskLight, AbortController, catEntry, openDossier, spineMark, systemWord, DEMO, DOS, GLASS, M, MOTION, RAIL_KEY, RAIL_QUERIES, WB_TOKEN, catalogueNow, chapterName, clear, code, deskWaiting, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt,
-  folderLine, langName, quotaChip, railMode, relayout, setView, st, svg, t, turnChapter, wbApi, wbCopy, workbenchAvailable, sampleOn, CSS */
+/* global $, AbortController, calm, catalogueNow, catEntry, chapterName, clear, code, CSS, DEMO, deskLight, deskWaiting,
+  DOS, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt, folderLine, GLASS, langName, M, MOTION, NURSERY,
+  openDossier, quotaChip, RAIL_KEY, RAIL_QUERIES, railMode, relayout, render, sampleOn, setDeskLight, setView, spineMark,
+  st, svg, systemWord, t, tryDeskLight, turnChapter, WB_TOKEN, WB_VIEWS, wbApi, wbCopy, wbGoOn, workbenchAvailable */
 /* exported BACKS, backUp, barSlip, nameCut, crossMark, keyOfView, railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
 // ---------- the rail ----------
@@ -251,7 +253,8 @@ function renderStatus() {
   if (diff) box.append(el("button", { type: "button", class: "st-chip stays ver-diff", "data-tip": verCap(t("verRunText", { a: diff.run.slice(0, 7), b: diff.now.slice(0, 7) })), onclick: () => openSettings() }, t("statusVerDiff")));
   const kinds = d ? new Set(d.warnings.map(w => w.code)).size : 0;
   if (kinds) box.append(el("button", { type: "button", class: "st-chip trouble", "data-tip": t("statusProblemsTip"), onclick: goWarnings }, t(kinds === 1 ? "statusProblem1" : "statusProblems", { n: kinds })));
-  if (st.pendingHash) box.append(el("span", { class: "st-chip", "data-tip": t("linkWaiting"), tabindex: "0" }, t("statusLink")));
+  // A new evaluation and the workbench stand without a folder: an address that names one of them waits for nothing.
+  if (st.pendingHash && !WB_VIEWS.has(M.decodeViewState(st.pendingHash).view)) box.append(el("span", { class: "st-chip", "data-tip": t("linkWaiting"), tabindex: "0" }, t("statusLink")));
   const quota = quotaChip();
   if (quota) box.append(quota);
   const filters = d ? activeFilters() : [];
@@ -334,7 +337,7 @@ function renderContext(show) {
 // Each view keeps where it was scrolled to, for as long as what it shows stays the same: the same data, filters, list
 // search, batch picked and language. Coming back to it puts it there again; anything else starts at the top. The
 // browser scrolls the document itself, so keys, find in page and the back button work as anywhere else.
-const SHELL = { shown: null, name: "", memo: new Map(), sig: "", reset: false, loads: 0, restored: false };
+const SHELL = { shown: null, name: "", memo: new Map(), sig: "", reset: false, loads: 0, restored: false, back: null };
 // The page puts each view in its place itself. Left to the browser, Back would first scroll the view being left to the
 // place of the address it goes back to, before the address is read, and that view would keep the wrong place.
 try { window.history.scrollRestoration = "manual"; } catch { /* an old browser or a closed frame: the browser's own rule */ }
@@ -375,7 +378,12 @@ function renderShell(y) {
   renderFold();
   // What the page has no notes for takes no room, and that before a kept place is measured against its height.
   notesShown();
-  if (SHELL.reset) { SHELL.reset = false; SHELL.memo.clear(); window.scrollTo(0, 0); }
+  if (SHELL.reset) {
+    const back = SHELL.back && SHELL.back.view === view ? SHELL.back.id : null;
+    Object.assign(SHELL, { reset: false, back: null });
+    SHELL.memo.clear();
+    if (back && $(back)) wbGoOn(back, false, true); else window.scrollTo(0, 0);
+  }
   else if (SHELL.shown && place !== SHELL.shown) {
     SHELL.memo.set(SHELL.shown, { y, sig: SHELL.sig });
     const kept = SHELL.memo.get(place);
@@ -431,14 +439,14 @@ function readOnAt(at) {
 const HEADS = { view: "", data: "" };
 const toPaper = on => {
   if (on) for (const k of ["view", "data"]) document.documentElement.style.setProperty("--head-" + k, JSON.stringify(HEADS[k]));
-  if (document.documentElement.classList.toggle("to-paper", on) || !on) { GLASS.press(on); relayout(); }
+  if (document.documentElement.classList.toggle("to-paper", on) || !on) { GLASS.press(on); relayout(); NURSERY.relay(); }
 };
 window.addEventListener("beforeprint", () => toPaper(true));
 window.addEventListener("afterprint", () => toPaper(false));
 // Firefox prints a copy of the page as it stands now, at the window's width: there the paper's own width stays, and the plants
 // are set once more under the print rules.
 const COPIES = Boolean(window.CSS && CSS.supports("-moz-appearance", "none"));
-try { window.matchMedia("print").addEventListener("change", e => { if (COPIES) { if (e.matches) relayout(); return; } document.documentElement.classList.remove("to-paper"); GLASS.press(e.matches); relayout(); }); } catch { /* an old browser prints what the screen shows */ }
+try { window.matchMedia("print").addEventListener("change", e => { if (COPIES) { if (e.matches) { relayout(); NURSERY.relay(); } return; } document.documentElement.classList.remove("to-paper"); GLASS.press(e.matches); relayout(); NURSERY.relay(); }); } catch { /* an old browser prints what the screen shows */ }
 let scrollLast = 0;
 // The view's name stands in the bar once the view's own large title has gone under it, not beside it.
 let bigTitle = null;

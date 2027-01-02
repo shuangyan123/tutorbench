@@ -145,5 +145,7 @@ const NURSERY = (() => {
     return { to: u => { want = Math.max(want, Math.min(1, u)); if (on) return; on = true; last = window.performance.now(); whenReady(() => window.requestAnimationFrame(tick)); } };
   }
   const redraw = () => { for (const box of document.querySelectorAll(".nursery")) if (box.bed && box.bed.at) whenReady(() => paint(box, window.performance.now() + 9e6, .05)); };
-  return { bed, mark, redraw, filling, STATES };
+  // On paper, and on the screen again after it: every bed finds its places anew and stands there at once, since no frame is drawn while a page prints.
+  const relay = () => { for (const box of document.querySelectorAll(".nursery")) if (box.bed) { lay(box); if (box.bed.at) whenReady(() => paint(box, window.performance.now() + 9e6, .05)); } };
+  return { bed, mark, redraw, relay, filling, STATES };
 })();

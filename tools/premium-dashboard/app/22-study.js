@@ -16,7 +16,8 @@
 // row give it to this dossier only when the page proves the two are one batch (syAttr); otherwise they say the
 // dossier's attribution is not verified. A batch id, a folder of the same name or a spec that matches is never proof.
 "use strict";
-/* global whenShort, $, AbortController, DOS, M, TextDecoder, WB_TOKEN, catEntry, el, fmtInt, helperAsk, openDossier, plate, render, st, t, wbRunProof, wbSha, gloss */
+/* global $, AbortController, catEntry, colon, DOS, el, fmtInt, gloss, helperAsk, M, openDossier, plate, render, st, T, t,
+  techDetails, TextDecoder, WB_TOKEN, wbRunProof, wbSha, whenShort */
 /* exported calibPlate, calibRow, preBlock, preOfAnswer, rrRevoke, rrWatch, specPlate, studyPlate */
 
 const SY = globalThis.ObservatoryStudy;
@@ -426,11 +427,13 @@ function preBlock(entry) {
     el("tbody", null, SY.PRE_KEYS.map(k => {
       const s = v.checks[k];
       return el("tr", { class: "ne-pre-row ne-pre-r-" + s, "data-check": k },
-        el("th", { scope: "row", text: t("syPreCheck_" + k) }),
+        el("th", { scope: "row" }, el("span", T[st.lang]["syPreTip_" + k] ? { class: "hint", tabindex: "0", "data-tip": t("syPreTip_" + k) } : null, t("syPreCheck_" + k))),
         el("td", { class: "dr-state ne-pre-s ne-pre-s-" + s, text: t("syPre_" + s) }));
     })))));
-  const plan = entry.plan, codes = xs => (xs && xs.length ? xs.map(x => x.code || "?").join(", ") : "—");
-  box.append(el("p", { class: "small ne-pre-detail", text: t("syPreDetail", { b: codes(plan.blockers), w: codes(plan.warnings), u: codes(plan.unchecked) }) }));
   box.append(el("p", { class: "small faint ne-pre-rule", text: t("syPreRule") }));
+  // Who decides in the end, and the plan's own codes, for whoever wants them.
+  const plan = entry.plan, codes = xs => (xs && xs.length ? xs.map(x => x.code || "?").join(", ") : "—");
+  box.append(techDetails("ne-pre", el("p", { class: "small ne-pre-who", text: t("syPreWho") }),
+    ...["modelPins", "authorization"].map(k => el("p", { class: "small ne-pre-what", text: t("syPreCheck_" + k) + colon() + t("syPreTip_" + k) })), el("p", { class: "small ne-pre-detail", text: t("syPreDetail", { b: codes(plan.blockers), w: codes(plan.warnings), u: codes(plan.unchecked) }) })));
   return box;
 }

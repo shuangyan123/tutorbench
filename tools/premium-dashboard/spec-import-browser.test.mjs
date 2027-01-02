@@ -189,6 +189,22 @@ test("a third way in, no new rail entry: a 0.1 spec file is read byte for byte a
     assert.deepEqual(await h.eval("[...document.querySelectorAll('#rail-list .rail-item')].slice(0, 3).map(b => b.dataset.view)"), ["desk", "new", "catalogue"], "the rail as it was");
     assert.match(await h.text(".ne-where"), /^A page opened as a file can import and read a spec; checking and compiling need the local helper/u);
     assert.equal(await h.text("#ne-1-title"), "No spec yet");
+    // Pasted text can be looked at in the structured preview at once, and put away again.
+    const over = () => h.eval("[document.querySelector('.sp-tab[data-view=\"preview\"]').disabled, !!document.querySelector('.sp-example'), !!document.querySelector('.sp-clear')]");
+    assert.deepEqual(await over(), [true, true, false]);
+    await h.fill("#sp-text", EXAMPLE);
+    assert.deepEqual(await over(), [false, false, true], "after a paste");
+    await h.fill("#sp-text", "");
+    assert.deepEqual(await over(), [true, true, false], "and with the text gone");
+    // Who has no spec yet can put the formal example in: the very bytes of its file, pasted, and nothing more happens.
+    await h.click(".sp-example");
+    await h.until("!document.querySelector('.sp-example')", "the example in the text");
+    assert.equal(await h.eval("st.sp.text"), EXAMPLE, "the page's copy of the example is its file");
+    // On paper the whole of it stands line by line: a text box cut over two sheets leaves its first lines out.
+    assert.equal(await h.eval("(() => { window.dispatchEvent(new Event('beforeprint')); const all = [...document.querySelectorAll('#sp-sheet li')].map(n => n.textContent).join('\\n'); window.dispatchEvent(new Event('afterprint')); return all; })()"), EXAMPLE.split(/\r?\n/u).map(line => line || " ").join("\n"), "the text on paper");
+    assert.deepEqual(await h.eval("[st.sp.how, st.sp.view, !!st.sp.check, !!st.sp.compile]"), ["paste", "preview", false, false]);
+    await h.click(".sp-clear");
+    await h.until("!!document.querySelector('.sp-example') && st.sp.text === ''", "the text cleared");
     // Codex's formal example, picked: read as UTF-8, its batch as the heading, laid out as format 0.1's fields.
     await h.file(EXAMPLE, "evaluation-spec.v0.1.json");
     assert.equal(await h.eval("st.sp.text"), EXAMPLE, "the text as the file holds it");

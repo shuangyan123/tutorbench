@@ -20,9 +20,9 @@
 //   eligibility; its result joins the catalogue as a TutorEval result and never Premium's numbers, never an evidence pack.
 // - What the contract does not give (the tutor's model, money, coverage, why a run failed) is said not to be given.
 "use strict";
-/* global GLASS, calm, plateNo, $, AbortController, DEMO, IN, T, TextDecoder, WB_TOKEN, WB_VIEWS, clear, collectInstruments, el, fig,
-  helperAsk, ident, leadTitle, neModeNow, neStage, neState, neTouch, openDossier, render,
-  roman, st, t, techDetails, wbAlert, wbLiveRedraw, wbState */
+/* global $, AbortController, calm, clear, collectInstruments, DEMO, el, fig, GLASS, helperAsk, ident, IN, leadTitle,
+  neModeNow, neStage, neState, neTouch, openDossier, plateNo, render, roman, st, T, t, techDetails, TextDecoder, WB_TOKEN,
+  WB_VIEWS, wbAlert, wbGoOn, wbKeep, wbLiveRedraw, wbState */
 /* exported PR, neProto, prChooser, prLive, prSwitch, renderProto, teActive */
 
 const PR = globalThis.ObservatoryProtocols;
@@ -165,7 +165,7 @@ async function teMakePlan(kind) {
     try { v = JSON.parse(got.text); } catch { err = "abnormal:json"; }
     if (!err) { const r = TE.readPlan(v, req.body); if (r.ok) out = r; else err = "abnormal:" + r.rule; }
   }
-  if (err) { te.note = { kind, code: err }; teRedraw(true); return; }
+  if (err) { te.note = { kind, code: err }; teRedraw(true); if (kind === "plan") wbGoOn("te-2"); return; }
   if (kind === "list") {
     if (f.file === file) te.avail = { file, ids: out.plan.selection.selectedCaseIds, runsPerCase: out.plan.runsPerCase, corpus: out.plan.corpusId + "@" + out.plan.corpusVersion };
     teRedraw(true);
@@ -174,6 +174,7 @@ async function teMakePlan(kind) {
   if (gen !== te.gen) { teRedraw(); return; }
   te.plan = { planId: out.planId, plan: out.plan, body: req.body, gen, hash: "checking", consumed: false, at: Date.now() };
   teRedraw();
+  wbGoOn("te-2");
   let hash;
   try { hash = (await TE.planHashOf(out.plan)) === out.plan.planHash ? "ok" : "bad"; } catch { hash = "nocrypto"; }
   if (te.plan && te.plan.planId === out.planId) { te.plan.hash = hash; teRedraw(); }
@@ -343,9 +344,8 @@ function teRedraw(all) {
   }
   if (st.view !== "new" || neProto() !== "tutoreval" || !$("te-live")) return;
   if (all) { const old = $("te-1"); if (old) old.replaceWith(tePlateOne()); const slip = $("te-sum"); if (slip) slip.replaceWith(teSummary()); }
-  const a = document.activeElement, id = a && a.id && $("te-live").contains(a) ? a.id : null;
-  clear($("te-live")).append(...teLivePlates());
-  if (id && $(id)) $(id).focus({ preventScroll: true });
+  const live = $("te-live");
+  wbKeep(live, () => clear(live).append(...teLivePlates()));
 }
 function renderProto(box) {
   box.append(el("div", { id: "wb-alert", class: "wb-alert-box" }),
@@ -358,11 +358,11 @@ function renderProto(box) {
 // Redrawn by the workbench's polling while TutorEval is on screen: whether Premium runs (the start waits for it).
 function prLive() { if ($("te-live")) teRedraw(); }
 
-function tePlate(n, kindKey, title, extra) {
+function tePlate(n, kindKey, title, id) {
   const sec = el("section", { class: "sec wb-plate ne-plate te-plate", id: "te-" + n, "aria-labelledby": "te-" + n + "-title" });
   sec.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
     plateNo(roman(n), t(kindKey)),
-    el("h2", { id: "te-" + n + "-title", tabindex: "-1", text: title })), extra || null));
+    el("h2", { id: "te-" + n + "-title", tabindex: "-1", text: title }), id ? el("p", { class: "plate-id mono", text: teShort(id), "data-tip": id }) : null)));
   return sec;
 }
 function teRow(key, label, control, note) {
@@ -390,12 +390,11 @@ function tePlateOne() {
     el("button", { type: "button", class: "btn-quiet", id: "te-list", disabled: off || !!te.busy || !TE.FILE_RE.test(f.file), onclick: () => teMakePlan("list") }, t(te.busy === "list" ? "teListing" : "teList"))),
   TE.FILE_RE.test(f.file) || !f.file ? t("teFileNote") : t("teFileBad")));
   if (te.note && te.note.kind === "list") form.append(el("p", { class: "small wb-err te-note", role: "status", text: t("teListFailed", { w: teWhy(te.note.code) }) }));
-  if (te.avail) form.append(el("p", { class: "small te-avail", text: t("teAvail", { n: te.avail.ids.length, r: te.avail.runsPerCase, c: te.avail.corpus }) }));
+  if (te.avail) form.querySelector('[data-row="file"] .ne-v').append(el("p", { class: "small te-avail", text: t("teAvail", { n: te.avail.ids.length, r: te.avail.runsPerCase, c: te.avail.corpus }) }));
   form.append(teRow("way", t("teWayK"), el("div", { class: "ne-choices", role: "radiogroup", "aria-labelledby": "te-k-way" },
     ...TE.WAYS.map(v => el("label", { class: "ne-choice" + (off ? " off" : "") },
       el("input", { type: "radio", name: "te-way", id: "te-way-" + v, value: v, checked: f.way === v, disabled: off, onchange: () => { f.way = v; teTouch(); redraw(); } }),
-      el("span", { class: "ne-c-main", text: t("teWay_" + v) }),
-      el("span", { class: "ne-c-sub small mono", text: TE.MODE_OF[v] })))), t("teWayNote")));
+      el("span", { class: "ne-c-main", text: t("teWay_" + v), "data-tip": TE.MODE_OF[v] })))), t("teWayNote")));
   if (TE.withCases(f.way)) {
     const box = el("div", { class: "te-cases" });
     box.append(el("textarea", { id: "te-cases", class: "mono te-cases-text", rows: "3", spellcheck: "false", disabled: off, placeholder: t("teCasesHint"), "aria-describedby": "te-k-cases",
@@ -459,37 +458,36 @@ function teLivePlates() {
 const teHashWord = h => t("teHash_" + h);
 function tePlanPlate() {
   const te = teState(), held = te.plan, run = te.run, plan = held ? held.plan : run ? run.plan : null;
-  const sec = tePlate(2, "teKind_2", plan ? t("teTitle_2", { h: teShort(plan.planHash) }) : t("teTitle_2none"));
+  const sec = tePlate(2, "teKind_2", plan ? t(plan.tasks.length === 1 ? "teTitle_2one" : "teTitle_2", { n: plan.tasks.length }) : t("teTitle_2none"), plan ? plan.planHash : null);
   if (te.note && te.note.kind === "plan") sec.append(el("p", { class: "small wb-err te-note", role: "status", text: t("tePlanFailed", { w: teWhy(te.note.code) }) }));
   if (!plan) { sec.append(el("p", { class: "small faint", text: te.busy === "plan" ? t("tePlanning") : t("tePlanEmpty") })); return sec; }
   const c = TE.planCounts(plan), s = plan.selection;
+  // A kind of task there is none of is not said; the hash the page worked out again only when it does not agree (the
+  // confirmation says so either way).
+  const odd = held && (held.hash === "bad" || held.hash === "nocrypto");
   sec.append(el("div", { class: "rates inst-rates" },
     fig(t("teTasks"), String(c.tasks), t("teTasksSub", { c: c.cases, r: c.runsPerCase })),
-    fig(t("teJudgeTasks"), String(c.judge), t("teJudgeTasksSub")),
-    fig(t("teDetTasks"), String(c.deterministic), t("teDetTasksSub")),
-    fig(t("teHashK"), t("teHashShort_" + (held ? held.hash : "ok")), teShort(plan.planHash), { cls: "word" + (held && held.hash !== "ok" ? " over" : ""), tip: t("teHashTip") })));
+    c.judge ? fig(t("teJudgeTasks"), String(c.judge), t("teJudgeTasksSub")) : null,
+    c.deterministic ? fig(t("teDetTasks"), String(c.deterministic), t("teDetTasksSub")) : null,
+    odd ? fig(t("teHashK"), t("teHashShort_" + held.hash), teShort(plan.planHash), { cls: "word over", tip: t("teHashTip") }) : null));
   sec.append(ident([
-    [t("teProtocol"), plan.protocol + " · schema " + plan.schemaVersion, "mono"],
-    [t("teAttempt"), String(plan.attempt)],
     [t("teFile"), "artifacts/" + plan.file, "mono"],
     [t("teCorpus"), plan.corpusId + "@" + plan.corpusVersion, "mono"],
     [t("teDataset"), plan.datasetId + "@" + plan.datasetVersion, "mono"],
-    [t("teEvaluator"), plan.evaluatorVersion, "mono"],
-    [t("teScoring"), teShort(plan.scoringIdentity.replace(/^tutor-eval-scoring:sha256:/u, "")), "mono", plan.scoringIdentity],
-    [t("teJudgeK"), t("teJudgeNull")],
-    [t("teSelection"), t("teMode_" + s.mode) + (s.requestedCaseIds.length ? " · " + t("teRequested", { n: s.requestedCaseIds.length }) : "") + (s.limit !== null ? " · limit " + s.limit : "")],
-    [t("teOutput"), plan.output, "mono"]]));
+    [t("teSelection"), t("teMode_" + s.mode) + (s.requestedCaseIds.length ? " · " + t("teRequested", { n: s.requestedCaseIds.length }) : "") + (s.limit !== null ? " · " + t("teLimited", { n: s.limit }) : "")],
+    [t("teAttempt"), String(plan.attempt)]]));
   sec.append(el("p", { class: "small te-notgiven", text: t("teNotGiven") }));
   const rows = plan.tasks.map((x, i) => el("tr", { "data-task": String(i) },
     el("td", { class: "num", text: String(i + 1) }), el("td", { class: "mono", text: x.caseId }), el("td", { class: "mono", text: x.caseVersion }), el("td", { class: "num", text: "#" + x.runIndex }),
     el("td", { class: "mono", text: teShort(x.responseId.replace(/^tutor-response-/u, "")), "data-tip": x.responseId }),
     el("td", { class: x.requiresJudge ? "te-unscored" : null, text: t(x.requiresJudge ? "teTaskJudge" : "teTaskDet") })));
-  sec.append(el("details", { class: "te-tasks", id: "te-tasks", open: plan.tasks.length <= 12 ? true : null },
-    el("summary", { class: "small", text: t("teTaskList", { n: plan.tasks.length }) }),
-    el("div", { class: "scroll-x" }, el("table", { class: "aligned dr-table te-task-table" },
+  sec.append(el("details", { class: "te-tasks techd", id: "te-tasks" },
+    el("summary", { text: t("teTaskList", { n: plan.tasks.length }) }),
+    el("div", { class: "scroll-x" }, el("table", { class: "te-task-table" },
       el("thead", null, el("tr", null, ...["#", t("teColCase"), t("teColVersion"), t("teColRun"), t("teColResponse"), t("teColScoring")].map(h => el("th", { scope: "col", text: h })))),
       el("tbody", null, rows)))));
   sec.append(techDetails("te-plan", ident([
+    [t("teProtocol"), plan.protocol + " · schema " + plan.schemaVersion, "mono"], [t("teEvaluator"), plan.evaluatorVersion, "mono"], [t("teJudgeK"), t("teJudgeNull")], [t("teOutput"), plan.output, "mono"],
     ["planHash", plan.planHash, "mono"], ["corpusSha256", plan.corpusSha256, "mono"], ["datasetSha256", plan.datasetSha256, "mono"], ["scoringIdentity", plan.scoringIdentity, "mono"],
     held ? ["planId", held.planId, "mono"] : null])));
   return sec;
@@ -498,22 +496,23 @@ function tePlanPlate() {
 // with any change of the form, a new plan or a switch of protocol.
 function teConfirmPlate() {
   const te = teState(), held = te.plan, gate = teGate(), confirmed = teConfirmed();
-  const sec = tePlate(3, "teKind_3", confirmed ? t("teConfirmedTitle") : t("teConfirmTitle"));
+  const used = gate === "used", sec = tePlate(3, "teKind_3", t(used ? "teConfirmUsed" : confirmed ? "teConfirmedTitle" : "teConfirmTitle"));
   if (!held) { sec.append(el("p", { class: "small faint", text: te.run ? t("teConfirmGone") : t("tePlanEmpty") })); return sec; }
   const plan = held.plan, c = TE.planCounts(plan);
   const items = [
     ["plan", t("teRevPlan"), [t("teRevPlanV", { h: teShort(plan.planHash), n: c.tasks, c: c.cases, r: c.runsPerCase }), teHashWord(held.hash)], held.hash !== "ok" ? "bad" : null],
-    ["judge", t("teRevJudge"), [t("teRevJudgeV", { n: c.judge, d: c.deterministic }), t("teRevJudgeV2")]],
+    ["judge", t("teRevJudge"), [[c.judge ? t("teRevJudgeV", { n: c.judge }) : null, c.deterministic ? t("teRevDetV", { d: c.deterministic }) : null].filter(Boolean).join(" "), t("teRevJudgeV2")]],
     ["output", t("teRevOutput"), [plan.output, t("teRevOutputV")]],
     ["offline", t("teRevOffline"), [t("teRevOfflineV"), t("teRevOfflineV2")]],
   ];
   const can = !gate && !confirmed;
-  const list = el("div", { class: "ne-review", role: "group", "aria-label": t("teRevGroup") });
+  // Once it has been used the four points are what was confirmed: read, no longer ticked.
+  const list = el("div", { class: "ne-review", role: used ? null : "group", "aria-label": used ? null : t("teRevGroup") });
   for (const [k, label, lines, cls] of items) {
     const id = "te-rev-" + k;
     list.append(el("div", { class: "ne-rev" + (cls ? " " + cls : "") },
-      el("input", { type: "checkbox", id, checked: confirmed || te.ticks.has(k), disabled: !can, onchange: e => { if (e.target.checked) te.ticks.add(k); else te.ticks.delete(k); teRedraw(); } }),
-      el("label", { class: "ne-rev-k", for: id, text: label }),
+      used ? el("span", { class: "ne-rev-dot", "aria-hidden": "true" }) : el("input", { type: "checkbox", id, checked: confirmed || te.ticks.has(k), disabled: !can, onchange: e => { if (e.target.checked) te.ticks.add(k); else te.ticks.delete(k); teRedraw(); } }),
+      el(used ? "span" : "label", { class: "ne-rev-k", for: used ? null : id, text: label }),
       el("div", { class: "ne-rev-v" }, ...lines.map(x => el("span", { text: x })))));
   }
   sec.append(list);
@@ -527,7 +526,7 @@ function teConfirmPlate() {
       if (teGate() || !items.every(([k]) => te.ticks.has(k))) return;
       te.confirm = { planId: held.planId, planHash: plan.planHash, gen: te.gen, at: Date.now() };
       teRedraw();
-      const h = $("te-4-title"); if (h) h.focus({ preventScroll: true });
+      wbGoOn("te-4");
     } }, t("teConfirm")));
     if (!all) act.append(el("span", { class: "small faint", text: t("teTickAll") }));
   }
@@ -537,41 +536,40 @@ function teConfirmPlate() {
 // Plate IV: one start; the progress, read by the processed prefix of the tasks; the stop; what happened, and the way on.
 function teRunPlate() {
   const te = teState(), run = te.run, confirmed = teConfirmed();
-  const sec = tePlate(4, "teKind_4", run ? t("teState_" + run.state) : t("teTitle_4"));
+  const n = run ? run.plan.tasks.length : 0, over = !!run && run.state === "completed";
+  const sec = tePlate(4, "teKind_4", !run ? t("teTitle_4") : over ? t(n === 1 ? "teDoneOne" : "teDoneAll", { n }) : t("teState_" + run.state));
+  if (run || confirmed) sec.classList.add("wb-now");
   if (!run) {
     // Nothing runs, or the last run ended and a new plan waits: its start.
     const gate = teGate();
     sec.append(el("div", { class: "wb-actions" },
-      el("button", { type: "button", class: "btn-primary", id: "te-start", disabled: !confirmed, onclick: e => { e.currentTarget.disabled = true; teStart(); } }, t("teStart")),
+      el("button", { type: "button", class: "btn-primary", id: "te-start", disabled: !confirmed, onclick: e => { e.currentTarget.disabled = true; teStart(); wbGoOn("te-4"); } }, t("teStart")),
       el("span", { class: "small faint", text: confirmed ? t("teStartNote") : gate && gate !== "noplan" ? t("teGate_" + gate) : t("teStartNeed") })));
     sec.append(...teHistory());
     return sec;
   }
   const p = run.progress, total = run.plan.tasks.length, done = p ? p.completed : 0;
   sec.setAttribute("data-state", run.state);
-  sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("teStateK"), t("teStateWord_" + run.state), run.error ? teWhy(run.error) : null, { cls: "word" + (["failed", "unknown", "gone", "integrity", "abnormal", "refused"].includes(run.state) ? " over" : "") }),
-    fig(t("teDone"), [String(done), el("small", { text: "/" + total })], t("teDoneSub"))));
-  sec.append(ident([
-    [t("teInvocation"), run.invocationId || t("teNoInvocation"), "mono"],
-    [t("teAttempt"), String(run.attempt)],
-    [t("teHashK"), teShort(run.planHash), "mono", run.planHash],
-    [t("teOutput"), "runs/tutor-eval/" + run.planHash + "/", "mono"]]));
-  sec.append(el("span", { class: "wb-bar te-bar", role: "img", "aria-label": t("teBarAria", { d: done, n: total }) },
-    el("span", { class: "wb-bar-done", style: "width:" + (total ? (done / total) * 100 : 0).toFixed(2) + "%" })));
-  if (done) {
-    const last = run.plan.tasks[done - 1];
-    sec.append(el("p", { class: "small te-last", text: t("teLast", { c: last.caseId, r: last.runIndex }) }));
-  }
-  sec.append(el("p", { class: "small te-state-line", id: "te-state-line", role: "status", text: t("teLine_" + run.state, { h: run.planHash, s: p && p.resultSha256 ? teShort(p.resultSha256) : "—" }) }));
   const act = el("div", { class: "wb-actions" });
   if (run.state === "running" || run.state === "stopping") {
     act.append(el("button", { type: "button", class: "btn-primary wb-stop", id: "te-stop", disabled: run.state === "stopping" || !!run.stopAsked, onclick: () => teAsk("stop") }, t(run.state === "stopping" || run.stopAsked ? "teStopping" : "teStop")),
       el("span", { class: "small faint", text: t("teStopNote") }));
   }
   if (run.state === "lost" || run.state === "abnormal") act.append(el("button", { type: "button", class: "btn-quiet", id: "te-ask", onclick: () => teAsk("progress") }, t("teAskAgain")));
-  if (act.childNodes.length) sec.append(act);
-  if (!teActive() && run.state !== "completed") sec.append(teRerunBox(run));
+  // First what it means and what can be done now; then how far it got; what it is called last, in the fold.
+  const line = el("p", { class: "te-state-line", id: "te-state-line", role: "status" }, run.error ? el("span", { class: "te-why wb-err", text: teWhy(run.error) + " " }) : null, t("teLine_" + run.state, { h: run.planHash, s: p && p.resultSha256 ? teShort(p.resultSha256) : "—" }));
+  sec.append(...[line, act.childNodes.length ? act : null].filter(Boolean));
+  if (!over) {
+    sec.append(el("div", { class: "rates inst-rates" }, fig(t("teDone"), [String(done), el("small", { text: "/" + total })], done ? t("teLast", { c: run.plan.tasks[done - 1].caseId, r: run.plan.tasks[done - 1].runIndex }) : null)));
+    sec.append(el("span", { class: "wb-bar te-bar", role: "img", "aria-label": t("teBarAria", { d: done, n: total }) },
+      el("span", { class: "wb-bar-done", style: "width:" + (total ? (done / total) * 100 : 0).toFixed(2) + "%" })));
+  }
+  if (!teActive() && !over) sec.append(teRerunBox(run));
+  sec.append(techDetails("te-run", ident([
+    [t("teInvocation"), run.invocationId || t("teNoInvocation"), "mono"],
+    [t("teAttempt"), String(run.attempt)],
+    [t("teHashK"), run.planHash, "mono"],
+    [t("teOutput"), "runs/tutor-eval/" + run.planHash + "/", "mono"]])));
   sec.append(...teHistory());
   return sec;
 }
@@ -600,31 +598,37 @@ function teHistory() {
 function teResultPlate() {
   const te = teState(), run = te.run, r = te.result, final = run.progress;
   const sec = tePlate(5, "teKind_5", r && r.state === "ok" ? t("teResultTitleOk") : t("teResultTitle"));
-  sec.append(el("p", { class: "small te-lead", text: t("teResultLead", { o: "runs/tutor-eval/" + run.planHash + "/", s: teShort(final.resultSha256) }) }));
-  const pickers = el("div", { class: "wb-actions te-pickers" },
-    el("label", { class: "btn-quiet te-pick-btn", for: "te-folder" }, t("tePickFolder")),
-    el("input", { type: "file", id: "te-folder", class: "te-file-input", webkitdirectory: "", onchange: e => { const fs = e.target.files; if (fs && fs.length) teReadFiles(fs); e.target.value = ""; } }),
-    el("label", { class: "btn-quiet te-pick-btn", for: "te-files" }, t("tePickFiles")),
-    el("input", { type: "file", id: "te-files", class: "te-file-input", multiple: "", accept: ".json,.jsonl", onchange: e => { const fs = e.target.files; if (fs && fs.length) teReadFiles(fs); e.target.value = ""; } }));
+  const choose = (id, attrs) => el("input", { type: "file", id, class: "te-file-input", tabindex: "-1", "aria-hidden": "true", ...attrs, onchange: e => { const fs = e.target.files; if (fs && fs.length) teReadFiles(fs); e.target.value = ""; } });
+  const folder = "runs/tutor-eval/" + run.planHash;
+  const pickers = el("div", { class: "te-pickers" },
+    el("div", { class: "wb-dossier-row" }, el("button", { type: "button", class: "btn-primary", id: "te-folder-go", onclick: () => $("te-folder").click() }, t("tePickFolder")),
+      el("span", { class: "wb-dossier-where" }, t("wbLoadOutWhere") + " ", el("span", { class: "mono", text: folder }))),
+    el("p", { class: "small te-lead" }, t("teResultLead", { s: teShort(final.resultSha256) }) + " ", el("button", { type: "button", class: "btn-quiet", id: "te-files-go", onclick: () => $("te-files").click() }, t("tePickFiles"))),
+    choose("te-folder", { webkitdirectory: "" }), choose("te-files", { multiple: "", accept: ".json,.jsonl" }));
   if (!r || r.state !== "ok") sec.append(pickers);
+  let checks = null;
   if (r) {
     const steps = ["files", "bytes", "plan", "ledger", "content", "helper"];
     const by = new Map(r.checks.map(c => [c.k, c]));
-    sec.append(el("ol", { class: "te-checks small", id: "te-checks" }, ...steps.filter(k => k !== "files" || by.has("files")).map(k => {
+    checks = el("ol", { class: "te-checks small", id: "te-checks" }, ...steps.filter(k => k !== "files" || by.has("files")).map(k => {
       const c = by.get(k), s = c ? (c.ok ? "ok" : "bad") : r.state === "checking" ? "wait" : "skip";
       return el("li", { class: "te-check te-" + s, "data-check": k }, el("span", { class: "te-check-k", text: t("teCheck_" + k) }), el("span", { class: "te-check-v", text: t("teCheckState_" + s) + (c && c.note ? " · " + c.note : "") }));
-    })));
+    }));
+    if (r.state !== "ok") sec.append(checks);
     if (r.state === "refused") sec.append(el("p", { class: "small wb-err", role: "status", id: "te-refused", text: t("teRefused") }));
   }
   if (r && r.state === "ok") {
     const x = r.item, unscored = x.attest.unscored;
+    sec.append(el("div", { class: "wb-actions" }, el("button", { type: "button", class: "btn-primary", id: "te-open", onclick: () => openDossier(globalThis.ObservatoryDossier.instrumentId(x), "diagnostics") }, t("teOpen"))));
     sec.append(el("div", { class: "rates inst-rates te-result" },
       fig(t("teCaseRuns"), String(x.caseRunCount), t("teCaseRunsSub")),
       fig(t("teCounts"), [String(x.counts.passed), el("small", { text: "/" + x.caseRunCount })], t("teCountsSub", { p: x.counts.passed, f: x.counts.failed, e: x.counts.error })),
       fig(t("teUnscored"), String(unscored), t("teUnscoredSub"), { cls: unscored ? "na" : null }),
       fig(t("teOverall"), x.overallScore === null ? t("teOverallNull") : x.overallScore.toFixed(2), x.overallScore === null ? t("teOverallNullSub") : null, { cls: x.overallScore === null ? "na" : null })));
     sec.append(el("p", { class: "small te-notpass", text: t("teNotPass") }));
-    sec.append(el("div", { class: "wb-actions" }, el("button", { type: "button", class: "btn-quiet", id: "te-open", onclick: () => openDossier(globalThis.ObservatoryDossier.instrumentId(x), "diagnostics") }, t("teOpen"))));
+    const fold = techDetails("te-checks", checks);
+    fold.querySelector("summary").textContent = t("teChecksOk", { n: checks.children.length });
+    sec.append(fold);
   }
   sec.append(el("p", { class: "small faint", text: t("teResultLocal") }));
   return sec;

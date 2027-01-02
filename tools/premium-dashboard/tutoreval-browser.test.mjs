@@ -253,6 +253,10 @@ test("a run: one confirmed start, its progress, completion, the result claimed b
     await setForm(h, { file, way: "limit", limit: 2 });
     const p = await makePlan(h);
     assert.equal(p.hash, "ok");
+    // The page goes on to the plan that was asked for.
+    await sleep(900);
+    const top = await h.eval("(() => { const n = document.getElementById('te-2-title'); return [document.activeElement === n, n.getBoundingClientRect().top > 40 && n.getBoundingClientRect().top < innerHeight * .5]; })()");
+    assert.deepEqual(top, [true, true], "the plan's title is in sight and holds the keyboard");
     // Not before the confirmation; the confirmation only with every line ticked.
     assert.equal(await h.eval("document.getElementById('te-start').disabled"), true);
     await h.click("te-rev-plan");
@@ -271,12 +275,16 @@ test("a run: one confirmed start, its progress, completion, the result claimed b
     assert.equal(h.calls("run").length, 1, "one start");
     const four = await h.text("te-4");
     assert.match(four, /Completed is not a pass/u);
-    assert.match(four, /Processed\s*4\s*\/4/u);
+    assert.match(four, /Done: all 4 tasks were processed/u);
+    // What was confirmed is read, no longer ticked; the next thing to do is the one leading button on the plate below.
+    assert.deepEqual(await h.eval("[document.querySelectorAll('#te-3 input').length, document.querySelectorAll('#te-3 .ne-rev').length]"), [0, 4]);
+    assert.deepEqual(await h.eval("[...document.querySelectorAll('#te-live .btn-primary')].map(b => b.textContent)"), ["Open the results folder"]);
+    assert.match(await h.text("te-5"), new RegExp("In the window that opens, pick runs/tutor-eval/" + run.planHash, "u"));
     // The result: the three files, claimed by their bytes, then the helper's own check.
     const got = await h.pick(files(dir(run.planHash)));
     assert.deepEqual(got, { state: "ok", checks: ["bytes:ok", "plan:ok", "ledger:ok", "content:ok", "helper:ok"] });
     const five = await h.text("te-5");
-    assert.match(five, /Result checked by its bytes/u);
+    assert.match(five, /The result is checked and ready to read/u);
     assert.match(five, /Case runs\s*4/u);
     assert.match(five, /Passed\s*0\s*\/4\s*passed 0 · failed 0 · error 4/u);
     assert.match(five, /Unscored\s*4/u);
@@ -1016,8 +1024,8 @@ test("in Chinese, and at every width: the five plates read, nothing scrolls side
     await h.pick(files(dir(r.planHash)));
     assert.deepEqual(await plates(h), ["te-1", "te-2", "te-3", "te-4", "te-5"]);
     const all = await h.eval("[...document.querySelectorAll('#new-eval .te-plate')].map(n => n.textContent).join(' ').replace(/\\s+/g, ' ')");
-    assert.match(all, /执行完成不等于评测通过/u);
-    assert.match(all, /总分\s*未评分\s*Core 给出空值：没有总分，不当作 0/u);
+    assert.match(all, /跑完不等于评测通过/u);
+    assert.match(all, /总分\s*未评分\s*Core 没有给总分，不当成 0/u);
     assert.doesNotMatch(all, /续跑|继续运行/u, "TutorEval is never resumed");
     const found = [];
     for (const [width, height] of [[3840, 2160], [2560, 1440], [1920, 1080], [1440, 900], [1366, 768], [1024, 768], [720, 900], [390, 844], [320, 640]]) {
