@@ -177,7 +177,9 @@ function blocks(list, k, counter, from) {
       case "table": {
         const n = ++counter.table;
         const num = (i) => (b.numeric.includes(i) ? ' class="r"' : "");
-        return region(`Table ${n}`, `表 ${n}`, `<table class="ax-num"><caption><b>${bi(`TABLE ${n}`, `表 ${n}`)}</b>${k.I(b.caption)}</caption><thead><tr>${b.head.map((h, i) => `<th scope="col"${num(i)}>${k.I(h)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((row) => `<tr>${row.map((c, i) => `<td${num(i)}>${k.I(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+        // a cell of two or three Chinese characters is one word: on a phone it never stands in a column one character wide
+        const cell = (c) => (/^\p{Script=Han}{2,3}$/u.test(c.zh) ? k.I(c).replace('class="zh"', 'class="zh ax-nw"') : k.I(c));
+        return region(`Table ${n}`, `表 ${n}`, `<table class="ax-num"><caption><b>${bi(`TABLE ${n}`, `表 ${n}`)}</b>${k.I(b.caption)}</caption><thead><tr>${b.head.map((h, i) => `<th scope="col"${num(i)}>${cell(h)}</th>`).join("")}</tr></thead><tbody>${b.rows.map((row) => `<tr>${row.map((c, i) => `<td${num(i)}>${cell(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
       }
       case "figure": {
         const n = ++counter.figure;

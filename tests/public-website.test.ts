@@ -720,7 +720,7 @@ test("static website build emits the public artifact files and route shell", asy
 
     // 76 + the Observatory: its page and the tool on the synthetic sample (/observatory/, /observatory/try/)
     // + the back issues: the list and the first issue (/issues/, /issues/1/)
-    assert.equal(routeCount, 80);
+    assert.equal(routeCount, 81);
     assert.match(zhHomeHtml, /<html lang="zh-CN" data-ui-locale="zh-CN">/);
     assert.match(zhHomeHtml, /部署之前，先看证据/);
     assert.match(zhHomeHtml, /href="\/zh-cn\/run\/">/);

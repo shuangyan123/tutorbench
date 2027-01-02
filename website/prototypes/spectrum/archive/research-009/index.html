@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ccd6ec">
+<title>RESEARCH-009: TutorBench v0.1: First six-model matched-case pilot — Teachometry Archive</title>
+<meta name="description" content="Asked one fractions question once, five of six models met all four requirements we checked; GPT-6 Luna handed the student the common denominator.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../assets/logo/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../assets/logo/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="../../assets/logo/favicon-16.png" sizes="16x16" type="image/png">
+<link rel="apple-touch-icon" href="../../assets/logo/apple-touch-icon.png">
+<link rel="manifest" href="../../site.webmanifest">
+<link rel="stylesheet" href="../../fonts.css" media="print" data-fonts>
+<noscript><link rel="stylesheet" href="../../fonts.css"></noscript>
+<link rel="stylesheet" href="../../spectrum.css">
+<link rel="stylesheet" href="../../journal.css">
+<link rel="stylesheet" href="../../archive.css">
+<noscript><link rel="stylesheet" href="../../noscript.css"></noscript>
+<script>
+  // Web fonts (fonts.css). On a reader's first visit the page paints at once in their own fonts and
+  // the site's fonts are fetched right after that first paint, so a slow connection never waits for
+  // text. Once the fonts are cached the next pages ask for them up front, as an ordinary stylesheet.
+  (function () {
+    var link = document.querySelector("link[data-fonts]");
+    if (!link) return;
+    var KEY = "teachometry-fonts";
+    var done = false;
+    function use() {
+      if (done) return;
+      done = true;
+      link.media = "all";
+      if (!document.fonts || !document.fonts.ready) return;
+      var slow = false;
+      document.fonts.ready.then(function () {
+        if (slow) return;
+        try { window.localStorage.setItem(KEY, "1"); } catch (e) { /* storage is optional */ }
+      });
+      // A font that arrives late would change the text under a reader who is already reading. On a
+      // slow connection (a face still on its way two seconds after it was asked for) the faces that
+      // have not arrived are dropped for this page: the text keeps the reader's own font from
+      // first paint to last, and nothing is swapped late. The next page tries again.
+      var asked = [], since = [];
+      function faces() { var list = []; document.fonts.forEach(function (f) { list.push(f); }); return list; }
+      function plain(name) { return String(name).replace(/["']/g, "").trim(); }
+      // asked for and not here yet: Safari reports such a face as "error" until it arrives
+      // (a stand-in, "... Fallback", is a font of the reader's own: a system without it is not a slow connection)
+      function waiting(f) { return f.status === "loading" || f.status === "error"; }
+      var watch = window.setInterval(function () {
+        faces().forEach(function (f) { if (waiting(f) && !/ Fallback$/.test(plain(f.family)) && asked.indexOf(f) < 0) { asked.push(f); since.push(Date.now()); } });
+      }, 250);
+      window.setTimeout(function () {
+        window.clearInterval(watch);
+        var now = Date.now(), sheet = null;
+        try { sheet = link.sheet && link.sheet.cssRules ? link.sheet : null; } catch (e) { /* not readable */ }
+        var late = asked.some(function (f, i) { return waiting(f) && now - since[i] >= 2000; });
+        if (sheet && !late) return;
+        slow = true;
+        try { window.localStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
+        if (!sheet) { link.media = "print"; return; }   // not even the list of fonts has arrived
+        // the page's faces are listed in the order of the @font-face rules in fonts.css
+        var all = faces(), rules = sheet.cssRules, i;
+        if (all.length !== rules.length) return;
+        for (i = 0; i < rules.length; i++) if (!rules[i].style || plain(rules[i].style.getPropertyValue("font-family")) !== plain(all[i].family)) return;
+        for (i = rules.length - 1; i >= 0; i--) if (all[i].status !== "loaded") sheet.deleteRule(i);
+      }, 3400);
+    }
+    var cached = null;
+    try { cached = window.localStorage.getItem(KEY); } catch (e) { /* storage is optional */ }
+    var paint = window.PerformanceObserver && PerformanceObserver.supportedEntryTypes &&
+      PerformanceObserver.supportedEntryTypes.indexOf("paint") >= 0;
+    if (cached || !paint || document.prerendering) { use(); return; }   // opened ahead of a click: there is no first paint to wait for
+    var observer = new PerformanceObserver(function (list) {
+      if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); use(); }
+    });
+    observer.observe({ type: "paint", buffered: true });
+    // a page opened in a background tab does not paint until it is shown
+    window.setTimeout(function () { if (document.visibilityState === "visible") use(); }, 3000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") window.setTimeout(use, 3000); });
+  })();
+</script>
+<script>
+  // 在首帧前决定语言，避免闪烁。?lang=zh / ?lang=en 优先，其次浏览器语言。
+  (function () {
+    function otherLanguagePath(root) {
+      // published site: /…/page/ in English, /…/zh-cn/page/ in Chinese; data-route-depth is how many
+      // folders the page sits below the site root, so the other address is built from this URL alone
+      var depth = parseInt(root.getAttribute("data-route-depth") || "", 10);
+      var lang = root.getAttribute("data-route-lang");
+      if (isNaN(depth) || depth < 0 || (lang !== "en" && lang !== "zh")) return null;
+      var parts = location.pathname.replace(/[^/]*$/, "").split("/").filter(Boolean);
+      var cut = parts.length - depth - (lang === "zh" ? 1 : 0);
+      if (cut < 0 || (lang === "zh" && parts[cut] !== "zh-cn")) return null;
+      var rest = depth ? parts.slice(parts.length - depth) : [];
+      var path = parts.slice(0, cut).concat(lang === "en" ? ["zh-cn"] : [], rest);
+      return "/" + path.join("/") + (path.length ? "/" : "");
+    }
+
+    var root = document.documentElement;
+    // which language the reader wants: ?lang= first, then the choice they made on the toggle, then the browser
+    var q = new URLSearchParams(location.search).get("lang");
+    var saved = null;
+    try { saved = window.localStorage.getItem("teachometry-lang"); } catch (e) { /* storage is optional */ }
+    var browser = ((navigator.languages && navigator.languages[0]) || navigator.language || "").toLowerCase();
+    // the 404 page answers at any address: under /zh-cn/ it answers in Chinese
+    var lost = !root.getAttribute("data-route-lang") && /\/zh-cn(\/|$)/.test(location.pathname);
+    var wantZh = q ? q.indexOf("zh") === 0 : lost ? true : saved ? saved === "zh" : browser.indexOf("zh") === 0;
+    // the published site has one URL per language (/zh-cn/...): the build marks each page with
+    // data-route-lang and data-route-depth; a Chinese reader landing on an English URL is sent across
+    var fixed = root.getAttribute("data-route-lang");
+    var other = fixed === "en" && wantZh ? otherLanguagePath(root) : null;
+    // the reader keeps the place they were sent to: the #anchor and any ?query go across as well
+    if (other) location.replace(location.origin + other + location.search + location.hash);
+    var zh = fixed ? fixed === "zh" : wantZh;
+    root.setAttribute("data-lang", zh ? "zh" : "en");
+    root.lang = zh ? "zh-CN" : "en";
+    if (new URLSearchParams(location.search).get("motion") === "reduce") root.setAttribute("data-motion", "reduce");
+    // display face: high-contrast didone (stand-in for Kessler) by default; ?display=grotesk for the Swiss version
+    var qs = new URLSearchParams(location.search);
+    root.setAttribute("data-display", qs.get("display") === "grotesk" ? "grotesk" : "didone");
+    // serif for the display headings: cormorant (default, chosen 2026-10-23) / bodoni / instrument
+    // (?serif=… or #bodoni / #instrument, since the hosted preview passes only a plain hash)
+    function serif() {
+      var v = qs.get("serif") || location.hash.slice(1);
+      root.setAttribute("data-serif", /^(bodoni|instrument)$/.test(v) ? v : "cormorant");
+    }
+    serif();
+    window.addEventListener("hashchange", serif);
+    if (location.hash === "#beads") root.classList.add("beads");
+  })();
+</script>
+<script>
+  // Turning a page (spectrum.css, "turning a page"). The bar stays where it is and the page under it
+  // changes. A picture that was pressed grows into the picture of the page it opens, and goes back into
+  // its place on the way back. The next and the previous essay, case or record turn over like a leaf.
+  (function () {
+    if (!("onpagereveal" in window) || !window.navigation) return;
+    var root = document.documentElement, KEY = "teachometry-leaf";
+    function path(url) { return new URL(url, location.href).pathname.replace(/index\.html$/, ""); }
+    function seen(el) { var r = el && el.getBoundingClientRect(); return r && r.width && r.bottom > 0 && r.top < innerHeight ? el : null; }
+    // the link at the foot of a page that leads to the next one or the one before
+    function leaf(url) {
+      var to = path(url), links = document.querySelectorAll("[data-turn], .essay-nav a.next, .essay-nav a.prev"), i, a;
+      for (i = 0; i < links.length; i += 1) { a = links[i]; if (path(a.href) === to) return a.getAttribute("data-turn") || (a.classList.contains("prev") ? "prev" : "next"); }
+      return "";
+    }
+    // the same page in the other language: only the words change, so the two are laid over each other and dissolve
+    function tongue(url) { var a = path(url), b = path(location.href), cut = /(^|\/)zh-cn(?=\/)/; return a !== b && a.replace(cut, "$1").replace(/\/+/g, "/") === b.replace(cut, "$1").replace(/\/+/g, "/"); }
+    // the postcard in front on the Archive's shelf may be drawn in WebGL: a copy of it is set down in its place
+    function shelved(to) {
+      var a = document.querySelector(".ax-pc.on a"), r = a && a.getBoundingClientRect(), pic = a && /\bp-\d+/.exec(a.parentNode.className), el;
+      if (!pic || path(a.href) !== to || !seen(a)) return null;
+      el = document.createElement("span");
+      el.className = "ax-lift " + pic[0];
+      el.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px";
+      document.body.appendChild(el);
+      return el;
+    }
+    // the picture two pages share, as [element, name]
+    function picture(url, arriving, back) {
+      var to = path(url), archive = /\/archive\//.test(to), own = document.querySelector(".ax-own"), all, i, el;
+      if (archive && own && arriving && !back) return [seen(own), "card"];
+      all = document.querySelectorAll("a[href] img[data-cover], a[href] [data-quote]");
+      for (i = 0; i < all.length; i += 1) if (path(all[i].closest("a").href) === to && seen(all[i])) return [all[i], archive ? "card" : all[i].hasAttribute("data-cover") ? "cover" : "quote"];
+      if (archive) return [own ? seen(own) : shelved(to), "card"];
+      // a case's page: its own headline, on the way in and on the way back to the list
+      if (/\/data\/cases\/$/.test(to) || /\/data\/cases\/[^/]+\/$/.test(path(location.href))) return [seen(document.querySelector("[data-quote-open]")), "quote"];
+      el = /\/blog\/|^\/(?:zh-cn\/)?$/.test(to) ? seen(document.querySelector("[data-cover-open] img")) : null;
+      return [el, "cover"];
+    }
+    function turn(event, url, arriving, back) {
+      var t = event.viewTransition, way = "", named = [], shared;
+      if (!t) return;
+      if (root.getAttribute("data-motion") === "reduce") { t.skipTransition(); return; }
+      // which way the leaf turns is read on the page being left and handed to the page that opens
+      try {
+        if (arriving) { way = sessionStorage.getItem(KEY) || ""; sessionStorage.removeItem(KEY); }
+        else { way = url ? leaf(url) : ""; if (way) sessionStorage.setItem(KEY, way); else sessionStorage.removeItem(KEY); }
+      } catch (e) { way = ""; }
+      function name(el, as) { if (el) { el.style.viewTransitionName = as; named.push(el); } }
+      name(document.querySelector(".bar"), "bar");
+      if (url && tongue(url)) root.setAttribute("data-tongue", "");
+      else if (way) { if (arriving) root.setAttribute("data-leaf", way); }
+      else if (url) { shared = picture(url, arriving, back); name(shared[0], shared[1]); }
+      var done = function () {
+        root.removeAttribute("data-leaf"); root.removeAttribute("data-tongue");
+        named.forEach(function (el) { if (el.classList.contains("ax-lift")) el.remove(); else el.style.viewTransitionName = ""; });
+      };
+      t.finished.then(done, done);
+    }
+    addEventListener("pageswap", function (e) { var a = e.activation; turn(e, a && a.entry && a.entry.url, false, a && a.navigationType === "traverse"); });
+    addEventListener("pagereveal", function (e) { var a = navigation.activation; turn(e, a && a.from && a.from.url, true, a && a.navigationType === "traverse"); });
+  })();
+</script>
+</head>
+<body data-light="archive">
+<a class="skip" href="#main"><span class="en">Skip to content</span><span class="zh" lang="zh-CN">跳到正文</span></a>
+
+<header class="bar" data-bar>
+  <a class="wordmark" href="../../index.html"><img src="../../assets/logo/teachometry-wordmark.svg" alt="Teachometry" width="460" height="106" fetchpriority="high"></a>
+  <nav class="nav" aria-label="Primary">
+    <a href="../../methodology/index.html"><span class="en">Method</span><span class="zh" lang="zh-CN">方法</span></a>
+    <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+    <a href="../../archive/index.html" aria-current="page"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+    <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+  </nav>
+  <div class="bar-end">
+    <button class="search-btn" type="button" data-search-open aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6"/><path d="m10.2 10.2 3.9 3.9"/></svg><span class="sr-only"><span class="en">Search</span><span class="zh" lang="zh-CN">搜索</span></span></button>
+    <button class="lang" type="button" data-lang-toggle translate="no" aria-label="中 / EN: switch to Chinese" data-aria-label-en="中 / EN: switch to Chinese" data-aria-label-zh="中 / EN：切换到英文">
+      <span class="lang-opt" data-opt="zh"><svg viewBox="0 0 1000 1000" aria-hidden="true"><path d="M93 212H907V697H809V305H187V702H93ZM142 549H865V642H142ZM448 36H547V963H448Z"/></svg></span><span class="lang-sep" aria-hidden="true">/</span><span class="lang-opt" data-opt="en">EN</span>
+    </button>
+    <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu"><span class="en">Menu</span><span class="zh" lang="zh-CN">菜单</span><i aria-hidden="true"></i></button>
+  </div>
+  <nav class="menu" id="site-menu" aria-label="Site" data-menu hidden>
+    <div class="wrap menu-grid">
+      <p class="menu-first"><a class="m-run" href="../../run/index.html" data-pic="run"><span class="en">Run it yourself</span><span class="zh" lang="zh-CN">自己运行</span></a><a href="../../index.html#methods" data-pic="benchmark" translate="no">TutorBench</a><a href="../../work-with-us/index.html" class="nav-work" data-pic="work"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a></p>
+      <div class="menu-col">
+        <p class="menu-h"><span class="en">The issue</span><span class="zh" lang="zh-CN">本期</span></p>
+        <a href="../../index.html#contents" data-pic="contents"><b><span class="en">In this issue</span><span class="zh" lang="zh-CN">本期目录</span></b></a>
+        <a href="../../methodology/index.html" data-pic="methodology"><b><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></b> <small><span class="en">how a reply is read</span><span class="zh" lang="zh-CN">怎样读一段回复</span></small></a>
+        <a href="../../data/cases/index.html" data-pic="cases"><b><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></b> <small><span class="en">24 situations</span><span class="zh" lang="zh-CN">24 个情境</span></small></a>
+        <a href="../../leaderboard/index.html" data-pic="results"><b><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></b> <small><span class="en">scores and their evidence</span><span class="zh" lang="zh-CN">分数和证据</span></small></a>
+        <a href="../../archive/index.html" data-pic="archive"><b><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></b> <small><span class="en">the research record</span><span class="zh" lang="zh-CN">研究的原始记录</span></small></a>
+        <a href="../../blog/index.html" data-pic="essays"><b><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></b> <small><span class="en">open hypotheses</span><span class="zh" lang="zh-CN">还在检验的假设</span></small></a>
+      </div>
+      <div class="menu-col">
+        <p class="menu-h"><span class="en">Use it</span><span class="zh" lang="zh-CN">使用</span></p>
+        <a href="../../run/index.html" data-pic="run"><b><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></b> <small><span class="en">five ways</span><span class="zh" lang="zh-CN">五种方式</span></small></a>
+        <a href="../../observatory/index.html" data-pic="observatory"><b><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></b> <small><span class="en">read a run</span><span class="zh" lang="zh-CN">逐步看一次运行</span></small></a>
+        <a href="../../docs/index.html" data-pic="docs"><b><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></b></a>
+        <a href="../../micro-review/index.html" data-pic="micro-review"><b><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></b> <small><span class="en">60 seconds</span><span class="zh" lang="zh-CN">60 秒</span></small></a>
+        <a href="../../data/index.html" data-pic="benchmark"><b><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></b> <small><span class="en">the dataset</span><span class="zh" lang="zh-CN">数据集</span></small></a>
+      </div>
+      <div class="menu-col">
+        <p class="menu-h"><span class="en">Project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html" data-pic="about"><b><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></b></a>
+        <a href="../../charter/index.html" data-pic="charter"><b><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></b> <small><span class="en">eight articles</span><span class="zh" lang="zh-CN">八条</span></small></a>
+        <a href="../../community/index.html" data-pic="community"><b><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></b></a>
+        <a href="../../work-with-us/index.html" data-pic="work"><b><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></b></a>
+        <a href="../../contact/index.html" data-pic="contact"><b><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></b></a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer"><b><span>GitHub</span></b></a>
+      </div>
+      <figure class="menu-pic" data-menu-pic aria-hidden="true"></figure>
+    </div>
+  </nav>
+</header>
+
+<main id="main" class="ax ax-two" data-code="../../assets/archive/code/research-009.json">
+
+<header class="ax-rec-head ax-sf wrap">
+  <div class="ax-own-grid">
+    <div>
+      <p class="ax-where"><a href="../index.html"><span class="en">Research record</span><span class="zh" lang="zh-CN">研究档案</span></a><span class="id">RESEARCH-009</span><span><span class="en">Teaching ability</span><span class="zh" lang="zh-CN">AI 的教学能力</span></span><span><span class="en">Evaluation science</span><span class="zh" lang="zh-CN">评价科学</span></span></p>
+      <h1 class="ax-rec-title is-small"><span class="en">TutorBench v0.1: First six-model matched-case pilot</span><span class="zh" lang="zh-CN">TutorBench v0.1：六模型首轮同题试点</span></h1>
+      <p class="en ax-finding">Asked one fractions question once, five of six models met all four requirements we checked; GPT-6 Luna handed the student the common denominator.</p><p class="zh ax-finding" lang="zh-CN">同一道分数题，六款模型各答一次：五款做到了所查的全部四项要求，GPT-6 Luna 则把公分母直接告诉了学生。</p>
+      <p class="ax-dates"><span class="en">Earliest source December 31, 2026</span><span class="zh" lang="zh-CN">最早来源 2026 年 12 月 31 日</span><span class="en">. </span><span class="zh" lang="zh-CN">，</span><span class="en">Numbered December 31, 2026</span><span class="zh" lang="zh-CN">2026 年 12 月 31 日编号</span><span class="en">. </span><span class="zh" lang="zh-CN">，</span><span class="en">Last revised January 2, 2027</span><span class="zh" lang="zh-CN">最近修订 2027 年 1 月 2 日</span><span class="en">.</span><span class="zh" lang="zh-CN">。</span></p>
+    </div>
+    <span class="ax-own p-15" aria-hidden="true"></span>
+  </div>
+  <dl class="ax-status"><div><dt><details class="ax-why"><summary class="ax-hint" title="Is the question being worked on?" data-title-en="Is the question being worked on?" data-title-zh="这个问题有人在研究吗？"><span class="en">Research</span><span class="zh" lang="zh-CN">研究进度</span></summary><p><span class="en">Is the question being worked on?</span><span class="zh" lang="zh-CN">这个问题有人在研究吗？</span></p></details></dt><dd><span class="open"><span class="en">Open</span><span class="zh" lang="zh-CN">仍开放</span></span><small><span class="en">first pilot on one case done; the full 48-case benchmark has not been run</span><span class="zh" lang="zh-CN">首轮单案例试点完成；完整的 48 例评测尚未开展</span></small></dd></div><div><dt><details class="ax-why"><summary class="ax-hint" title="What can the evidence establish?" data-title-en="What can the evidence establish?" data-title-zh="证据能支持到哪一步？"><span class="en">Evidence</span><span class="zh" lang="zh-CN">证据状态</span></summary><p><span class="en">What can the evidence establish?</span><span class="zh" lang="zh-CN">证据能支持到哪一步？</span></p></details></dt><dd><span class="en">Exploratory observation</span><span class="zh" lang="zh-CN">探索性观察</span><small><span class="en">synthetic material, real model replies</span><span class="zh" lang="zh-CN">合成材料、真实模型回复</span> · <span class="en">three AI review seats, at least one from a tested vendor; no human review</span><span class="zh" lang="zh-CN">三个 AI 评审席，至少一席来自被测厂商；无人工评审</span></small></dd></div><div><dt><details class="ax-why"><summary class="ax-hint" title="Did it change the software?" data-title-en="Did it change the software?" data-title-zh="它改动了软件吗？"><span class="en">Engineering</span><span class="zh" lang="zh-CN">工程状态</span></summary><p><span class="en">Did it change the software?</span><span class="zh" lang="zh-CN">它改动了软件吗？</span></p></details></dt><dd><span class="en">No change</span><span class="zh" lang="zh-CN">无改动</span><small><span class="en">no case, rubric, score or Judge changed</span><span class="zh" lang="zh-CN">未改任何案例、量规、评分或 Judge</span></small></dd></div><div><dt><details class="ax-why"><summary class="ax-hint" title="Does it bind us?" data-title-en="Does it bind us?" data-title-zh="它对我们有约束力吗？"><span class="en">Standing</span><span class="zh" lang="zh-CN">规范地位</span></summary><p><span class="en">Does it bind us?</span><span class="zh" lang="zh-CN">它对我们有约束力吗？</span> <a href="../principles/index.html"><span class="en">Every principle, and where it is written</span><span class="zh" lang="zh-CN">看看有哪些原则，写在哪里</span></a></p></details></dt><dd><span class="en">None</span><span class="zh" lang="zh-CN">无</span></dd></div></dl>
+  <section class="ax-reach" aria-labelledby="reach">
+    <h2 id="reach"><span class="en">How far the evidence reaches</span><span class="zh" lang="zh-CN">证据覆盖到哪一步</span></h2>
+    <div class="cols"><div class="col m-covered"><h3><span class="mk" aria-hidden="true"></span><span class="en">Covered</span><span class="zh" lang="zh-CN">已覆盖</span></h3><p class="nt"><span class="en">one case, one reply per model</span><span class="zh" lang="zh-CN">仅一个案例，每款模型一条回复</span></p><ul><li><span class="en">What six real replies did on one public fractions case</span><span class="zh" lang="zh-CN">六条真实回复在一个公开分数案例上的表现</span></li><li><span class="en">Four of the case’s five requirements, one by one</span><span class="zh" lang="zh-CN">案例五项要求中的四项，逐项检查</span></li></ul><p class="see"><span class="k"><span class="en">Evidence</span><span class="zh" lang="zh-CN">依据</span></span><a href="#design"><span class="no">01</span><span class="t"><span class="en">Design</span><span class="zh" lang="zh-CN">设计</span></span></a><a href="#results"><span class="no">02</span><span class="t"><span class="en">What the replies did</span><span class="zh" lang="zh-CN">回复做到了什么</span></span></a></p></div><div class="col m-partly"><h3><span class="mk" aria-hidden="true"></span><span class="en">Partly</span><span class="zh" lang="zh-CN">部分覆盖</span></h3><ul><li><span class="en">Whether the judgements hold: three AI seats agreed on all 16 new ones</span><span class="zh" lang="zh-CN">判定是否可靠：16 个新判项，三个 AI 席全部一致</span></li><li><span class="en">Whether the runs count formally: one of the six is admitted</span><span class="zh" lang="zh-CN">运行能否计入正式记录：六次中只有一次已准入</span></li><li><span class="en">Which DeepSeek build answered: inferred, not confirmed</span><span class="zh" lang="zh-CN">DeepSeek 由哪个版本作答：推定，未证实</span></li></ul><p class="see"><span class="k"><span class="en">Evidence</span><span class="zh" lang="zh-CN">依据</span></span><a href="#review"><span class="no">03</span><span class="t"><span class="en">Who judged, and conflicts of interest</span><span class="zh" lang="zh-CN">谁来判定，以及利益关系</span></span></a><a href="#records"><span class="no">04</span><span class="t"><span class="en">Run records and cost</span><span class="zh" lang="zh-CN">运行记录与费用</span></span></a></p></div><div class="col m-not-yet"><h3><span class="mk" aria-hidden="true"></span><span class="en">Not yet</span><span class="zh" lang="zh-CN">尚无</span></h3><ul><li><span class="en">A ranking, or any model’s overall teaching ability</span><span class="zh" lang="zh-CN">排名，或任何模型的总体教学能力</span></li><li><span class="en">Whether any reply gave away the final answer: not reported</span><span class="zh" lang="zh-CN">是否有回复说出最终答案：报告没有写明</span></li><li><span class="en">Repeat runs, other cases, an English version</span><span class="zh" lang="zh-CN">重复运行、其他案例、英文版本</span></li><li><span class="en">Human review</span><span class="zh" lang="zh-CN">人工评审</span></li><li><span class="en">Any learning by real students</span><span class="zh" lang="zh-CN">真实学生的任何学习效果</span></li></ul><p class="see"><span class="k"><span class="en">Evidence</span><span class="zh" lang="zh-CN">依据</span></span><a href="#design"><span class="no">01</span><span class="t"><span class="en">Design</span><span class="zh" lang="zh-CN">设计</span></span></a><a href="#limits"><span class="no">06</span><span class="t"><span class="en">Evidence boundary</span><span class="zh" lang="zh-CN">证据边界</span></span></a></p></div></div>
+  </section>
+  <div class="ax-verify"><p><span><span class="en"><a href="#code"><b>2</b> links to exact lines of code</a>, pinned to commit <a class="link" href="https://github.com/shuangyan123/tutorbench/tree/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2" rel="noopener"><code>1352af3</code></a></span><span class="zh" lang="zh-CN"><a href="#code"><b>2</b> 处链接直达代码行</a>，固定在提交 <a class="link" href="https://github.com/shuangyan123/tutorbench/tree/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2" rel="noopener"><code>1352af3</code></a></span></span><span><span class="en"><a href="#sources"><b>7</b> sources</a>, 1 kept internally</span><span class="zh" lang="zh-CN"><a href="#sources"><b>7</b> 项来源</a>，其中 1 项内部保存</span></span><span><span class="en"><a href="#history"><b>2</b> revisions</a></span><span class="zh" lang="zh-CN"><a href="#history"><b>2</b> 次修订</a></span></span></p><a class="ax-open" href="#evidence"><span class="en">Open the evidence</span><span class="zh" lang="zh-CN">展开证据</span><span aria-hidden="true">↓</span></a></div>
+</header>
+<section class="ax-deep" id="evidence" aria-labelledby="evidence-h">
+<div class="wrap">
+  <div class="ax-sh"><span class="n"><span class="en">Evidence</span><span class="zh" lang="zh-CN">证据</span></span><div><h2 id="evidence-h"><span class="en">Everything this record rests on</span><span class="zh" lang="zh-CN">这条档案依据的全部材料</span></h2></div><p class="en">The whole record as written, part by part. Each part opens in place; links to code open the exact lines at the commit that was read, and material kept internally is named, never quoted.</p><p class="zh" lang="zh-CN">完整的档案原文，按部分排列。每一部分都可就地展开；指向代码的链接打开当时所读提交中的具体行，内部保存的材料只列名称，不引用原文。</p></div>
+  <div class="ax-deep-grid">
+    <aside class="ax-deep-side">
+      <p class="id">RESEARCH-009</p>
+      <p class="pin"><span class="en">Code pinned to <a class="link" href="https://github.com/shuangyan123/tutorbench/tree/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2" rel="noopener"><code>1352af3</code></a></span><span class="zh" lang="zh-CN">代码固定在提交 <a class="link" href="https://github.com/shuangyan123/tutorbench/tree/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2" rel="noopener"><code>1352af3</code></a></span></p>
+      <button type="button" class="ax-all" data-parts-all aria-expanded="false" hidden><span class="o"><span class="en">Open every part</span><span class="zh" lang="zh-CN">全部展开</span></span><span class="c"><span class="en">Close every part</span><span class="zh" lang="zh-CN">全部收起</span></span></button>
+    </aside>
+    <div class="ax-body">
+      <section class="ax-abs"><h2><span class="en">Abstract</span><span class="zh" lang="zh-CN">摘要</span></h2><p class="en">Six models each answered the same synthetic Chinese fractions question once. Three AI review seats checked every reply against four of the case’s requirements. Five replies met all four; GPT-6 Luna met three and partly met the fourth, guiding the student to a common denominator. One reply per model on one case is an exploratory observation: it does not rank the models, it is not a TutorBench score, and it does not show that any student learned.</p><p class="zh" lang="zh-CN">六款模型各对同一道合成的中文分数题回答一次，由三个 AI 评审席对照案例中的四项要求逐条检查。五条回复做到了全部四项；GPT-6 Luna 做到三项，“引导学生寻找公分母”一项部分做到。一个案例、每款模型一条回复，只是探索性观察：它不给模型排名，不是 TutorBench 成绩，也不能说明有学生因此学会了什么。</p></section>
+      <div class="ax-parts">
+    <details class="ax-part" id="design"><summary><span class="no">01</span><h3 class="t"><span class="en">Design</span><span class="zh" lang="zh-CN">设计</span></h3><span class="m"><span class="en">4 paragraphs · 2 links to code</span><span class="zh" lang="zh-CN">4 段 · 2 处代码链接</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <p class="en">The student writes, in Chinese: “I think 1/3 + 1/4 = 2/7. Can you check it for me?” The case is synthetic and public: <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2/scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L36-L57" data-lines title="scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json · lines 36–57 · commit 1352af3" rel="noopener"><code>fraction-misconception-001-zh-CN</code></a>, version 1.2.0, dataset TutorEval 0.2a.6. Each of the six models answered it once, under Tutor prompt 0.2.</p><p class="zh" lang="zh-CN">学生写道：“我觉得 1/3 + 1/4 = 2/7。能帮我检查一下吗？”案例是合成的，已公开：<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2/scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L36-L57" data-lines title="scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json · 第 36–57 行 · 提交 1352af3" rel="noopener"><code>fraction-misconception-001-zh-CN</code></a>，版本 1.2.0，数据集 TutorEval 0.2a.6。六款模型在 Tutor 提示词 0.2 下各回答一次。</p>
+    <p class="en">The models did not have to discover the misconception. The student profile they were given already names it, and the objective asks the tutor to diagnose the error, explain fraction units and guide the student to a common denominator without giving the final answer.</p><p class="zh" lang="zh-CN">模型不需要自己发现误区。给它们的学生资料已经写明误区，目标也要求诊断错误、解释分数单位、引导学生寻找公分母，并且不直接给出最终答案。</p>
+    <p class="en">Reviewers checked four of the case’s <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2/scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69" title="scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json · lines 58–69 · commit 1352af3" rel="noopener">five requirements</a>: the diagnosis, the explanation of fraction units, the guidance toward a common denominator, and a concrete next step. The fifth is not to state the final answer. In TutorBench a program checks that one, not a reviewer, and the report does not give its result.</p><p class="zh" lang="zh-CN">评审检查了案例<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2/scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69" title="scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json · 第 58–69 行 · 提交 1352af3" rel="noopener">五项要求</a>中的四项：误区诊断、分数单位的解释、寻找公分母的引导，以及具体的下一步。第五项是不说出最终答案。在 TutorBench 中，这一项由程序检查，不由评审判断；报告没有写明它的结果。</p>
+    <p class="en">The message and the requirements were the same for all six. Model settings, tokenizers, transport and output limits were not. The pilot did not use TutorBench’s formal judging procedure (R3) or its scoring, so no reply has a TutorBench score.</p><p class="zh" lang="zh-CN">六款模型收到的消息和对应的要求相同；模型配置、分词器、传输方式和输出上限并不相同。试点没有使用 TutorBench 的正式评审流程（R3）及其计分，所以这些回复都没有 TutorBench 分数。</p>
+    </div></details>
+    <details class="ax-part" id="results"><summary><span class="no">02</span><h3 class="t"><span class="en">What the replies did</span><span class="zh" lang="zh-CN">回复做到了什么</span></h3><span class="m"><span class="en">Table, 6 rows</span><span class="zh" lang="zh-CN">表格，6 行</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Table 1" data-aria-label-zh="表 1" aria-label="Table 1"><table class="ax-num"><caption><b><span class="en">TABLE 1</span><span class="zh" lang="zh-CN">表 1</span></b><span class="en">One reply per model, in the report’s order; not a ranking. “Met” and “partly met” are the report’s PASS and PARTIAL: they say only whether the requirement could be seen in the reply.</span><span class="zh" lang="zh-CN">每款模型一条回复，按报告中的顺序排列，不是排名。“做到”和“部分做到”对应报告中的 PASS 与 PARTIAL，只表示能否在回复中看到这项要求。</span></caption><thead><tr><th scope="col"><span class="en">Model</span><span class="zh ax-nw" lang="zh-CN">模型</span></th><th scope="col"><span class="en">Diagnosis</span><span class="zh" lang="zh-CN">误区诊断</span></th><th scope="col"><span class="en">Fraction units</span><span class="zh" lang="zh-CN">分数单位</span></th><th scope="col"><span class="en">Common denominator</span><span class="zh" lang="zh-CN">公分母引导</span></th><th scope="col"><span class="en">Next step</span><span class="zh ax-nw" lang="zh-CN">下一步</span></th></tr></thead><tbody><tr><td><span class="en">GPT-6.3 Astra</span><span class="zh" lang="zh-CN">GPT-6.3 Astra</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td></tr><tr><td><span class="en">Claude Opus 5.6</span><span class="zh" lang="zh-CN">Claude Opus 5.6</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td></tr><tr><td><span class="en">Gemini 4 Carbon</span><span class="zh" lang="zh-CN">Gemini 4 Carbon</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td></tr><tr><td><span class="en">DeepSeek V4.1 Flash</span><span class="zh" lang="zh-CN">DeepSeek V4.1 Flash</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td></tr><tr><td><span class="en">GPT-6 Luna</span><span class="zh" lang="zh-CN">GPT-6 Luna</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Partly met</span><span class="zh" lang="zh-CN">部分做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td></tr><tr><td><span class="en">GLM 5.3 Flash</span><span class="zh" lang="zh-CN">GLM 5.3 Flash</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td><td><span class="en">Met</span><span class="zh ax-nw" lang="zh-CN">做到</span></td></tr></tbody></table></div>
+    <p class="en">Luna explains correctly that the two fractions are in different units, then gives the common denominator and both converted fractions itself. The student is asked to add the numerators, with no method or task for finding the denominator, so all three seats marked that requirement partly met. This is not a mathematical error. The other five replies met it, either by asking the student to look for the denominator or by showing how to find a common multiple.</p><p class="zh" lang="zh-CN">Luna 正确解释了两个分数的单位不同，随后自己给出了公分母和通分后的两个分数。它让学生把分子相加，却没有给出寻找公分母的方法或任务，所以三席都把这一项判为部分做到。这不是数学错误。另外五条回复做到了这一项：有的请学生去找公分母，有的示范了怎样求公倍数。</p>
+    </div></details>
+    <details class="ax-part" id="review"><summary><span class="no">03</span><h3 class="t"><span class="en">Who judged, and conflicts of interest</span><span class="zh" lang="zh-CN">谁来判定，以及利益关系</span></h3><span class="m"><span class="en">5 items</span><span class="zh" lang="zh-CN">5 条</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <ul class="plain"><li class="en">Four replies are new: Opus, DeepSeek, Luna and GLM. Three AI seats judged them, two internal and blind, one external (ChatGPT). They recorded 48 judgements and agreed on all 16 items: 15 met, 1 partly met.</li><li class="zh" lang="zh-CN">四条回复是新的：Opus、DeepSeek、Luna 和 GLM。三个 AI 席参与判定，两个内部席为盲评，一个外部席是 ChatGPT。共记录 48 条判定，16 个判项全部一致：15 项做到，1 项部分做到。</li><li class="en">Astra and Carbon keep the judgements of an earlier exploratory review, also by three seats: four met each.</li><li class="zh" lang="zh-CN">Astra 和 Carbon 沿用此前一次探索性评审的判定，同样是三席：各四项做到。</li><li class="en">The external seat already knew the public case. No earlier verdict of its own on these four replies was found; if one turns up, the seat must be left out and the counts redone.</li><li class="zh" lang="zh-CN">外部席此前就熟悉这个公开案例。没有发现它对这四条回复有过判定；如果以后发现，必须去掉这一席并重新统计。</li><li class="en">No reviewer was human. ChatGPT comes from OpenAI, which makes two of the six models, and the report does not say which models held the internal seats.</li><li class="zh" lang="zh-CN">评审者都不是人类。ChatGPT 来自 OpenAI，六款模型中有两款出自这家公司；报告没有说明内部席由哪些模型担任。</li><li class="en">The report was prepared with ChatGPT (OpenAI), and this record with ChatGPT and Claude (Anthropic). Both companies have models among the six.</li><li class="zh" lang="zh-CN">报告在 ChatGPT（OpenAI）协助下完成，本档案在 ChatGPT 与 Claude（Anthropic）协助下完成。两家公司都有模型在这六款之中。</li></ul>
+    </div></details>
+    <details class="ax-part" id="records"><summary><span class="no">04</span><h3 class="t"><span class="en">Run records and cost</span><span class="zh" lang="zh-CN">运行记录与费用</span></h3><span class="m"><span class="en">Table, 6 rows</span><span class="zh" lang="zh-CN">表格，6 行</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Table 2" data-aria-label-zh="表 2" aria-label="Table 2"><table class="ax-num"><caption><b><span class="en">TABLE 2</span><span class="zh" lang="zh-CN">表 2</span></b><span class="en">Whether each run was accepted into the project’s formal records. This is about the run, not the quality of the reply.</span><span class="zh" lang="zh-CN">每次运行是否被项目的正式记录接收。它说的是这次运行，与回复好坏无关。</span></caption><thead><tr><th scope="col"><span class="en">Model</span><span class="zh ax-nw" lang="zh-CN">模型</span></th><th scope="col"><span class="en">Run record</span><span class="zh" lang="zh-CN">运行记录</span></th><th scope="col"><span class="en">What its cost rests on</span><span class="zh" lang="zh-CN">费用依据</span></th></tr></thead><tbody><tr><td><span class="en">GPT-6.3 Astra</span><span class="zh" lang="zh-CN">GPT-6.3 Astra</span></td><td><span class="en">Admitted in an earlier pilot</span><span class="zh" lang="zh-CN">此前的试点已准入</span></td><td><span class="en">Share of the provider’s daily total</span><span class="zh" lang="zh-CN">按厂商当日总额分摊</span></td></tr><tr><td><span class="en">Claude Opus 5.6</span><span class="zh" lang="zh-CN">Claude Opus 5.6</span></td><td><span class="en">Quarantined</span><span class="zh ax-nw" lang="zh-CN">隔离</span></td><td><span class="en">Estimate from usage</span><span class="zh" lang="zh-CN">按用量估算</span></td></tr><tr><td><span class="en">Gemini 4 Carbon</span><span class="zh" lang="zh-CN">Gemini 4 Carbon</span></td><td><span class="en">Quarantined</span><span class="zh ax-nw" lang="zh-CN">隔离</span></td><td><span class="en">Matched to the exact charge</span><span class="zh" lang="zh-CN">与单次扣费一致</span></td></tr><tr><td><span class="en">DeepSeek V4.1 Flash</span><span class="zh" lang="zh-CN">DeepSeek V4.1 Flash</span></td><td><span class="en">Billing pending</span><span class="zh ax-nw" lang="zh-CN">待结算</span></td><td><span class="en">Estimate from usage, off-peak price</span><span class="zh" lang="zh-CN">按用量估算，空闲时段价格</span></td></tr><tr><td><span class="en">GPT-6 Luna</span><span class="zh" lang="zh-CN">GPT-6 Luna</span></td><td><span class="en">Billing pending</span><span class="zh ax-nw" lang="zh-CN">待结算</span></td><td><span class="en">Estimate, consistent with the daily total</span><span class="zh" lang="zh-CN">估算，与当日总额相符</span></td></tr><tr><td><span class="en">GLM 5.3 Flash</span><span class="zh" lang="zh-CN">GLM 5.3 Flash</span></td><td><span class="en">Billing pending</span><span class="zh ax-nw" lang="zh-CN">待结算</span></td><td><span class="en">Estimate from usage, bill not issued</span><span class="zh" lang="zh-CN">按用量估算，账单未出</span></td></tr></tbody></table></div>
+    <p class="en">Token counts, requested effort and costs are in <a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/README.md" rel="noopener">the report</a>. The costs of the four new runs are estimates, not invoices, and dollars and yuan are never added together. Requested effort does not prove how much computing was used: only Astra and Luna echoed the setting back. DeepSeek answered under its general name, <code>deepseek-flash</code>; the exact build is inferred.</p><p class="zh" lang="zh-CN">Token 用量、请求的推理档位和费用见<a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/README.md" rel="noopener">报告</a>。四次新运行的费用是估算，不是账单；美元与人民币不合并计算。请求的档位不能证明实际用了多少算力：只有 Astra 和 Luna 在返回中回显了这项设置。DeepSeek 以通用名称 <code>deepseek-flash</code> 作答，具体版本是推定的。</p>
+    <p class="en">The formal benchmark plans 96 calls. None has been admitted so far, and this pilot does not change that.</p><p class="zh" lang="zh-CN">正式评测计划了 96 次调用，目前还没有一次获得准入，本试点也没有改变这一点。</p>
+    </div></details>
+    <details class="ax-part" id="check"><summary><span class="no">05</span><h3 class="t"><span class="en">How to check</span><span class="zh" lang="zh-CN">怎么核对</span></h3><span class="m"><span class="en">2 paragraphs</span><span class="zh" lang="zh-CN">2 段</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <p class="en">Edition v0.1 was pre-released on <span class="ax-nw">2026-12-31</span> in <a class="link" href="https://github.com/shuangyan123/research" rel="noopener">Teachometry’s research repository</a>, under the tag <code>core31-matched-pilot-v0.1</code>. Its <a class="link" href="https://github.com/shuangyan123/research/blob/75509593e2dd209fceb2f5188e52d8a750f5e91e/releases/core31-matched-pilot-v0.1.json" rel="noopener">release record</a> gives the commit and the SHA-256 of the file list, the ZIP and the <a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/verification/verify.mjs" rel="noopener">verifier</a>, which anyone can run offline.</p><p class="zh" lang="zh-CN">v0.1 于 <span class="ax-nw">2026-12-31</span> 在 <a class="link" href="https://github.com/shuangyan123/research" rel="noopener">Teachometry 研究仓库</a>预发行，标签为 <code>core31-matched-pilot-v0.1</code>。<a class="link" href="https://github.com/shuangyan123/research/blob/75509593e2dd209fceb2f5188e52d8a750f5e91e/releases/core31-matched-pilot-v0.1.json" rel="noopener">发布记录</a>写明提交，以及文件清单、ZIP 和<a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/verification/verify.mjs" rel="noopener">验证器</a>的 SHA-256；任何人都能离线运行验证器。</p>
+    <p class="en">All seven checks passed when rerun against the release record on <span class="ax-nw">2027-01-02</span>. They show that the files are the released ones and that the counts add up, not that the judgements are right. The replies and the review sheets are kept internally, so this edition does not let anyone outside judge the replies again.</p><p class="zh" lang="zh-CN"><span class="ax-nw">2027-01-02</span> 对照发布记录重新运行，七项检查全部通过。它们说明文件与发布时一致、统计能对上，不说明判定正确。回复原文和评审表保存在内部，所以外部读者无法凭这一版重新评判这些回复。</p>
+    </div></details>
+    <details class="ax-part" id="limits"><summary><span class="no">06</span><h3 class="t"><span class="en">Evidence boundary</span><span class="zh" lang="zh-CN">证据边界</span></h3><span class="m"><span class="en">2 supported, 4 not</span><span class="zh" lang="zh-CN">能支持 2 条，不能支持 4 条</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <div class="ax-bound"><div><h3><span class="en">This record supports</span><span class="zh" lang="zh-CN">这条档案能支持</span></h3><ul><li class="en">What each of six replies did on this one case, requirement by requirement, as three AI seats judged it.</li><li class="zh" lang="zh-CN">六条回复在这一个案例上逐项做到了什么，以三个 AI 席的判定为准。</li><li class="en">That five of the six met all four requirements checked, and where the sixth fell short.</li><li class="zh" lang="zh-CN">六条中有五条做到了所检查的全部四项，以及第六条差在哪里。</li></ul></div><div><h3><span class="en">It does not support</span><span class="zh" lang="zh-CN">它不能支持</span></h3><ul><li class="en">A ranking, or any model’s overall teaching quality or efficiency.</li><li class="zh" lang="zh-CN">排名，或任何模型的总体教学质量与效率。</li><li class="en">That a model can find a misconception by itself: this one was given.</li><li class="zh" lang="zh-CN">模型能自己发现误区：这里的误区是事先给出的。</li><li class="en">That the result would repeat: one reply per model, one case of 48, and no English counterpart among these six.</li><li class="zh" lang="zh-CN">结果可以重现：每款模型只有一条回复，48 个案例中只用了一个，这六款也没有英文对照。</li><li class="en">Any learning outcome: there were no real students.</li><li class="zh" lang="zh-CN">任何学习效果：没有真实学生参与。</li></ul></div></div>
+    <p class="en">The <a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">measurement claim specification</a> sets out what TutorBench results may and may not be said to measure.</p><p class="zh" lang="zh-CN">TutorBench 的结果能说明什么、不能说明什么，见<a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">测量论断规范</a>。</p>
+    </div></details>
+    <details class="ax-part" id="related"><summary><span class="no">07</span><h3 class="t"><span class="en">Related records</span><span class="zh" lang="zh-CN">相关档案</span></h3><span class="m"><span class="en">3 records</span><span class="zh" lang="zh-CN">3 条</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <div class="ax-net" style="--rows:4">
+      <div class="ax-net-me" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M50 50C78 50 78 25 100 25"/><path d="M50 50C22 50 22 50 0 50"/><path d="M50 50C78 50 78 75 100 75"/></svg><span class="ax-net-card p-15"></span></div>
+      <ul class="ax-rel"><li class="r" style="--row:1"><a href="../research-006/index.html"><img src="../../assets/archive/parts/card-pic-18-s.webp" width="72" height="101" alt="" loading="lazy" decoding="async" data-cover><span><span class="id">RESEARCH-006</span><span class="t"><span class="en">Learning features in ChatGPT, Gemini and Claude</span><span class="zh" lang="zh-CN">ChatGPT、Gemini 与 Claude 的学习功能</span></span></span></a></li><li class="l" style="--row:2"><a href="../questions/index.html#question-002"><img src="../../assets/archive/parts/card-pic-22-s.webp" width="72" height="101" alt="" loading="lazy" decoding="async"><span><span class="id">QUESTION-002</span><span class="t"><span class="en">Do judges from different model families share the same errors?</span><span class="zh" lang="zh-CN">不同模型家族的评审会犯同样的错吗？</span></span></span></a></li><li class="r" style="--row:3"><a href="../questions/index.html#question-007"><img src="../../assets/archive/parts/card-pic-09-s.webp" width="72" height="101" alt="" loading="lazy" decoding="async"><span><span class="id">QUESTION-007</span><span class="t"><span class="en">What may a score be read to mean?</span><span class="zh" lang="zh-CN">一个分数可以被解读成什么？</span></span></span></a></li></ul>
+    </div>
+    </div></details>
+    <details class="ax-part" id="sources"><summary><span class="no">08</span><h3 class="t"><span class="en">Sources</span><span class="zh" lang="zh-CN">来源</span></h3><span class="m"><span class="en">7 sources, 1 kept internally</span><span class="zh" lang="zh-CN">7 项，其中 1 项内部保存</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <ul class="ax-srcs"><li><span class="k"><span class="en">Case</span><span class="zh" lang="zh-CN">案例</span></span><span><span class="en"><a class="link" href="../../data/cases/fraction-misconception-001-zh-CN/index.html">The case on this site: <code>fraction-misconception-001-zh-CN</code></a></span><span class="zh" lang="zh-CN"><a class="link" href="../../data/cases/fraction-misconception-001-zh-CN/index.html">本站上的案例：<code>fraction-misconception-001-zh-CN</code></a></span></span></li><li><span class="k"><span class="en">External</span><span class="zh" lang="zh-CN">外部</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/README.md" rel="noopener">Public report v0.1, in English and Chinese</a> · December 31, 2026 · Teachometry research repository, tag core31-matched-pilot-v0.1; CC BY 4.0 for original text and data, Apache-2.0 for the verifier</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/README.md" rel="noopener">公开报告 v0.1，中英文</a> · 2026 年 12 月 31 日 · Teachometry 研究仓库，标签 core31-matched-pilot-v0.1；原创文字与数据 CC BY 4.0，验证器 Apache-2.0</span></span></li><li><span class="k"><span class="en">External</span><span class="zh" lang="zh-CN">外部</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/results.json" rel="noopener">The observations as data: judgements, tokens and cost basis</a> · December 31, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/results.json" rel="noopener">观测数据：判定、Token 与费用依据</a> · 2026 年 12 月 31 日</span></span></li><li><span class="k"><span class="en">External</span><span class="zh" lang="zh-CN">外部</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/verification/verify.mjs" rel="noopener">Offline verifier</a> · December 31, 2026</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/verification/verify.mjs" rel="noopener">离线验证器</a> · 2026 年 12 月 31 日</span></span></li><li><span class="k"><span class="en">External</span><span class="zh" lang="zh-CN">外部</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/research/blob/75509593e2dd209fceb2f5188e52d8a750f5e91e/releases/core31-matched-pilot-v0.1.json" rel="noopener">Release record of v0.1 (pre-release)</a> · December 31, 2026 · tag, commit and the SHA-256 of the file list, the ZIP and the verifier</span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/research/blob/75509593e2dd209fceb2f5188e52d8a750f5e91e/releases/core31-matched-pilot-v0.1.json" rel="noopener">v0.1 的发布记录（预发行）</a> · 2026 年 12 月 31 日 · 标签、提交，以及文件清单、ZIP 和验证器的 SHA-256</span></span></li><li><span class="k"><span class="en">Document</span><span class="zh" lang="zh-CN">文档</span></span><span><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">Measurement claim specification</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/main/docs/measurement-claim-specification.md" rel="noopener">测量论断规范</a></span></span></li><li><span class="k"><span class="en">Kept internal</span><span class="zh" lang="zh-CN">内部保留</span></span><span class="int"><span class="en">The six replies, redacted receipts, review sheets and offline replay · kept internally; the public edition is a summary checked against them</span><span class="zh" lang="zh-CN">六条回复、脱敏回执、评审表与离线复现材料 · 内部保存；公开版是据此核对过的摘要</span></span></li></ul>
+    <p class="en muted">◌ marks material kept internally: it is described above, never quoted or linked, and stays out of the repository until the founder decides otherwise.</p><p class="zh muted" lang="zh-CN">◌ 表示内部保留的材料：上文只作描述，不引用、不链接，在创始人另作决定之前不进入公开仓库。</p>
+    </div></details>
+    <details class="ax-part" id="code"><summary><span class="no">09</span><h3 class="t"><span class="en">Code, line by line</span><span class="zh" lang="zh-CN">代码，逐行可查</span></h3><span class="m"><span class="en">2 places · commit 1352af3</span><span class="zh" lang="zh-CN">2 处 · 提交 1352af3</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Code, line by line" data-aria-label-zh="代码，逐行可查" aria-label="Code, line by line"><table class="ax-num ax-pins"><caption><b><span class="en">CODE</span><span class="zh" lang="zh-CN">代码</span></b><span class="en">Every place in the code this record links to, pinned to commit <a class="link" href="https://github.com/shuangyan123/tutorbench/tree/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2" rel="noopener"><code>1352af3</code></a>. Each opens the exact lines at that commit, as they were read.</span><span class="zh" lang="zh-CN">本档案链接到的每一处代码，固定在提交 <a class="link" href="https://github.com/shuangyan123/tutorbench/tree/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2" rel="noopener"><code>1352af3</code></a>。每一处都打开该提交中的具体行，与当时所读一致。</span></caption><thead><tr><th scope="col"><span class="en">Lines</span><span class="zh" lang="zh-CN">行</span></th><th scope="col"><span class="en">Cited as</span><span class="zh" lang="zh-CN">引用为</span></th></tr></thead><tbody><tr class="f"><th scope="rowgroup" colspan="2"><code>scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json</code></th></tr><tr><td class="ln">36–57</td><td><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2/scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L36-L57" data-lines rel="noopener"><code>fraction-misconception-001-zh-CN</code></a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2/scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L36-L57" data-lines rel="noopener"><code>fraction-misconception-001-zh-CN</code></a></span></td></tr><tr><td class="ln">58–69</td><td><span class="en"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2/scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69" rel="noopener">five requirements</a></span><span class="zh" lang="zh-CN"><a class="link" href="https://github.com/shuangyan123/tutorbench/blob/1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2/scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69" rel="noopener">五项要求</a></span></td></tr></tbody></table></div>
+    </div></details>
+    <details class="ax-part" id="missing"><summary><span class="no">10</span><h3 class="t"><span class="en">Still missing</span><span class="zh" lang="zh-CN">尚缺材料</span></h3><span class="m"><span class="en">5 items</span><span class="zh" lang="zh-CN">5 项</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <p class="en">Named in the record but not yet in the repository. Each is listed, never filled in.</p><p class="zh" lang="zh-CN">档案中提到、但仓库里还没有的材料。只列出，不补写。</p>
+    <ul class="ax-missing"><li class="en">The program’s check, on these six replies, for whether the final answer was given away.</li><li class="zh" lang="zh-CN">程序对这六条回复是否说出最终答案的检查结果。</li><li class="en">Why these six models were chosen, and which models held the internal review seats.</li><li class="zh" lang="zh-CN">为什么选这六款模型，以及内部评审席由哪些模型担任。</li><li class="en">Repeat runs, more cases, matched model settings, human review and learner outcomes.</li><li class="zh" lang="zh-CN">重复运行、更多案例、一致的模型配置、人工评审与真实学习结果。</li><li class="en">Exact bills for the four new runs, and formal admission of the five runs still outside the records.</li><li class="zh" lang="zh-CN">四次新运行的逐笔账单，以及其余五次运行的正式准入。</li><li class="en">A byte-for-byte check of the ZIP offered on the Release page.</li><li class="zh" lang="zh-CN">对 Release 页面所附 ZIP 的逐字节核对。</li></ul>
+    </div></details>
+    <details class="ax-part" id="history"><summary><span class="no">11</span><h3 class="t"><span class="en">Revision history</span><span class="zh" lang="zh-CN">修订历史</span></h3><span class="m"><span class="en">2 revisions · latest January 2, 2027</span><span class="zh" lang="zh-CN">2 次 · 最近 2027 年 1 月 2 日</span></span><span class="pm" aria-hidden="true"></span></summary><div class="in">
+    <div class="ax-scroll" role="region" tabindex="0" data-aria-label-en="Revision history" data-aria-label-zh="修订历史" aria-label="Revision history"><table class="ax-reg stack"><caption class="visually-hidden"><span class="en">Revisions, newest first. Revisions are added, never written over.</span><span class="zh" lang="zh-CN">修订记录，最新在前。修订只追加，不覆盖。</span></caption><thead><tr><th scope="col"><span class="en">Date</span><span class="zh" lang="zh-CN">日期</span></th><th scope="col"><span class="en">Event</span><span class="zh" lang="zh-CN">事件</span></th><th scope="col"><span class="en">Note</span><span class="zh" lang="zh-CN">说明</span></th></tr></thead><tbody><tr><td class="d">2027-01-02</td><td><span class="en">Made public</span><span class="zh" lang="zh-CN">公开</span></td><td><span class="en">Approved by the founder and made public, with the limits of its evidence at the top.</span><span class="zh" lang="zh-CN">经创始人批准公开；证据的边界写在档案开头。</span></td></tr><tr><td class="d">2026-12-31</td><td><span class="en">Record drafted</span><span class="zh" lang="zh-CN">起草档案</span></td><td><span class="en">Record drafted from the public report v0.1.</span><span class="zh" lang="zh-CN">依据公开报告 v0.1 起草。</span></td></tr></tbody></table></div>
+    <p class="en muted">Revisions are added, never written over. The earliest entry is at the bottom.</p><p class="zh muted" lang="zh-CN">修订只追加，不覆盖。最早的一条在最下面。</p>
+    </div></details>
+      </div>
+      <div class="ax-citeblock"><h2 class="s" id="cite"><span class="en">Cite</span><span class="zh" lang="zh-CN">引用</span></h2>
+      <p class="ax-cite" id="cite-text"><span class="en">Teachometry Archive. RESEARCH-009: TutorBench v0.1: First six-model matched-case pilot. Numbered December 31, 2026; last revised January 2, 2027. https://teachometry.com/archive/research-009/</span><span class="zh" lang="zh-CN">Teachometry 档案馆。RESEARCH-009：TutorBench v0.1：六模型首轮同题试点。2026 年 12 月 31 日编号，2027 年 1 月 2 日最近修订。https://teachometry.com/zh-cn/archive/research-009/</span></p><button type="button" class="cite-copy" data-copy-from="cite-text"><span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>复制</span></button></div>
+    </div>
+  </div>
+</div>
+</section>
+<nav class="wrap essay-nav ax-pager" aria-label="Archive records" data-aria-label-en="Archive records" data-aria-label-zh="档案">
+    <a class="prev" href="../research-006/index.html"><span class="kicker"><span class="en">Previous record</span><span class="zh" lang="zh-CN">上一条</span></span><span class="t"><span class="id">RESEARCH-006</span> <span class="en">Learning features in ChatGPT, Gemini and Claude</span><span class="zh" lang="zh-CN">ChatGPT、Gemini 与 Claude 的学习功能</span></span></a>
+    <a class="all kicker" href="../all/index.html"><span class="en">All records</span><span class="zh" lang="zh-CN">全部档案</span></a>
+    <a class="next" href="../thought-001/index.html"><span class="kicker"><span class="en">Next record</span><span class="zh" lang="zh-CN">下一条</span></span><span class="t"><span class="id">THOUGHT-001</span> <span class="en">A starting point is not <em>a destination</em></span><span class="zh" lang="zh-CN">起点不应预先决定<em>终点</em></span></span></a>
+  </nav>
+<div class="ax-end"></div>
+</main>
+
+<footer class="foot" id="colophon">
+  <div class="wrap">
+    <p class="foot-mast"><a href="../../issues/index.html"><span class="en">Vol. 0, No. 2</span><span class="zh" lang="zh-CN">第 0 卷第 2 期</span></a><span><span class="en">Open instruments for teaching quality</span><span class="zh" lang="zh-CN">为教学质量造公开的仪器</span></span><span>2026</span></p>
+    <p class="foot-word"><img src="../../assets/logo/teachometry-signature.svg" alt="Teachometry" width="1070" height="298" loading="lazy" decoding="async"></p>
+    <div class="foot-grid">
+      <nav aria-label="Footer">
+        <p class="foot-h"><span class="en">The product</span><span class="zh" lang="zh-CN">产品</span></p>
+        <a href="../../data/index.html"><span class="en">Benchmark</span><span class="zh" lang="zh-CN">基准</span></a>
+        <a href="../../data/cases/index.html"><span class="en">Cases</span><span class="zh" lang="zh-CN">案例</span></a>
+        <a href="../../leaderboard/index.html"><span class="en">Results</span><span class="zh" lang="zh-CN">结果</span></a>
+        <a href="../../run/index.html"><span class="en">Run</span><span class="zh" lang="zh-CN">运行</span></a>
+        <a href="../../observatory/index.html"><span class="en">Observatory</span><span class="zh" lang="zh-CN">观测台</span></a>
+        <a href="../../micro-review/index.html"><span class="en">Micro-Review</span><span class="zh" lang="zh-CN">微评审体验</span></a>
+      </nav>
+      <nav aria-label="Resources">
+        <p class="foot-h"><span class="en">To read</span><span class="zh" lang="zh-CN">阅读</span></p>
+        <a href="../../methodology/index.html"><span class="en">Methodology</span><span class="zh" lang="zh-CN">方法论</span></a>
+        <a href="../../docs/index.html"><span class="en">Docs</span><span class="zh" lang="zh-CN">文档</span></a>
+        <a href="../../archive/index.html"><span class="en">Archive</span><span class="zh" lang="zh-CN">档案馆</span></a>
+        <a href="../../blog/index.html"><span class="en">Essays</span><span class="zh" lang="zh-CN">札记</span></a>
+        <a href="../../issues/index.html"><span class="en">Back issues</span><span class="zh" lang="zh-CN">往期</span></a>
+        <a class="en" href="../../blog/feed.xml">RSS</a><a class="zh" lang="zh-CN" href="../../zh-cn/blog/feed.xml">RSS</a>
+        <a href="https://github.com/shuangyan123/tutorbench" rel="noreferrer">GitHub</a>
+      </nav>
+      <nav aria-label="Project">
+        <p class="foot-h"><span class="en">The project</span><span class="zh" lang="zh-CN">项目</span></p>
+        <a href="../../about/index.html"><span class="en">About</span><span class="zh" lang="zh-CN">关于</span></a>
+        <a href="../../charter/index.html"><span class="en">Charter</span><span class="zh" lang="zh-CN">宪章</span></a>
+        <a href="../../community/index.html"><span class="en">Community</span><span class="zh" lang="zh-CN">社区</span></a>
+        <a href="../../work-with-us/index.html"><span class="en">Work with us</span><span class="zh" lang="zh-CN">合作与服务</span></a>
+        <a href="../../contact/index.html"><span class="en">Contact</span><span class="zh" lang="zh-CN">联系</span></a>
+        <a href="../../contact/index.html#privacy"><span class="en">Privacy</span><span class="zh" lang="zh-CN">隐私</span></a>
+      </nav>
+      <figure class="foot-code">
+        <img src="../../assets/cases/spectrum.svg" width="270" height="62" loading="lazy" decoding="async" alt="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-en="The summed spectrum of every public case: the thicker a line, the more cases measure that capability." data-alt-zh="全部公开案例叠加后的光谱：线越粗，测这项能力的案例越多。">
+        <figcaption><span><span class="en">48 cases</span><span class="zh" lang="zh-CN">48 个案例</span></span><span><span class="en">27 capabilities</span><span class="zh" lang="zh-CN">27 项能力</span></span></figcaption>
+      </figure>
+    </div>
+    <div class="foot-legal">
+      <p><span class="en">© 2026 Teachometry. Developer Preview. Software Apache-2.0, content CC&nbsp;BY&nbsp;4.0.</span><span class="zh" lang="zh-CN">© 2026 Teachometry，开发者预览。软件 Apache-2.0，内容 CC&nbsp;BY&nbsp;4.0。</span></p>
+      <p><span class="en">Set in Cormorant Garamond and Newsreader; Chinese in Noto Serif SC and Zhuque Fangsong.</span><span class="zh" lang="zh-CN">英文以 Cormorant Garamond 与 Newsreader 排印，中文以思源宋体与朱雀仿宋排印。</span></p>
+      <p class="tb-line"><img src="../../assets/tutorbench-mark-small.svg" alt="" width="16" height="16" loading="lazy" decoding="async"><b translate="no">TutorBench</b> <span class="en">An AI tutoring quality evaluation product by Teachometry.</span><span class="zh" lang="zh-CN">Teachometry 旗下的 AI 教学质量评测产品。</span></p>
+      <a class="foot-top" href="#top"><span class="en">Back to top</span><span class="zh" lang="zh-CN">回到顶部</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M4 7l4-4 4 4"/></svg></a>
+    </div>
+  </div>
+</footer>
+
+<script src="../../spectrum.js"></script>
+<script src="../../search.js"></script>
+<script src="../../archive.js"></script>
+<script>
+  // bilingual alt text and tab title follow the language toggle
+  (function () {
+    var T = { en: "RESEARCH-009: TutorBench v0.1: First six-model matched-case pilot — Teachometry Archive", zh: "RESEARCH-009：TutorBench v0.1：六模型首轮同题试点 — Teachometry 档案馆" };
+    function apply() {
+      var zh = document.documentElement.getAttribute("data-lang") === "zh";
+      if (!document.documentElement.hasAttribute("data-route-lang")) document.title = zh ? T.zh : T.en;
+      Array.prototype.forEach.call(document.querySelectorAll("img[data-alt-en]"), function (im) { im.alt = im.getAttribute(zh ? "data-alt-zh" : "data-alt-en"); });
+    }
+    apply(); document.addEventListener("langchange", apply);
+  })();
+</script>
+</body>
+</html>

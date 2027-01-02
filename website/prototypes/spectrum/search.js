@@ -140,6 +140,8 @@ window.Words = (function () {
     if (needles.length) pages.forEach(function (e, i) {
       var score = 0, held = 0;
       worths.forEach(function (w, k) { if (w[i]) held++; score += w[i] * rare[k]; });
+      // the other words a page is listed under hold the whole question: it is the page meant, whatever a longer page repeats
+      if (needles.length > 1 && needles.every(function (n) { return n.at(e.k, 0); })) score += 20;
       if (held === needles.length || some && held) hits.push({ e: e, score: score + (some ? held * 100 : 0) });
     });
     hits.sort(function (a, b) { return b.score - a.score || a.e.p.t.length - b.e.p.t.length; });
