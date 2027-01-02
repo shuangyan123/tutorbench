@@ -526,7 +526,7 @@
     say("Built: " + at, "生成时间：" + at);
     say("For sharing beyond this computer. Built in the browser; nothing was uploaded.", "用于外发。在浏览器里生成，没有上传。");
     say("Materials: match the registry of research context " + c.schemaVersion + " (profile " + c.profile + ", " + c.visibility + ", " + c.protocol + ")", "材料：与研究上下文 " + c.schemaVersion + " 的登记相符（材料组 " + c.profile + "，" + c.visibility + "，" + c.protocol + "）");
-    say("Batch authorization: the local Core checked the whole batch and every record, before building and again before saving, and authorized this tier for that snapshot; not a proof of authorship; the answer is not included",
+    say("Authorization of the batch: the local Core checked the whole batch and every record, before building and again before saving, and authorized this tier for that snapshot; not a proof of authorship; the answer is not included",
       "批次授权：生成前和保存前，本机 Core 都核验了整批及全部记录，并为这份快照授权到这一级；不证明作者身份；授权答复不在包内");
     say("Eligibility: " + el[0], "证据资格：" + el[1]);
     say("");

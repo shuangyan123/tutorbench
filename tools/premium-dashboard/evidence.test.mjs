@@ -380,7 +380,7 @@ test("free text never leaves (R01): no batch id, run id, label, purpose, prompt 
   const S = JSON.parse(b2.files.find(f => f.path === "summary.json").data);
   assert.deepEqual([S.source.registryMatch, S.source.batchAuthorization, S.source.ledger], [true, "authorized-by-local-core", "checked-by-local-core"]);
   for (const f of b2.files.filter(x => ["readme", "summary", "manifest"].includes(x.role))) assert.ok(!/\bverified\b|已核实|来源已/u.test(f.data.replace(/unverified/gu, "")), f.path + " never says verified");
-  assert.ok(readme.includes("Batch authorization: the local Core checked the whole batch and every record"));
+  assert.ok(readme.includes("Authorization of the batch: the local Core checked the whole batch and every record"));
   const sha = E.snapshotSha(F.source);
   for (const s of [sha, sha.slice(7), E.AUTH.schema, "sourceSha256", "maxTier"]) assert.ok(!all.includes(s), "no authorization in the pack: " + s.slice(0, 24));
   assert.deepEqual(m.excludedByDesign, E.EXCLUDED);
