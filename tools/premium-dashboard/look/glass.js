@@ -17,14 +17,26 @@ const GLASS = (() => {
   let ready = false;
   const waiting = [];
   const SMALL = .55;              // the plates' sheet against the large one, which only the reading room asks for
-  const img = new window.Image();
+  // A picture that does not come is asked for twice more by itself, then when the line is back or the reader says so.
+  const LOST = new Set();
+  let tell = null;
+  function picture(name, done) {
+    const im = new window.Image(), ask = () => { im.src = BASE + name; };
+    let tries = 0;
+    im.onload = () => { const was = LOST.delete(ask); done(im); if (was && tell) tell(); };
+    im.onerror = () => { tries += 1; if (tries < 3) setTimeout(ask, 1500 * tries); else { LOST.add(ask); if (tell) tell(); } };
+    ask();
+  }
+  const again = () => { for (const ask of [...LOST]) ask(); };
+  window.addEventListener("online", again);
+  let img = null;
   // Unpacking the picture holds the page up for a moment. It is done when the first plant is asked for, or once the page has
   // opened and rests, and never while the desk is being laid.
   let loaded = false, begun = false;
-  img.onload = () => {
-    loaded = true;
+  picture("specimen.webp", im => {
+    img = im; loaded = true;
     if (waiting.length) unpack(); else setTimeout(() => { if (window.requestIdleCallback) window.requestIdleCallback(unpack, { timeout: 3000 }); else unpack(); }, 1500);
-  };
+  });
   async function unpack() {
     if (begun || !loaded) return;
     begun = true;
@@ -40,18 +52,15 @@ const GLASS = (() => {
     ready = true;
     for (const fn of waiting.splice(0)) fn();
   }
-  img.src = BASE + "specimen.webp";
   let asked = false;
   function large(then) {
     if (asked) return;
     asked = true;
-    const big = new window.Image();
-    big.onload = async () => {
+    picture("specimen-large.webp", async big => {
       let src = big;
       try { src = await window.createImageBitmap(big); } catch { /* as above */ }
       sheets.unshift({ src, s: 1 }); if (then) then();
-    };
-    big.src = BASE + "specimen-large.webp";
+    });
   }
   const whenReady = fn => { if (ready) fn(); else { waiting.push(fn); if (loaded && !begun) setTimeout(unpack); } };
 
@@ -250,5 +259,5 @@ const GLASS = (() => {
     const { left, right } = reach(d, o, room);
     return right - left > to - from ? o.x + (from + to - left - right) / 2 : o.x + Math.max(0, from - left) - Math.max(0, right - to);
   }
-  return { BASE, MIXED, density, fold, asides, large, tip, reach, stand, lay, press, whenReady, isReady: () => ready, draw, joints, shade, height, fit, keep, seedOf, part };
+  return { BASE, MIXED, density, fold, asides, large, tip, reach, stand, lay, press, whenReady, isReady: () => ready, picture, again, lost: () => !loaded && LOST.size > 0, onLost: fn => { tell = fn; }, draw, joints, shade, height, fit, keep, seedOf, part };
 })();

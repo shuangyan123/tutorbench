@@ -2,9 +2,11 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global backUp, listJoin, liftPlant, svg, remark, techDetails, $, DROPS, GLASS, M, T, cellButton, cellPick, clear, clsOf, cmpPickers, cmpTabs, code, colon, dropTabs, el, exportPack, fmtInt, focusCell, foldRest, sideStrip,
-  folderWord, foreignFolders, fpText, h3, langName, langShort, newTip, openRun, pairRow, pip, plantKey, plateHead,
-  relayout, render, runButton, select, setView, shaHex, shortHash, shortRun, smallTable, st, steady, t, usd, whoOf, wireField, answerCalibration, answerLine, cardName, tutorName */
+/* global $, answerCalibration, answerLine, backUp, cardName, cellButton, cellPick, clear, clsOf, cmpPickers, cmpTabs, code,
+  colon, DROPS, dropTabs, el, exportPack, fmtInt, focusCell, folderWord, foldRest, foreignFolders, fpText, GLASS, h3,
+  langName, langShort, liftPlant, listJoin, M, newTip, openRun, pairRow, pip, plantKey, plateHead, relayout, remark, render,
+  runButton, select, setView, shaHex, shortHash, shortRun, sideStrip, smallTable, st, steady, svg, T, t, techDetails,
+  tutorName, usd, whoOf, wireField, yearIn */
 /* exported twinFields, renderCalibCompare, renderCalibration */
 
 // ---------- Calibration ----------
@@ -610,7 +612,7 @@ function renderCalibCompare() {
   if (!ids.includes(st.ccA) || !ids.includes(st.ccB)) [st.ccA, st.ccB] = M.defaultCalibrationPair(d) || [ids[1], ids[0]];
   const rerender = find => steady(() => { clear(box); renderCalibCompare(); relayout(); }, find);
   // The choice says the batch and its day; what the batch is for and how its student was asked to think stand on the page.
-  const day = b => { const x = b.finishedAt || b.createdAt; return x ? " · " + new Date(x).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "short", day: "numeric" }) : ""; };
+  const day = b => { const x = b.finishedAt || b.createdAt; return x ? " · " + new Date(x).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: yearIn(x), month: "short", day: "numeric" }) : ""; };
   const opts = list.map(b => [b.batchId, b.batchId + day(b)]), page = id => ({ name: batchOption(list.find(b => b.batchId === id)).split(" · ").slice(1).join(t("listComma")) });
   const book = el("div", { class: "book cmp-book" }, cmpPickers("ccmp", opts, st.ccA, st.ccB, (a, b) => { st.ccA = a; st.ccB = b; rerender(); }, [page(st.ccA), page(st.ccB)]));
   box.append(book, sideStrip(book, { name: st.ccA }, { name: st.ccB }));

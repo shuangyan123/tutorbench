@@ -37,7 +37,7 @@
 .ob-stand svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 /* the plants are drawn on canvases by observatory.js, with the tool's own flowers. The line drawings under them show
    where scripts are off (noscript.css) or the flowers cannot be loaded, in the tool's ink, one line weight at every size */
-.ob .line { visibility: hidden; } .ob-stand canvas { position: absolute; inset: 0 auto auto 0; }
+.ob .line { visibility: hidden; } .ob-stand canvas { position: absolute; inset: 0 auto auto 0; pointer-events: none; }
 .ob[data-flowers="no"] .line { visibility: visible; }
 .ob[data-flowers="no"] canvas { display: none; }
 .ob.planting :is(.ob-field, .ob-wait) canvas { visibility: hidden; }

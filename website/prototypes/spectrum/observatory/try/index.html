@@ -25,6 +25,7 @@
 <link rel="preload" as="script" href="study.js">
 <link rel="preload" as="script" href="protocols.js">
 <link rel="preload" as="script" href="tutoreval.js">
+<link rel="preload" as="script" href="said.js">
 <link rel="preload" as="script" href="look/glass.js">
 <link rel="preload" as="script" href="look/nursery.js">
 <link rel="preload" as="script" href="look/motion.js">
@@ -33,6 +34,7 @@
 <link rel="preload" as="script" href="app/03-quota-view.js">
 <link rel="preload" as="script" href="app/04-overview.js">
 <link rel="preload" as="script" href="app/04b-answers.js">
+<link rel="preload" as="script" href="app/04c-said.js">
 <link rel="preload" as="script" href="app/05-runs.js">
 <link rel="preload" as="script" href="app/06-checks.js">
 <link rel="preload" as="script" href="app/07-calibration.js">
@@ -2459,6 +2461,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
 .arrive img { position: absolute; display: block; transition: opacity .16s; }
 .arrive.rows { z-index: 56; background: none; }
 .arrive.rows img { transform-origin: 0 0; }
+.arrive-say { position: absolute; margin: 0; color: var(--ink-2); animation: arrive-say .5s both; } @keyframes arrive-say { from { opacity: 0; } }
 </style>
 <link rel="stylesheet" href="look/look.css">
 </head>
@@ -2468,7 +2471,7 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
     var KEY = "teachometry-arrival", a = null;
     try { a = JSON.parse(window.sessionStorage.getItem(KEY)); window.sessionStorage.removeItem(KEY); } catch (e) { /* storage is optional */ }
     if (!a || Date.now() - a.t > 9000) return;
-    var since = Date.now(), open = 0, paper = sheet("arrive"), rows = a.rows && sheet("arrive rows"), pictures = (a.rows || [a]).map(show);
+    var since = Date.now(), open = 0, told = false, paper = sheet("arrive"), rows = a.rows && sheet("arrive rows"), pictures = (a.rows || [a]).map(show);
     function sheet(name) { var n = document.createElement("div"); n.className = name; n.setAttribute("aria-hidden", "true"); document.body.appendChild(n); return n; }
     function show(p) {
       var picture = new Image(); picture.alt = "";
@@ -2518,8 +2521,20 @@ html[data-rail="drawer"] .rail-ch { padding-right: 16px; margin-right: 14px; wid
         if (done) settle(); else window.requestAnimationFrame(step);
       });
     }
+    // On a slow line the paper says what the page under it says, in the same place, unless a plant lies there.
+    function tell() {
+      var from = document.getElementById("banner");
+      if (told || !from || from.hidden || Date.now() - since < 1200) return;
+      told = true;
+      var p = document.createElement("p"), r = from.getBoundingClientRect(), look = window.getComputedStyle(from);
+      if (pictures.some(function (x) { var b = x.getBoundingClientRect(); return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top; })) return;
+      p.className = "arrive-say"; p.textContent = from.textContent;
+      p.style.cssText = "left:" + r.left + "px;top:" + (r.top + parseFloat(look.paddingTop)) + "px;width:" + r.width + "px;font:" + look.font + ";letter-spacing:" + look.letterSpacing;
+      paper.appendChild(p);
+    }
     (function wait() {
       var at = drawn();
+      if (!at) tell();
       if (!at && Date.now() - since < 9000) { window.requestAnimationFrame(wait); return; }
       if (rows) { home(at); return; }
       if (a.run) pictures[0].remove(); else pictures[0].style.opacity = "0";   // the tool's own plant has taken its place, over the paper
@@ -2659,6 +2674,7 @@ TutorBench 精品集</span></span>
 <script src="study.js"></script>
 <script src="protocols.js"></script>
 <script src="tutoreval.js"></script>
+<script src="said.js"></script>
 <script src="look/glass.js"></script>
 <script src="look/nursery.js"></script>
 <script src="look/motion.js"></script>
@@ -2667,6 +2683,7 @@ TutorBench 精品集</span></span>
 <script src="app/03-quota-view.js"></script>
 <script src="app/04-overview.js"></script>
 <script src="app/04b-answers.js"></script>
+<script src="app/04c-said.js"></script>
 <script src="app/05-runs.js"></script>
 <script src="app/06-checks.js"></script>
 <script src="app/07-calibration.js"></script>

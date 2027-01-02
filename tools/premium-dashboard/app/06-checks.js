@@ -2,8 +2,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global calm, colon, nameCut, timed, usdColumn, plateNo, judgeEl, judgeShort, $, sortable, M, allNotes, clsOf, code, covText, crossLight, el, folderWord, foreignFolders, h3, hint, kappaText, latText, leadTitle,
-  openRun, pct0, saveZip, shortHash, st, sumText, t, usd, usdDiff, usdFine, whenShort, answerAgreement, answerBatches, answerJudges, answerLine, usdSet, usdShort, inWhole */
+/* global $, allNotes, answerAgreement, answerBatches, answerJudges, answerLine, calm, clsOf, code, colon, covText,
+  crossLight, el, folderWord, foreignFolders, h3, hint, inWhole, judgeEl, judgeShort, kappaText, latText, leadTitle, M,
+  nameCut, openRun, pct0, plateNo, saveZip, shortHash, sortable, st, sumText, t, timed, usd, usdColumn, usdDiff, usdFine,
+  usdSet, usdShort, whenShort, yearIn */
 /* exported renderOps */
 
 // ---------- Run checks ----------
@@ -121,7 +123,7 @@ function batchTable(list) {
     return group;
   });
   // The lines over what belongs together: what stopped, then every day of more than one batch, folded until it is asked for.
-  const heads = [], dayOfRow = raw => (raw.createdAt ? new Date(raw.createdAt).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { month: "long", day: "numeric" }) : "—");
+  const heads = [], dayOfRow = raw => (raw.createdAt ? new Date(raw.createdAt).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: yearIn(raw.createdAt), month: "long", day: "numeric" }) : "—");
   const cut = whole && list.length > 1 ? list.map(raw => raw.batchId).reduce((a, x) => a.slice(0, nameCut(a, x))) : "";
   // (say, spent): what the line says, and what its batches spent, under the figure of a batch's own.
   const line = (say, spent, at) => heads.push([el("tbody", { class: "dt-day" }, el("tr", { onclick: e => { const b = e.currentTarget.querySelector(".day-open"); if (b && !e.target.closest("button")) b.click(); } },

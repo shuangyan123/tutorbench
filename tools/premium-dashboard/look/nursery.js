@@ -15,15 +15,15 @@ const NURSERY = (() => {
     empty: {}, sown: { d: plant(1, "bud") }, growing: { d: plant(3, "none") }, open: { d: plant(2, "half") }, wait: { d: plant(2, "bud") },
     left: { d: plant(2, "bud", { left: true }) }, stop: { sign: "✕" }, again: { sign: "↻" }, unknown: { sign: "?" },
   };
-  const sheet = new window.Image(), waiting = [];
+  const waiting = [];
+  let sheet = null;
   let ready = false, asked = false;
   const whenReady = fn => {
     if (ready) { fn(); return; }
     waiting.push(fn);
     if (asked) return;
     asked = true;
-    sheet.onload = () => GLASS.whenReady(() => { ready = true; for (const f of waiting.splice(0)) f(); });
-    sheet.src = GLASS.BASE + "nursery.webp";
+    GLASS.picture("nursery.webp", im => { sheet = im; GLASS.whenReady(() => { ready = true; for (const f of waiting.splice(0)) f(); }); });
   };
   const part = (g, name, x, y, a, k, flip) => {
     const p = PARTS[name], f = k / PPU;
