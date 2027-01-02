@@ -1,7 +1,7 @@
 import { readFile, writeFile, realpath, stat } from "node:fs/promises";
 import { dirname, resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildHistoricalShadow, verifyHistoricalShadow } from "../research/history-shadow.js";
+import { buildHistoricalShadow, parseHistoricalEvidenceJson, verifyHistoricalShadow } from "../research/history-shadow.js";
 
 function check(condition: unknown): asserts condition {
   if(!condition) throw new Error("D02 historical evidence rejected.");
@@ -54,7 +54,7 @@ export async function runHistoryImport(args: readonly string[]): Promise<void> {
     await writeFile(path,JSON.stringify(result,null,2)+"\n",{encoding:"utf8",flag:"wx",mode:0o600});
     console.log("D02 INTERNAL_RESEARCH_ONLY: shadow built.");
   }else{
-    const candidate=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await readFile(flags.get("--bundle")!)));
+    const candidate=parseHistoricalEvidenceJson(await readFile(flags.get("--bundle")!));
     await verifyHistoricalShadow(bytes,trusted,candidate);
     console.log("D02 INTERNAL_RESEARCH_ONLY: source and projection verified.");
   }

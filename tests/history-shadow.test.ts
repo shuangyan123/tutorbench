@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { loadTutorEvalDataset } from "../src/datasets/index.js";
 import { resolveTutorCaseLocale, assertValidTutorResponseCorpus } from "../src/contracts/index.js";
 import { runTutorResponseCorpus } from "../src/runner/index.js";
-import { buildHistoricalShadow, verifyHistoricalShadow } from "../src/research/history-shadow.js";
+import { buildHistoricalShadow, parseHistoricalEvidenceJson, verifyHistoricalShadow } from "../src/research/history-shadow.js";
 
 const sha=(v: string | Buffer)=>createHash("sha256").update(v).digest("hex");
 const bytes=(v: unknown)=>Buffer.from(JSON.stringify(v),"utf8");
@@ -135,5 +135,96 @@ test("D02 real CLI requires both independently pinned source and bound bundle",a
     const x=JSON.parse(await readFile(bundle,"utf8")) as Record<string,unknown>;
     delete x.sourceIndex;await writeFile(bundle,bytes(x));
     assert.equal(run("verify",...common,"--bundle",bundle).status,1);
+  }finally{await rm(dir,{recursive:true,force:true});}
+});
+
+
+test("D02 raw JSON rejects every duplicate object member, including decoded aliases",()=>{
+  const invalid=[
+    '{"a":1,"a":1}',
+    '{"a":1,"a":2}',
+    '{"scope":{"a":1,"a":2}}',
+    '{"rows":[{"x":0},{"x":1,"x":2}]}',
+    '{"nested":[[{"receipt":{"id":1,"id":2}}]]}',
+    '{"x":1,"\\u0078":2}',
+    '{"\\u0078":2,"x":1}',
+    '{"\\uD83D\\uDE00":1,"😀":2}',
+    '{"\\"":1,"\\u0022":2}',
+    '{"\\\\":1,"\\u005c":2}',
+    '{"":0,"":1}',
+    '{"__proto__":1,"__proto__":2}',
+    '{"candidate":{"formalEligible":true, "formalEligible" :false}}',
+  ];
+  for(const raw of invalid){
+    // The native parser accepts every negative (including last-value-wins).
+    assert.doesNotThrow(()=>JSON.parse(raw));
+    assert.throws(()=>parseHistoricalEvidenceJson(Buffer.from(raw,"utf8")),/D02 historical evidence rejected/);
+  }
+  const valid=[
+    '{"scope":{"x":1},"rows":[{"x":2},{"x":3}],"x":4}',
+    ' [ { "x" : 1 } , { "\\u0078" : 2 } ] ',
+    '{"a":"escaped \\"a\\":123 { [ ] }","b":"\\\\","ç":0,"ç":1}',
+    '{"a":"\\\\u0061","\\u0061not":1,"A":2}',
+    '{"nested":[{"name":{"key":"value"}},{"name":{"key":"other"}}]}',
+  ];
+  for(const raw of valid)
+    assert.deepEqual(parseHistoricalEvidenceJson(Buffer.from(raw,"utf8")),JSON.parse(raw));
+  assert.throws(()=>parseHistoricalEvidenceJson(Buffer.from('{"a":1,}',"utf8")));
+  assert.throws(()=>parseHistoricalEvidenceJson(Buffer.from([0xff])));
+});
+
+test("D02 CLI rejects duplicate root/isolated-row candidate and newly anchored source bytes",async()=>{
+  const {source}=await fixture();
+  const dir=await mkdtemp(join(tmpdir(),"d02-history-duplicates-"));
+  try{
+    const b=bytes(source),trust=sha(b),manifest=join(dir,"source.json"),bundle=join(dir,"bundle.json");
+    await writeFile(manifest,b);
+    const cli=resolve("dist/src/cli/tutorbench.js");
+    const run=(...args:string[])=>spawnSync(process.execPath,
+      ["--permission","--allow-fs-read=*","--allow-fs-write="+dir,cli,"history-import",...args],{encoding:"utf8"});
+    const common=["--source",manifest,"--source-sha256",trust];
+    assert.equal(run("build",...common,"--output",bundle).status,0);
+    const original=await readFile(bundle,"utf8");
+    const raw=JSON.stringify(JSON.parse(original));
+    const originalObject: unknown=JSON.parse(original);
+    const negative=[
+      raw.replace('"formalEligible":false','"formalEligible":true,"formalEligible":false'),
+      raw.replace('"disposition":"QUARANTINED"','"disposition":"AVAILABLE","disposition":"QUARANTINED"'),
+      raw.replace('"formalEligible":false','"\\u0066ormalEligible":true,"formalEligible":false'),
+      raw.replace('"disposition":"QUARANTINED"','"disposition":"AVAILABLE","dispositio\\u006e":"QUARANTINED"'),
+      raw.replace('"originalVisible":3','"originalVisible":3,"originalVisible":3'),
+      raw.replace('"seatId":"SYNTHETIC_SEAT"','"seatId":"duplicate","seatId":"SYNTHETIC_SEAT"'),
+    ];
+    for(const mutated of negative){
+      assert.notEqual(mutated,raw);
+      assert.deepEqual(JSON.parse(mutated),originalObject);
+      await writeFile(bundle,mutated);
+      const result=run("verify",...common,"--bundle",bundle);
+      assert.equal(result.status,1);
+      assert.match(result.stderr,/D02 historical evidence rejected/);
+    }
+    // A normal formatting change and repeated names in different objects are
+    // legal, even when the source's independent anchor remains fixed.
+    await writeFile(bundle," \n"+raw+"\n");
+    assert.equal(run("verify",...common,"--bundle",bundle).status,0);
+    const sourceRaw=b.toString("utf8");
+    const invalidSource=[
+      sourceRaw.replace('"exploratoryOnly":true','"exploratoryOnly":false,"exploratoryOnly":true'),
+      sourceRaw.replace('"disposition":"QUARANTINED"','"disposition":"AVAILABLE","dispositio\\u006e":"QUARANTINED"'),
+      sourceRaw.replace('"seatId":"SYNTHETIC_SEAT"','"seatId":"SYNTHETIC_SEAT","seatId":"SYNTHETIC_SEAT"'),
+    ];
+    for(const [index,mutated] of invalidSource.entries()){
+      assert.notEqual(mutated,sourceRaw);
+      assert.deepEqual(JSON.parse(mutated),JSON.parse(sourceRaw));
+      const sourceBytes=Buffer.from(mutated,"utf8");
+      const fresh=sha(sourceBytes); // synthetic newly pinned raw-byte anchor
+      await assert.rejects(buildHistoricalShadow(sourceBytes,fresh));
+      await writeFile(manifest,sourceBytes);
+      const output=join(dir,"not-produced-"+index+".json");
+      const args=["--source",manifest,"--source-sha256",fresh];
+      assert.equal(run("build",...args,"--output",output).status,1);
+      await assert.rejects(readFile(output));
+      assert.equal(run("verify",...args,"--bundle",bundle).status,1);
+    }
   }finally{await rm(dir,{recursive:true,force:true});}
 });

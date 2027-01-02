@@ -69,6 +69,10 @@ quarantined text is copied into replay; its hash and source reference remain.
 Canonical response IDs are derived by the existing library; original upstream
 IDs and exact visible-text hashes both remain independent identities.
 
+Both source and envelope raw JSON ingress reject duplicate member names at any
+object depth, including names with equivalent JSON escapes. No last-value-wins
+interpretation is permitted, even with a matching trusted source digest.
+
 Verify always rederives the exact entire envelope from the independently
 anchored source, rejecting missing/changed indices, IDs, texts, groups, totals,
 or flags. A recomputed self-hash is not a substitute. Only after this verify

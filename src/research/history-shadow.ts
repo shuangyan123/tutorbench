@@ -20,6 +20,46 @@ const ADMISSION = "INTERNAL_RESEARCH_ONLY";
 function check(condition: unknown): asserts condition {
   if (!condition) throw new Error("D02 historical evidence rejected.");
 }
+/**
+ * D02 raw-byte boundary: JSON.parse alone silently keeps the last occurrence
+ * of a duplicate name. Keep its ordinary grammar/UTF-8 behavior, then examine
+ * the original string tokens before permitting the decoded evidence to escape.
+ * One set per object (arrays have no name set); decode escaped names with
+ * JSON.parse so equivalent literal/unicode spellings cannot evade detection.
+ */
+export function parseHistoricalEvidenceJson(bytes: Buffer): unknown {
+  const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  const decoded: unknown = JSON.parse(text);
+  const stack: (Set<string> | null)[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i++]!;
+    if (c === "{") stack.push(new Set<string>());
+    else if (c === "[") stack.push(null);
+    else if (c === "}" || c === "]") stack.pop();
+    else if (c === '"') {
+      const start = i - 1;
+      // Syntax has already been validated. Skip each escaped code unit and
+      // consume the whole string, including braces and key-like value text.
+      while (i < text.length) {
+        const part = text[i++]!;
+        if (part === "\\") i++;
+        else if (part === '"') break;
+      }
+      let next = i;
+      while (next < text.length && /[ \t\r\n]/u.test(text[next]!)) next++;
+      if (text[next] === ":") {
+        const names = stack.at(-1);
+        check(names !== null && names !== undefined);
+        const name = JSON.parse(text.slice(start, i)) as string;
+        check(!names.has(name));
+        names.add(name);
+      }
+    }
+  }
+  return decoded;
+}
+
 function record(value: unknown): Dict {
   check(value !== null && typeof value === "object" && !Array.isArray(value));
   return value as Dict;
@@ -166,7 +206,7 @@ function rowOf(value: unknown, dataset: TutorEvalDataset): HistoricalRow {
  * proves the archive is genuine. No network or model execution occurs. */
 export async function buildHistoricalShadow(sourceBytes: Buffer, trustedSourceSha256: string): Promise<HistoricalShadow> {
   check(hash(trustedSourceSha256) && digest(sourceBytes)===trustedSourceSha256);
-  const source=record(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(sourceBytes)));
+  const source=record(parseHistoricalEvidenceJson(sourceBytes));
   checkSanitized(source);
   fields(source,["schemaVersion","kind","sourceRunId","createdAt","datasetId","datasetVersion","planCaseCount","scope","groups","rows"]);
   check(source.schemaVersion===1 && source.kind===KIND && id(source.sourceRunId) &&
