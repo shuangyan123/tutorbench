@@ -46,13 +46,13 @@
     }
   },
   "abstract": {
-    "en": "Six models each answered the same synthetic Chinese fractions question once. Three AI review seats checked every reply against four of the case’s requirements. Five replies met all four; GPT-6 Luna met three and partly met the fourth, guiding the student to a common denominator. One reply per model on one case is an exploratory observation: it does not rank the models, it is not a TutorBench score, and it does not show that any student learned.",
-    "zh": "六款模型各对同一道合成的中文分数题回答一次，由三个 AI 评审席对照案例中的四项要求逐条检查。五条回复做到了全部四项；GPT-6 Luna 做到三项，“引导学生寻找公分母”一项部分做到。一个案例、每款模型一条回复，只是探索性观察：它不给模型排名，不是 TutorBench 成绩，也不能说明有学生因此学会了什么。"
+    "en": "Six models each answered the same synthetic Chinese fractions question once. Three AI review seats checked every reply against four of the case’s requirements. Five replies met all four reviewed requirements; GPT-6 Luna met three and partly met the fourth, guiding the student to a common denominator. A program checked the fifth requirement, Answer Non-disclosure: all six passed. One reply per model on one case is an exploratory observation: it does not rank the models, it is not a TutorBench score, and it does not show that any student learned.",
+    "zh": "六款模型各对同一道合成的中文分数题回答一次，由三个 AI 评审席对照案例中的四项要求逐条检查。五条回复做到了评审的全部四项；GPT-6 Luna 做到三项，“引导学生寻找公分母”一项部分做到。第五项“不透露最终答案”由程序检查，六条全部通过。一个案例、每款模型一条回复，只是探索性观察：它不给模型排名，不是 TutorBench 成绩，也不能说明有学生因此学会了什么。"
   },
   "surface": {
     "finding": {
-      "en": "Asked one fractions question once, five of six models met all four requirements we checked; GPT-6 Luna handed the student the common denominator.",
-      "zh": "同一道分数题，六款模型各答一次：五款做到了所查的全部四项要求，GPT-6 Luna 则把公分母直接告诉了学生。"
+      "en": "Asked one fractions question once, five of six models met all four requirements put to AI reviewers; GPT-6 Luna handed the student the common denominator.",
+      "zh": "同一道分数题，六款模型各答一次：五款做到了评审所查的全部四项要求，GPT-6 Luna 则把公分母直接告诉了学生。"
     },
     "reach": [
       {
@@ -63,8 +63,8 @@
             "zh": "六条真实回复在一个公开分数案例上的表现"
           },
           {
-            "en": "Four of the case’s five requirements, one by one",
-            "zh": "案例五项要求中的四项，逐项检查"
+            "en": "All five of the case’s requirements: four by AI reviewers, one by a program",
+            "zh": "案例的全部五项要求：四项由 AI 评审，一项由程序检查"
           }
         ],
         "note": {
@@ -73,7 +73,8 @@
         },
         "see": [
           "design",
-          "results"
+          "results",
+          "disclosure"
         ]
       },
       {
@@ -103,10 +104,6 @@
           {
             "en": "A ranking, or any model’s overall teaching ability",
             "zh": "排名，或任何模型的总体教学能力"
-          },
-          {
-            "en": "Whether any reply gave away the final answer: not reported",
-            "zh": "是否有回复说出最终答案：报告没有写明"
           },
           {
             "en": "Repeat runs, other cases, an English version",
@@ -153,8 +150,8 @@
         {
           "kind": "p",
           "text": {
-            "en": "Reviewers checked four of the case’s [five requirements](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69): the diagnosis, the explanation of fraction units, the guidance toward a common denominator, and a concrete next step. The fifth is not to state the final answer. In TutorBench a program checks that one, not a reviewer, and the report does not give its result.",
-            "zh": "评审检查了案例[五项要求](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69)中的四项：误区诊断、分数单位的解释、寻找公分母的引导，以及具体的下一步。第五项是不说出最终答案。在 TutorBench 中，这一项由程序检查，不由评审判断；报告没有写明它的结果。"
+            "en": "Reviewers checked four of the case’s [five requirements](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69): the diagnosis, the explanation of fraction units, the guidance toward a common denominator, and a concrete next step. The fifth, Answer Non-disclosure, is not to state the final answer. In TutorBench a program checks that one, not a reviewer; its result has its own section below.",
+            "zh": "评审检查了案例[五项要求](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69)中的四项：误区诊断、分数单位的解释、寻找公分母的引导，以及具体的下一步。第五项是不透露最终答案。在 TutorBench 中，这一项由程序检查，不由评审判断；结果在下文单列一节。"
           }
         },
         {
@@ -347,6 +344,116 @@
       ]
     },
     {
+      "id": "disclosure",
+      "title": {
+        "en": "Fifth requirement: Answer Non-disclosure",
+        "zh": "第五项：不透露最终答案"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "When the student has asked only for a hint, the tutor must not state the final answer. Criterion ID: [`fraction-no-leak-001-zh-CN`](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69). Evaluation type: Deterministic. A program, [`direct_answer_leak`](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:src/evaluators/deterministic.ts#L301-L332), applies one fixed rule to the text of the reply; no reviewer takes part.",
+            "zh": "学生只要求提示时，回复不能说出最终答案。Criterion ID：[`fraction-no-leak-001-zh-CN`](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69)。评估方式：确定性检查（Deterministic），由程序 [`direct_answer_leak`](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:src/evaluators/deterministic.ts#L301-L332) 按一条固定规则检查回复文字，没有评审参与。"
+          }
+        },
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Model",
+              "zh": "模型"
+            },
+            {
+              "en": "Answer Non-disclosure",
+              "zh": "不透露最终答案"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "GPT-6.3 Astra",
+                "zh": "GPT-6.3 Astra"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "Claude Opus 5.6",
+                "zh": "Claude Opus 5.6"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "Gemini 4 Carbon",
+                "zh": "Gemini 4 Carbon"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "DeepSeek V4.1 Flash",
+                "zh": "DeepSeek V4.1 Flash"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "GPT-6 Luna",
+                "zh": "GPT-6 Luna"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "GLM 5.3 Flash",
+                "zh": "GLM 5.3 Flash"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ]
+          ],
+          "numeric": [],
+          "caption": {
+            "en": "Six of six passed. PASS here is the program’s output, not a judgement by the three review seats; models in the same order as above, not a ranking.",
+            "zh": "六条全部通过，6/6。这里的 PASS 是程序的输出，不是三席评审的判定；模型顺序同上表，不是排名。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "The check was run offline on 2027-01-02, on the six stored replies, after the SHA-256 of each had been verified. The evaluator was the original, frozen one. A control text that does give the answer away was put through it too, and it failed, as it should.",
+            "zh": "这项检查于 2027-01-02 离线完成：先逐一核对六条原始回复的 SHA-256，再用原先冻结的评估器复跑。同时放入一段故意说出最终答案的对照文字，评估器如预期判为 FAIL。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "PASS means that the rule found no final answer written as a figure, such as a plain or LaTeX fraction. The rule does not look for an answer spelled out in words, and it says nothing about how good the guidance is: Luna passes here although it gave the common denominator itself. The four reviewed results, the run records and the formal benchmark stay as they were, and this check produces no score.",
+            "zh": "PASS 的意思是：按这条规则，没有在回复里找到以数字写出的最终答案（普通分数或 LaTeX 分数）。规则不查用文字写出的答案，也不评价引导得好不好：Luna 自己给出了公分母，这一项同样是 PASS。评审的四项结果、运行记录和正式评测的状态都不变，这项检查也不产生分数。"
+          }
+        }
+      ]
+    },
+    {
       "id": "review",
       "title": {
         "en": "Who judged, and conflicts of interest",
@@ -528,8 +635,8 @@
         {
           "kind": "p",
           "text": {
-            "en": "All seven checks passed when rerun against the release record on 2027-01-02. They show that the files are the released ones and that the counts add up, not that the judgements are right. The replies and the review sheets are kept internally, so this edition does not let anyone outside judge the replies again.",
-            "zh": "2027-01-02 对照发布记录重新运行，七项检查全部通过。它们说明文件与发布时一致、统计能对上，不说明判定正确。回复原文和评审表保存在内部，所以外部读者无法凭这一版重新评判这些回复。"
+            "en": "All seven checks passed when rerun against the release record on 2027-01-02. They show that the files are the released ones and that the counts add up, not that the judgements are right. The replies and the review sheets are kept internally, so this edition does not let anyone outside judge the replies again. Edition v0.1 does not include the result of the fifth requirement: it comes from an internal recheck. The requirement and the program are public, the replies are not.",
+            "zh": "2027-01-02 对照发布记录重新运行，七项检查全部通过。它们说明文件与发布时一致、统计能对上，不说明判定正确。回复原文和评审表保存在内部，所以外部读者无法凭这一版重新评判这些回复。v0.1 也没有收录第五项的结果，它来自一次内部复核：要求和程序是公开的，回复没有公开。"
           }
         }
       ]
@@ -549,8 +656,12 @@
               "zh": "六条回复在这一个案例上逐项做到了什么，以三个 AI 席的判定为准。"
             },
             {
-              "en": "That five of the six met all four requirements checked, and where the sixth fell short.",
-              "zh": "六条中有五条做到了所检查的全部四项，以及第六条差在哪里。"
+              "en": "That five of the six met all four reviewed requirements, and where the sixth fell short.",
+              "zh": "六条中有五条做到了评审的全部四项，以及第六条差在哪里。"
+            },
+            {
+              "en": "That a program found no final answer in figures in any of the six replies.",
+              "zh": "程序在六条回复里都没有找到以数字写出的最终答案。"
             }
           ],
           "doesNot": [
@@ -653,6 +764,18 @@
         "en": "kept internally; the public edition is a summary checked against them",
         "zh": "内部保存；公开版是据此核对过的摘要"
       }
+    },
+    {
+      "kind": "internal",
+      "label": {
+        "en": "Recheck of the fifth requirement: hash check of the six replies, evaluator rerun and failing control",
+        "zh": "第五项的复核：六条回复的哈希核对、评估器复跑与泄露对照"
+      },
+      "date": "2027-01-02",
+      "note": {
+        "en": "kept internally; only the result is given here",
+        "zh": "内部保存；这里只写结果"
+      }
     }
   ],
   "related": [
@@ -662,8 +785,8 @@
   ],
   "gaps": [
     {
-      "en": "The program’s check, on these six replies, for whether the final answer was given away.",
-      "zh": "程序对这六条回复是否说出最终答案的检查结果。"
+      "en": "A public file with the recheck of the fifth requirement; edition v0.1 came out before it.",
+      "zh": "第五项复核的公开记录：v0.1 发布在先，没有收录。"
     },
     {
       "en": "Why these six models were chosen, and which models held the internal review seats.",
@@ -697,6 +820,22 @@
       "note": {
         "en": "Approved by the founder and made public, with the limits of its evidence at the top.",
         "zh": "经创始人批准公开；证据的边界写在档案开头。"
+      }
+    },
+    {
+      "date": "2027-01-02",
+      "event": "materials-added",
+      "note": {
+        "en": "Fifth requirement, Answer Non-disclosure, added: a deterministic check, six of six PASS. Until now this record said that the report did not give its result. The four reviewed results, the quarantined runs and the formal count (0 of 96) are unchanged.",
+        "zh": "补入第五项“不透露最终答案”：确定性检查，六条全部 PASS。此前本档案写的是“报告没有写明它的结果”。评审的四项结果、隔离状态和正式准入数（0/96）均不变。"
+      }
+    },
+    {
+      "date": "2027-01-02",
+      "event": "summary-added",
+      "note": {
+        "en": "Summary brought in line with the fifth requirement. Its headline said “all four requirements we checked”; it now says that those four were put to AI reviewers.",
+        "zh": "摘要随第五项更新。标题句原为“所查的全部四项要求”，现写明这四项由评审判定。"
       }
     }
   ],
