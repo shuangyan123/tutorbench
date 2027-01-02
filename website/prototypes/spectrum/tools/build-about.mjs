@@ -367,7 +367,7 @@ function communityPage() {
 
   <section class="wrap cm-now" aria-labelledby="community-status-title">
     <h2 class="cm-h" id="community-status-title">${T("communityStatusTitle")}</h2>
-    <ul class="cm-go" aria-label="${esc(siteText("en", "communityAvailableTitle"))}">
+    <ul class="cm-go" aria-label="${esc(siteText("en", "communityAvailableTitle"))}" data-aria-label-en="${esc(siteText("en", "communityAvailableTitle"))}" data-aria-label-zh="${esc(siteText("zh-CN", "communityAvailableTitle"))}">
       ${available.map(([h, l, c]) => `<li><a href="${h}"${h.startsWith("http") ? ' rel="noreferrer"' : ""}><strong>${T(l)}</strong><span>${T(c)}</span>${h.startsWith("http") ? OUT_ARROW : ARROW}</a></li>`).join("\n      ")}
     </ul>
     <p class="cm-shut">${T("communityStatusCopy")} ${bi("No dates are promised.", "不承诺具体日期。")}</p>

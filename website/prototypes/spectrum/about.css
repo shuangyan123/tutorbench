@@ -87,7 +87,7 @@
 /* what we believe: four sentences side by side, large enough to be read as such */
 .ab-hold { padding-block: clamp(48px, 6vw, 96px); }
 .ab-principles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto; margin: 18px 0 clamp(22px, 2.6vw, 38px); }
-.ab-principles article { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 14px; padding-right: clamp(14px, 1.8vw, 28px); }   /* the four texts start on one line, however long the titles */
+.ab-principles article { display: grid; grid-row: span 2; grid-template-rows: subgrid; align-content: start; row-gap: 14px; padding-right: clamp(14px, 1.8vw, 28px); }   /* the four texts start on one line, however long the titles */
 .ab-principles article + article { padding-left: clamp(14px, 1.8vw, 28px); border-left: 1px solid var(--hair-2); }
 .ab-principles h3 { hyphens: auto; overflow-wrap: break-word; margin: 0; font: var(--serif-w, 500) clamp(26px, 2.9vw, 40px)/1.04 var(--f-display); letter-spacing: -.01em; }
 :root[data-lang="en"] .ab .ab-principles h3 { font-size: clamp(26px, 2.35vw, 34px); }   /* "over a single score" on one line */
@@ -270,7 +270,7 @@
 .ct-ask { margin: 0; font: italic 400 clamp(21px, 2.35vw, 38px)/1.25 var(--f-display); color: var(--ink-2); }
 .ct-mail { container-type: inline-size; margin: clamp(44px, 6.4vw, 104px) 0 0; font-weight: inherit; }
 .ct-mail button { display: block; width: 100%; padding: .04em 0 .16em; border: 0; background: linear-gradient(rgba(29, 71, 184, .13), rgba(29, 71, 184, .13)) no-repeat 0 54% / 0 62%; text-align: start; cursor: copy; user-select: text;
-  font-family: "Cormorant Garamond", "Cormorant Garamond Fallback", serif; font-weight: 500; font-size: 10.48cqw; line-height: .95; letter-spacing: -.036em; white-space: nowrap; color: var(--ink); transition: background-size .5s cubic-bezier(.3, .7, .2, 1); }
+  font-family: "Cormorant Garamond", "Cormorant Garamond Fallback", serif; font-weight: 500; font-size: min(8.4vw, 124px); font-size: 10.48cqw; line-height: .95; letter-spacing: -.036em; white-space: nowrap; color: var(--ink); transition: background-size .5s cubic-bezier(.3, .7, .2, 1); }
 html:root[data-lang] .ct-mail button em { font: inherit; font-style: italic; letter-spacing: inherit; color: #1d47b8; }
 .ct-mail wbr { display: none; }
 .ct-mail button:hover { background-size: 100% 62%; }
@@ -294,7 +294,7 @@ html:root[data-lang] .ct-mail button em { font: inherit; font-style: italic; let
 @media (max-width: 860px) { .ct-ways { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 0; } .ct-ways section { padding-block: 22px 24px; } .ct-ways section + section { border-top: var(--rule-3); } }
 @media (max-width: 640px) {
   /* two lines on a phone, broken at the @, so the address stays the biggest thing on the page */
-  .ct-mail button { font-size: 15.8cqw; line-height: .98; white-space: normal; background-position: 0 50%; }
+  .ct-mail button { font-size: 14vw; font-size: 15.8cqw; line-height: .98; white-space: normal; background-position: 0 50%; }
   .ct-mail button:hover:not([data-state="done"]) { background-size: 0 1px; }
   .ct-mail wbr { display: inline; }
   .ct-mail span { white-space: nowrap; }

@@ -85,7 +85,7 @@
   function knob(form) {
     var box = form.querySelector(".mr-options"), rows = all(".mr-opt", box), inputs = all("input", box);
     var hub = document.createElement("div"), cv = document.createElement("canvas"), cx = cv.getContext("2d"), t = 0, want = 0, pace = 0, clock = 0, busy = false, grip = null;
-    hub.className = "mr-knob"; hub.setAttribute("aria-hidden", "true"); cv.width = cv.height = 640; hub.appendChild(cv); box.appendChild(hub);
+    hub.className = "mr-knob"; hub.setAttribute("aria-hidden", "true"); cv.width = cv.height = 640; hub.appendChild(cv); box.appendChild(hub); box.setAttribute("data-knob", "");   // the style sheet makes room by this mark, not by :has(), which older browsers lack
     function draw() {
       var f = shots[Math.max(0, Math.min(FRAMES - 1, Math.round(t * (FRAMES - 1))))];
       if (f && f.ok) { cx.clearRect(0, 0, 640, 640); cx.drawImage(f, 0, 0, 640, 640); hub.setAttribute("data-ready", ""); }

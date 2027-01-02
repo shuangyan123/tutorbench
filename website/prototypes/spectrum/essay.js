@@ -122,12 +122,16 @@
     };
     names(); relabel.push(names);
     document.body.appendChild(b); document.body.appendChild(sheet);
-    var items = Array.prototype.slice.call(list.querySelectorAll("a"));
+    var items = Array.prototype.slice.call(list.querySelectorAll("a")), was = null;
     function place() {
       var t = toc.getBoundingClientRect(), e = article.getBoundingClientRect();
-      b.hidden = !(small.matches && t.bottom < 0 && e.bottom > window.innerHeight * 0.7);
+      var away = !(small.matches && t.bottom < 0 && e.bottom > window.innerHeight * 0.7);
+      if (b.hidden !== away) b.hidden = away;
       var at = -1;
       links.forEach(function (a, i) { if (a.hasAttribute("aria-current")) at = i; });
+      // this runs on every frame of a scroll, and a word written again, even the same one, has the whole page styled again
+      if (at === was) return;
+      was = at;
       no.textContent = at >= 0 ? "§" + (at + 1) : "";
       items.forEach(function (a, i) { if (i === at) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
     }

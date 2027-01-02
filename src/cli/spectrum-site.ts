@@ -137,6 +137,20 @@ export function scaleWithWindow(css: string): string {
   return out + scaled(css.slice(from));
 }
 
+/**
+ * Browsers from before the end of 2022 (the ones on a school's old computers and on classroom screens) do not know `svh`,
+ * the height of a phone's window with its bars out. They drop a measure written in it, or, where a variable stands
+ * beside it, everything the property had: the home page's name then hid under the bar. Behind each rule that counts in
+ * `svh` stands the same measure in `vh`, for them alone.
+ */
+export function withOlderWindowHeight(css: string): string {
+  return css.replace(/([^{}"';]+)\{((?:[^{}"']|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*)\}/gu, (rule, selector: string, body: string) => {
+    const measures = body.split(/;(?![^(]*\))/u).filter((declaration) => /\dsvh\b/u.test(declaration));
+    if (measures.length === 0) return rule;
+    return `${rule}@supports not (height:1svh){${selector}{${measures.join(";").replace(/(\d)svh\b/gu, "$1vh")}}}`;
+  });
+}
+
 /** The same for what a picture says about its width: the size it is shown at, in pixels, grows with the root's font size, so a large window asks for the sharper file. */
 export function sizesWithWindow(html: string): string {
   return html.replace(/\b(imagesizes|sizes)="([^"]*)"/gu, (_match, name: string, value: string) =>
@@ -314,6 +328,12 @@ const LOCALIZED_ATTRIBUTES: readonly (readonly [string, string])[] = [
   ["title", "title"],
 ];
 
+/** What a screen reader calls the parts that every page has, in Chinese: the sources write these names once, in English. */
+const SPOKEN_ZH: ReadonlyMap<string, string> = new Map([
+  ["Primary", "主导航"], ["Site", "全站菜单"], ["Footer", "页脚"], ["Resources", "资源"], ["Project", "项目"],
+  ["Contents", "目录"], ["On this page", "本页目录"], ["Breadcrumb", "所在位置"], ["More cases", "更多案例"],
+]);
+
 /**
  * Gives a published page its own language's alt text, labels, placeholders and hover titles in the markup
  * itself (the page scripts set the same values, but only once they run), and marks code so that
@@ -332,7 +352,11 @@ export function localizeMarkup(html: string, language: "en" | "zh"): string {
     }
     return out;
   });
-  return localized
+  const named = language === "en" ? localized : localized.replace(/(<[a-z][^<>]*\saria-label=)"([^"]*)"/gu, (tag, before: string, name: string) => {
+    const spoken = SPOKEN_ZH.get(name);
+    return spoken === undefined ? tag : `${before}"${spoken}"`;
+  });
+  return named
     // an option holds plain text only, so its two languages are attributes too
     .replace(/(<option\b[^<>]*>)[^<]*(<\/option>)/gu, (option, start: string, end: string) => {
       const text = new RegExp(`\\sdata-text-${language}="([^"]*)"`, "u").exec(start)?.[1];
@@ -1116,7 +1140,7 @@ export async function installSpectrumSite(options: SpectrumSiteOptions): Promise
     await mkdir(dirname(destination), { recursive: true });
     if (file.endsWith(".css")) {
       const css = minifyCss(await readFile(join(prototypeRoot, file), "utf8"));
-      const published = file === FONT_SHEET ? css : withPageFamilies(scaleWithWindow(css));
+      const published = file === FONT_SHEET ? css : withPageFamilies(withOlderWindowHeight(scaleWithWindow(css)));
       if (file !== FONT_SHEET) sheets.set(file, published);
       await writeFile(destination, published, "utf8");
     }
