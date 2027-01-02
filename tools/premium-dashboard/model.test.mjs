@@ -925,6 +925,11 @@ test("review pack: SHA-256, CRC-32, a stored zip with UTF-8 names, and CSV that 
   const csv = P.csv(["a", "b", "c"], [{ a: "x,y", b: "say \"hi\"", c: { k: [1] } }, { a: "two\nlines", b: null, c: 3 }]);
   assert.ok(csv.startsWith("﻿a,b,c\r\n"));
   assert.equal(csv, "﻿a,b,c\r\n\"x,y\",\"say \"\"hi\"\"\",\"{\"\"k\"\":[1]}\"\r\n\"two\nlines\",,3\r\n");
+  // What a spreadsheet would run as a formula or turn into a date stands as it was written; figures, signs of their own,
+  // times of the records and ordinary text are left alone.
+  const one = v => P.csv(["a"], [{ a: v }]).split("\r\n")[1];
+  assert.deepEqual(["=3/4", "+5", "- 3 first", "@x", "3/4", "1-2", "3/4/2027"].map(one), ["'=3/4", "'+5", "'- 3 first", "'@x", "'3/4", "'1-2", "'3/4/2027"]);
+  assert.deepEqual([-3, 0.75, "-3", "-", "2026-12-01T10:00:00Z", "2026-12-01", "3/4 of it", "x = 3/4"].map(one), ["-3", "0.75", "-3", "-", "2026-12-01T10:00:00Z", "2026-12-01", "3/4 of it", "x = 3/4"]);
   // The review index of the sample goes through it whole.
   const rows = M.reviewIndex(full(), CAL);
   assert.equal(P.csv(M.REVIEW_COLUMNS, rows).split("\r\n").length, rows.length + 2);

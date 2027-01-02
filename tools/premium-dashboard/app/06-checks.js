@@ -286,7 +286,7 @@ async function exportPack(batchId) {
   if (!d || !P) return;
   const src = st.files, synthetic = !src;
   const folder = "review-pack-" + batchId + "/";
-  const files = [], notes = [];
+  const files = [];
   const raw = async (s, value) => (s ? new Uint8Array(await s.file.arrayBuffer()) : JSON.stringify(value) + "\n");
   const add = (path, data, role, extra) => files.push({ path, data, role, ...(extra || {}) });
   const base = p => p.split("/").pop();
@@ -307,7 +307,8 @@ async function exportPack(batchId) {
   // and not counted as this batch's evidence (foreignFolders, app/02).
   const review = d.reviews.get(batchId), reviewAway = review ? foreignFolders(batchId, "review", review) : null;
   const awayAt = c.final.outputs.map(o => foreignFolders(batchId, "gate", o.gate)), away = { review: reviewAway, outputs: [] };
-  const awayLine = f => " · read from another folder (" + f.map(folderWord).join(", ") + "), not where this batch's files are: NOT counted as this batch's evidence / 读自另一个文件夹，不是本批次文件所在处：不计为本批次的证据";
+  const awayEn = f => (f ? " · read from another folder (" + f.map(folderWord).join(", ") + "), not where this batch's files are: NOT counted as this batch's evidence" : "");
+  const awayZh = f => (f ? " · 读自另一个文件夹（" + f.map(folderWord).join("、") + "），不是本批次文件所在处：不计为本批次的证据" : "");
   if (review) add("content-review-" + batchId + ".json", await raw(src && src.reviews.get(batchId), review), "content-review", reviewAway ? { readFrom: reviewAway } : null);
   for (const [i, o] of c.final.outputs.entries()) {
     const s = src && src.gates.find(x => x.value === o.gate), f = awayAt[i];
@@ -333,64 +334,85 @@ async function exportPack(batchId) {
   const noteRows = M.noteRows(d, batchId, allNotes());
   if (noteRows.length) add("notes.csv", P.csv(M.NOTE_COLUMNS, noteRows), "reader-notes", { rows: noteRows.length, columns: M.NOTE_COLUMNS });
   const hasRole = role => files.some(f => f.role === role);
-  const yesNo = (ok, what) => (ok ? "included / 已附" : "not loaded / 未载入") + (what ? " (" + what + ")" : "");
+  const got = (role, what) => { const ok = hasRole(role), w = what ? " (" + what + ")" : ""; return [(ok ? "included" : "not loaded") + w, (ok ? "已附" : "未载入") + w]; };
   const m = L.machine, rv = L.review;
-  const lines = [
-    "TutorBench Observatory · review pack / 复核包",
-    "Batch / 批次: " + batchId + (batch && batch.kind ? " (" + batch.kind + (L.gate ? ", gate " + L.gate : "") + (L.phase ? ", " + L.phase : "") + ")" : ""),
-    "Class / 类别: " + L.class + " / " + { diagnostic: "诊断", calibration: "正式校准", evaluation: "导师评测" }[L.class],
-    "Cards / 题目: " + (L.cards.length ? L.cards.map(x => x.id + "@" + x.version + " (" + x.records + ")").join(", ") : "none / 没有")
-      + (L.cards.length > 1 ? " · manifest.card is only " + (L.cardFrom === "report" ? "the card the report names" : "the first record's card") + "; manifest.cards lists all / manifest.card 只是" + (L.cardFrom === "report" ? "报告写的那张" : "第一条记录的那张") + "，全部见 manifest.cards" : ""),
-    "Exported / 导出: " + exportedAt,
-    "Source / 来源: " + (synthetic ? "synthetic sample bundled with the page; JSON re-serialised, NOT original bytes / 合成示例，重新序列化，不是原始字节"
-      : "folder \"" + (st.source.name || "") + "\", original bytes / 打开的文件夹，原始字节"),
-    "",
-    "Read first / 先读: manifest.json (what is here, the three layers, every file with its role and SHA-256 / 包里有什么、三层结论、每个文件的用途和哈希)",
-    "",
-    "Inside / 包里有",
-    "- records/: " + recs.length + " records of this batch, " + recs.filter(r => sup[r.runId]).length + " superseded / 本批全部记录，含被替代的",
-    "- " + [batch ? "batches/" + batchId + ".json" : null, report ? "calibration-report-" + batchId + ".json" : null, indexText != null ? "index.jsonl (this batch's lines, unchanged / 本批的行，原样)" : null].filter(Boolean).join(", "),
-    "- expectations: " + yesNo(hasRole("expectations")),
-    "- content review / 内容复核: " + yesNo(hasRole("content-review"), review ? review.status : null) + (reviewAway ? awayLine(reviewAway) : ""),
-    "- gate or final outputs / 关口或最终结论: " + (c.final.outputs.length ? c.final.outputs.map((o, i) => o.kind + " " + o.scope + " " + o.verdict + (awayAt[i] ? awayLine(awayAt[i]) : "")).join(", ") : "none / 没有"),
-    "- probe file / 探针文件: " + (c.probes ? yesNo(hasRole("probe-set"), (batch && batch.probeSetVersion) || null) : "not a probe batch / 不是探针批次"),
-    "- review-index.csv: one row per record. Checker results are copied from the report; counts come from the records. / 每段一行：检查器结论照抄报告，计数来自记录。",
-    "  observatory_link is where the record opens in the Observatory: add it to the end of the page's address (index.html), then open the same runs folder. / observatory_link 是这段在 Observatory 里的位置：接在页面地址（index.html）后面，再打开同一个 runs 文件夹。",
-    "- notes.csv: " + (noteRows.length ? noteRows.length + " notes written in the exporting browser on these records, each with its message and link. They are a reader's notes, kept in that browser only, and change no result. / 导出这台浏览器里对这些记录记的笔记，每条带消息位置和链接；只是读者笔记，不影响任何结论。" : "not written, no notes on these records in this browser / 这台浏览器里没有这些记录的笔记，没有这张表"),
-    "- review-items.csv: " + (reviewRows.length ? "one row per checker review item, machine label beside the reviewer's decision and the result by the rules / 每个复核项一行：机器标记、复核决定、按规则的结果" : "not written, the report has no review items / 报告没有复核项，没有这张表"),
-    "- messages.csv: one row per student message of every attempt, kept or sent back: raw output, model text and events, injected text, runner and dropped events, final text, and the call's tokens (reasoning and visible), latency, finish reason and truncation / 每条学生消息一行（含退回的）：原始输出、模型原话和事件、注入、runner 加的和丢掉的事件、最终消息，以及这次调用的 Token（推理和可见）、延迟、结束原因和是否截断",
-    "- SHA256SUMS.txt: SHA-256 of every other file here / 包内其余文件的 SHA-256",
-    "",
-    "Simulated student / 模拟学生: " + (L.inference.mixed ? "records do not share one inference setting / 记录的推理配置不统一" : [L.inference.name ? "inference " + L.inference.name : "inference not recorded / 推理配置未记录",
-      L.inference.maxOutputTokens != null ? "maxOutputTokens " + L.inference.maxOutputTokens : null, "temperature " + (L.inference.temperature == null ? "not recorded / 未记录" : L.inference.temperature),
-      "from / 来源 " + L.inference.source].filter(Boolean).join(" · ")),
-    "Student usage / 学生用量: " + L.usage.calls + " calls · output " + (L.usage.outputTokens ?? "not measured") + " (reasoning " + (L.usage.reasoningTokens ?? "not measured") + ", visible " + (L.usage.visibleOutputTokens ?? "not measured")
-      + ") · USD " + (L.usage.usd ?? "not measured") + " estimated · median latency " + (L.usage.latencyMs.median ?? "not measured") + " ms. Null means not measured, never zero. / 未测不是 0。",
-    "",
-    "Three layers, kept apart / 三层分开",
-    "- Machine verdict / 机器判定: " + (m ? m.verdict + (m.reportVerdict !== m.verdict ? " (report verdict / 报告总结论 " + m.reportVerdict + ")" : "") + " · checker " + (m.checkerRevision || "v" + m.checkerVersion)
-      + " · " + m.runsPassing + "/" + m.runs + " runs, " + m.groupsPassing + "/" + m.groups + " groups" : c.cannotCheck ? "CANNOT_CHECK" : "no report loaded / 未载入报告"),
-    "- Content review / 内容复核: " + (L.class === "diagnostic" ? "not required for a diagnostic batch / 诊断批次不需要" : !rv.required && !review ? (report && report.humanReviewPending === true ? "pending (report: humanReviewPending) / 待复核" : "no review items / 没有复核项")
-      : !review ? "no review file loaded / 未载入复核文件" : rv.status + " · " + rv.counts.decided + "/" + rv.counts.items + " decided, " + rv.counts.fails + " failed, " + rv.counts.overrides + " overrides, " + rv.counts.pending + " pending" + (reviewAway ? awayLine(reviewAway) : "")),
-    "- Final verdict / 最终结论: " + (L.final.refused ? "refused, a final verdict never takes a diagnostic batch / 不适用，最终结论不收诊断批次"
-      : L.final.outputs.length ? L.final.outputs.map((o, i) => o.kind + " " + o.scope + ": " + o.verdict + (o.reviewStatus ? " (review " + o.reviewStatus + ")" : "") + (awayAt[i] ? awayLine(awayAt[i]) : "")).join("; ") : "none loaded; the page never works one out / 未载入，页面不自己算"),
-    "",
-    "Not included / 没有放进来",
-  ];
-  if (L.class === "diagnostic") notes.push("- DIAGNOSTIC: for development only. Do not count these runs toward any gate or final verdict. / 诊断批次只用于开发，不计入任何关口或最终结论。");
+  const numEn = x => (x == null ? "not measured" : String(x)), numZh = x => (x == null ? "未测" : String(x));
+  const readme = P.readme("TutorBench Observatory · review pack", "TutorBench Observatory · 复核包"), say = readme.say;
+  const kindWord = batch && batch.kind ? " (" + batch.kind + (L.gate ? ", gate " + L.gate : "") + (L.phase ? ", " + L.phase : "") + ")" : "";
+  const cardList = L.cards.map(x => x.id + "@" + x.version + " (" + x.records + ")").join(", ");
+  say("Batch: " + batchId + kindWord, "批次：" + batchId + kindWord);
+  say("Class: " + L.class, "类别：" + { diagnostic: "诊断", calibration: "正式校准", evaluation: "导师评测" }[L.class] + "（" + L.class + "）");
+  say("Cards: " + (cardList || "none"), "题目：" + (cardList || "没有"));
+  if (L.cards.length > 1) say("  manifest.card is only " + (L.cardFrom === "report" ? "the card the report names" : "the first record's card") + "; manifest.cards lists all.",
+    "  manifest.card 只是" + (L.cardFrom === "report" ? "报告写的那张" : "第一条记录的那张") + "，全部见 manifest.cards。");
+  say("Exported: " + P.when(exportedAt), "导出时间：" + P.when(exportedAt));
+  say("Source: " + (synthetic ? "synthetic sample bundled with the page; JSON re-serialised, NOT original bytes" : "folder \"" + (st.source.name || "") + "\", original bytes"),
+    "来源：" + (synthetic ? "页面自带的合成示例，JSON 重新序列化，不是原始字节" : "打开的文件夹“" + (st.source.name || "") + "”，原始字节"));
+  say("");
+  say("Read first: manifest.json (what is here, the three layers, every file with its role and SHA-256)", "先读：manifest.json（包里有什么、三层结论、每个文件的用途和哈希）");
+  say("");
+  say("INSIDE", "【包里有】");
+  const over = recs.filter(r => sup[r.runId]).length;
+  say("- records/: " + recs.length + " records of this batch, " + over + " superseded", "- records/：本批全部 " + recs.length + " 条记录，其中 " + over + " 条已被替代");
+  if (batch) say("- batches/" + batchId + ".json: the batch file", "- batches/" + batchId + ".json：批次文件");
+  if (report) say("- calibration-report-" + batchId + ".json: the checker's report", "- calibration-report-" + batchId + ".json：检查器的报告");
+  if (indexText != null) say("- index.jsonl: this batch's lines, unchanged", "- index.jsonl：本批的行，原样");
+  const gotExp = got("expectations"), gotRev = got("content-review", review ? review.status : null), gotProbe = got("probe-set", (batch && batch.probeSetVersion) || null);
+  say("- expectations: " + gotExp[0], "- 预期（expectations）：" + gotExp[1]);
+  say("- content review: " + gotRev[0] + awayEn(reviewAway), "- 内容复核：" + gotRev[1] + awayZh(reviewAway));
+  say("- gate or final outputs: " + (c.final.outputs.map((o, i) => o.kind + " " + o.scope + " " + o.verdict + awayEn(awayAt[i])).join(", ") || "none"),
+    "- 关口或最终结论：" + (c.final.outputs.map((o, i) => o.kind + " " + o.scope + " " + o.verdict + awayZh(awayAt[i])).join("，") || "没有"));
+  say("- probe file: " + (c.probes ? gotProbe[0] : "not a probe batch"), "- 探针文件：" + (c.probes ? gotProbe[1] : "不是探针批次"));
+  say("- review-index.csv: one row per record. Checker results are copied from the report; counts come from the records.", "- review-index.csv：每段对话一行。检查器结论照抄报告，计数来自记录。");
+  say("  observatory_link is where the record opens in the Observatory: add it to the end of the page's address (index.html), then open the same runs folder.",
+    "  observatory_link 是这段在 Observatory 里的位置：接在页面地址（index.html）后面，再打开同一个 runs 文件夹。");
+  if (reviewRows.length) say("- review-items.csv: one row per checker review item, machine label beside the reviewer's decision and the result by the rules", "- review-items.csv：每个复核项一行：机器标记、复核决定、按规则的结果");
+  else say("- review-items.csv: not written, the report has no review items", "- review-items.csv：没有这张表，报告里没有复核项");
+  say("- messages.csv: one row per student message of every attempt, kept or sent back: raw output, model text and events, injected text, runner and dropped events, final text, and the call's tokens (reasoning and visible), latency, finish reason and truncation",
+    "- messages.csv：每条学生消息一行（含退回的）：原始输出、模型原话和事件、注入、runner 加的和丢掉的事件、最终消息，以及这次调用的 Token（推理和可见）、延迟、结束原因和是否截断");
+  if (noteRows.length) say("- notes.csv: " + noteRows.length + " notes written in the exporting browser on these records, each with its message and link. They are a reader's notes, kept in that browser only, and change no result.",
+    "- notes.csv：导出这台浏览器里对这些记录记的 " + noteRows.length + " 条笔记，每条带消息位置和链接；只是读者笔记，不影响任何结论。");
+  else say("- notes.csv: not written, no notes on these records in this browser", "- notes.csv：没有这张表，这台浏览器里没有这些记录的笔记");
+  say("- In the .csv files an apostrophe (') stands before a text a spreadsheet would run as a formula or turn into a date, such as =3/4 or 3/4. records/ keeps every text as it was.",
+    "- 表格软件会把 =3/4、3/4 这样的文字当成公式或日期，所以 .csv 里这种文字前面加了一个撇号（'）。records/ 里的原文没有动。");
+  say("- SHA256SUMS.txt: SHA-256 of every other file here", "- SHA256SUMS.txt：包内其余文件的 SHA-256");
+  say("");
+  const inf = L.inference, u = L.usage;
+  say("SIMULATED STUDENT", "【模拟学生】");
+  if (inf.mixed) say("- Settings: records do not share one inference setting", "- 配置：各条记录的推理配置不统一");
+  else say("- Settings: " + [inf.name ? "inference " + inf.name : "inference not recorded", inf.maxOutputTokens != null ? "maxOutputTokens " + inf.maxOutputTokens : null, "temperature " + (inf.temperature == null ? "not recorded" : inf.temperature), "from " + inf.source].filter(Boolean).join(" · "),
+    "- 配置：" + [inf.name ? "推理配置 " + inf.name : "推理配置未记录", inf.maxOutputTokens != null ? "maxOutputTokens " + inf.maxOutputTokens : null, "temperature " + (inf.temperature == null ? "未记录" : inf.temperature), "来源 " + inf.source].filter(Boolean).join(" · "));
+  say("- Usage: " + u.calls + " calls · output " + numEn(u.outputTokens) + " tokens (reasoning " + numEn(u.reasoningTokens) + ", visible " + numEn(u.visibleOutputTokens) + ") · USD " + numEn(u.usd) + " estimated · median latency " + numEn(u.latencyMs.median) + (u.latencyMs.median == null ? "" : " ms") + ". Not measured is never zero.",
+    "- 用量：" + u.calls + " 次调用 · 输出 " + numZh(u.outputTokens) + " Token（推理 " + numZh(u.reasoningTokens) + "，可见 " + numZh(u.visibleOutputTokens) + "）· 估算 " + numZh(u.usd) + (u.usd == null ? "" : " 美元") + " · 延迟中位数 " + numZh(u.latencyMs.median) + (u.latencyMs.median == null ? "" : " 毫秒") + "。未测不等于 0。");
+  say("");
+  say("THREE LAYERS, KEPT APART", "【三层结论，分开看】");
+  const mLine = z => m.verdict + (m.reportVerdict !== m.verdict ? (z ? "（报告总结论 " + m.reportVerdict + "）" : " (report verdict " + m.reportVerdict + ")") : "") + (z ? " · 检查器 " : " · checker ") + (m.checkerRevision || "v" + m.checkerVersion)
+    + " · " + m.runsPassing + "/" + m.runs + (z ? " 段通过，" : " runs, ") + m.groupsPassing + "/" + m.groups + (z ? " 组通过" : " groups");
+  say("- Machine verdict: " + (m ? mLine(false) : c.cannotCheck ? "CANNOT_CHECK" : "no report loaded"), "- 机器判定：" + (m ? mLine(true) : c.cannotCheck ? "CANNOT_CHECK" : "未载入报告"));
+  const rev = L.class === "diagnostic" ? ["not required for a diagnostic batch", "诊断批次不需要"]
+    : !rv.required && !review ? (report && report.humanReviewPending === true ? ["pending (report: humanReviewPending)", "待复核（报告：humanReviewPending）"] : ["no review items", "没有复核项"])
+      : !review ? ["no review file loaded", "未载入复核文件"]
+        : [rv.status + " · " + rv.counts.decided + "/" + rv.counts.items + " decided, " + rv.counts.fails + " failed, " + rv.counts.overrides + " overrides, " + rv.counts.pending + " pending" + awayEn(reviewAway),
+          rv.status + " · 已决定 " + rv.counts.decided + "/" + rv.counts.items + "，不通过 " + rv.counts.fails + "，改判 " + rv.counts.overrides + "，待定 " + rv.counts.pending + awayZh(reviewAway)];
+  say("- Content review: " + rev[0], "- 内容复核：" + rev[1]);
+  const fin = L.final.refused ? ["refused, a final verdict never takes a diagnostic batch", "不适用，最终结论不收诊断批次"] : !L.final.outputs.length ? ["none loaded; the page never works one out", "未载入，页面不自己算"]
+    : [L.final.outputs.map((o, i) => o.kind + " " + o.scope + ": " + o.verdict + (o.reviewStatus ? " (review " + o.reviewStatus + ")" : "") + awayEn(awayAt[i])).join("; "),
+      L.final.outputs.map((o, i) => o.kind + " " + o.scope + "：" + o.verdict + (o.reviewStatus ? "（复核 " + o.reviewStatus + "）" : "") + awayZh(awayAt[i])).join("；")];
+  say("- Final verdict: " + fin[0], "- 最终结论：" + fin[1]);
+  say("");
+  say("NOT INCLUDED", "【没有放进来】");
   const ignored = src ? src.ignored : [];
-  if (ignored.length) for (const x of ignored) lines.push("- " + x.path + " (" + x.size + " bytes): in the opened folder, not read by the page / 文件夹里有，页面不读取");
-  else lines.push("- (no other files in the opened folder / 打开的文件夹里没有其他文件)");
-  if (!report && batch && M.isCalibrationKind(batch.kind)) lines.push("- No calibration report was loaded for this batch / 这个批次没有载入校准报告");
-  lines.push(
-    "- Cards, student prompts, the checker, build outputs and launch evidence are not part of a runs folder; attach them separately if the reviewer needs them. / 题目、学生提示、检查器、编译产物和启动证据不在 runs 文件夹里，需要时另附。",
-    "",
-    "Limits / 限制",
-    ...notes,
-    "- The page does not read the ledger database (.premium.sqlite), re-run the checker or check provider invoices. / 页面不读账本数据库，不重跑检查器，不核对厂商账单。",
-    "- Costs are the runner's price-table estimates unless an invoice was reconciled. / 费用是价格表估算，除非已对账。",
-    "- A SHA-256 sum shows a file has not changed since this export. It is not a signature. / 哈希只说明导出后没变，不是签名。", "");
-  add("README.txt", lines.join("\n"), "readme");
+  for (const x of ignored) say("- " + x.path + " (" + x.size + " bytes): in the opened folder, not read by the page", "- " + x.path + "（" + x.size + " 字节）：文件夹里有，页面不读取");
+  if (!ignored.length) say("- (no other files in the opened folder)", "- （打开的文件夹里没有其他文件）");
+  if (!report && batch && M.isCalibrationKind(batch.kind)) say("- No calibration report was loaded for this batch", "- 这个批次没有载入校准报告");
+  say("- Cards, student prompts, the checker, build outputs and launch evidence are not part of a runs folder; attach them separately if the reviewer needs them.", "- 题目、学生提示、检查器、编译产物和启动证据不在 runs 文件夹里，需要时另附。");
+  say("");
+  say("LIMITS", "【限制】");
+  if (L.class === "diagnostic") say("- DIAGNOSTIC: for development only. Do not count these runs toward any gate or final verdict.", "- 诊断批次只用于开发，不计入任何关口或最终结论。");
+  say("- The page does not read the ledger database (.premium.sqlite), re-run the checker or check provider invoices.", "- 页面不读账本数据库（.premium.sqlite），不重跑检查器，不核对厂商账单。");
+  say("- Costs are the runner's price-table estimates unless an invoice was reconciled.", "- 费用是价格表估算，除非已对账。");
+  say("- A SHA-256 sum shows a file has not changed since this export. It is not a signature.", "- 哈希只说明导出后没变，不是签名。");
+  add("README.txt", readme.text(), "readme");
   // The manifest lists every file above with its role and hash, then the layers as the page read them.
   const manifest = {
     schema: "tutorbench.observatory-review-pack", schemaVersion: 1, exportedAt,

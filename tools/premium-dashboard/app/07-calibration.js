@@ -741,37 +741,43 @@ async function exportCompare(cmp) {
       "A usage count that no call carried is null (not measured), never zero.",
     ],
   };
-  const ua = cmp.a.usage, ub = cmp.b.usage, n = x => (x == null ? "not measured / 未测" : String(x));
-  const lines = [
-    "TutorBench Observatory · calibration comparison / 校准对照",
-    "A: " + cmp.a.batchId + " (" + cmp.a.cls + (cmp.a.profile ? ", " + (M.inferenceName(cmp.a.profile) || "inference not recorded") : "") + ")",
-    "B: " + cmp.b.batchId + " (" + cmp.b.cls + (cmp.b.profile ? ", " + (M.inferenceName(cmp.b.profile) || "inference not recorded") : "") + ")",
-    "Exported / 导出: " + exportedAt,
-    "Source / 来源: " + (synthetic ? "synthetic sample bundled with the page / 合成示例" : "folder \"" + (st.source.name || "") + "\" / 打开的文件夹"),
-    "",
-    ...(cmp.diagnostic ? ["DIAGNOSTIC: for choosing a setup only, never a formal gate. / 诊断对照只用来挑配置，不能代替正式门槛。", ""] : []),
-    "What differs / 哪里不一样: " + (cmp.changes ? cmp.changes + " parts: " + cmp.changed.join(", ") : "nothing / 都一样"),
-    "Matched cells / 对上的格子: " + cmp.cells.length + " · machine pass / 机器通过 A " + cmp.totals.a.pass + "/" + cmp.totals.a.runs + " → B " + cmp.totals.b.pass + "/" + cmp.totals.b.runs
-      + " · rewrites / 改写 A " + cmp.totals.a.rewrites + " · B " + cmp.totals.b.rewrites + (cmp.unmatched.length ? " · not matched / 没对上 " + cmp.unmatched.length : ""),
-    "Student calls / 学生调用: A " + ua.calls + " · B " + ub.calls,
-    "Billed output tokens / 计费输出: A " + n(ua.output.total) + " · B " + n(ub.output.total) + (cmp.ratios.output != null ? " (B/A " + cmp.ratios.output.toFixed(3) + ")" : cmp.sameModel ? "" : " (different models, not compared / 模型不同，不比)"),
-    "Reasoning · visible / 推理 · 可见: A " + n(ua.reasoning.total) + " · " + n(ua.visible.total) + " | B " + n(ub.reasoning.total) + " · " + n(ub.visible.total),
-    "Estimated USD / 估算费用: A " + n(ua.usd.total) + " · B " + n(ub.usd.total) + (cmp.ratios.usd != null ? " (B/A " + cmp.ratios.usd.toFixed(3) + ")" : "") + " · price-table estimates, not reconciled / 价目表估算，未对账",
-    "Median latency ms / 延迟中位数: A " + n(ua.latency.median) + " · B " + n(ub.latency.median) + (cmp.ratios.latency != null ? " (B/A " + cmp.ratios.latency.toFixed(3) + ")" : ""),
-    "",
-    "Files / 文件",
-    "- " + name + ".json: every part, cell and usage figure, with the rules / 全部差异、格子和用量，附规则",
-    "- compare-cells.csv: one row per cell, matched or not / 每格一行，含没对上的",
-    "- SHA256SUMS.txt: SHA-256 of every other file here / 包内其余文件的 SHA-256",
-    "",
-    "Limits / 限制",
-    "- Counts are copied from each batch's checker report; nothing is re-checked and no significance is claimed. / 数照抄检查器报告，不重算，不说显著。",
-    "- The page does not read the ledger database, re-run the checker or check provider invoices. / 页面不读账本数据库，不重跑检查器，不核对厂商账单。", "",
-  ];
+  const ua = cmp.a.usage, ub = cmp.b.usage, note = P.readme("TutorBench Observatory · calibration comparison", "TutorBench Observatory · 校准对照"), say = note.say;
+  // One figure of both sides, in each language: null is "not measured", never zero.
+  const two = (en, zh, a, b, ratio, more) => { const n = (x, z) => (x == null ? (z ? "未测" : "not measured") : String(x)), r = ratio != null ? " (B/A " + ratio.toFixed(3) + ")" : "";
+    say("- " + en + ": A " + n(a) + " · B " + n(b) + r + (more ? more[0] : ""), "- " + zh + "：A " + n(a, 1) + " · B " + n(b, 1) + r + (more ? more[1] : "")); };
+  for (const k of ["a", "b"]) {
+    const x = cmp[k], inf = x.profile ? M.inferenceName(x.profile) : null, side = k.toUpperCase();
+    say(side + ": " + x.batchId + " (" + x.cls + (x.profile ? ", " + (inf || "inference not recorded") : "") + ")", side + "：" + x.batchId + "（" + x.cls + (x.profile ? "，" + (inf || "推理配置未记录") : "") + "）");
+  }
+  say("Exported: " + P.when(exportedAt), "导出时间：" + P.when(exportedAt));
+  say("Source: " + (synthetic ? "synthetic sample bundled with the page" : "folder \"" + (st.source.name || "") + "\""), "来源：" + (synthetic ? "页面自带的合成示例" : "打开的文件夹“" + (st.source.name || "") + "”"));
+  say("");
+  if (cmp.diagnostic) { say("DIAGNOSTIC: for choosing a setup only, never a formal gate.", "诊断对照只用来挑配置，不能代替正式门槛。"); say(""); }
+  say("RESULT", "【结果】");
+  say("- What differs: " + (cmp.changes ? cmp.changes + " parts: " + cmp.changed.join(", ") : "nothing"), "- 哪里不一样：" + (cmp.changes ? cmp.changes + " 处：" + cmp.changed.join("、") : "都一样"));
+  const gone = cmp.unmatched.length;
+  say("- Matched cells: " + cmp.cells.length + (gone ? " · not matched: " + gone : ""), "- 对上的格子：" + cmp.cells.length + (gone ? " · 没对上 " + gone : ""));
+  two("Machine pass", "机器通过", cmp.totals.a.pass + "/" + cmp.totals.a.runs, cmp.totals.b.pass + "/" + cmp.totals.b.runs);
+  two("Rewrites", "改写", cmp.totals.a.rewrites, cmp.totals.b.rewrites);
+  two("Student calls", "学生调用", ua.calls, ub.calls);
+  two("Billed output tokens", "计费输出 Token", ua.output.total, ub.output.total, cmp.ratios.output, cmp.ratios.output == null && !cmp.sameModel ? [" (different models, not compared)", "（模型不同，不比）"] : null);
+  two("Of these, reasoning", "其中推理 Token", ua.reasoning.total, ub.reasoning.total);
+  two("Of these, visible", "其中可见 Token", ua.visible.total, ub.visible.total);
+  two("Estimated USD", "估算费用（美元）", ua.usd.total, ub.usd.total, cmp.ratios.usd, [" · price-table estimates, not reconciled", " · 价目表估算，未对账"]);
+  two("Median latency, ms", "延迟中位数（毫秒）", ua.latency.median, ub.latency.median, cmp.ratios.latency);
+  say("");
+  say("FILES", "【文件】");
+  say("- " + name + ".json: every part, cell and usage figure, with the rules", "- " + name + ".json：全部差异、格子和用量，附规则");
+  say("- compare-cells.csv: one row per cell, matched or not", "- compare-cells.csv：每格一行，含没对上的");
+  say("- SHA256SUMS.txt: SHA-256 of every other file here", "- SHA256SUMS.txt：包内其余文件的 SHA-256");
+  say("");
+  say("LIMITS", "【限制】");
+  say("- Counts are copied from each batch's checker report; nothing is re-checked and no significance is claimed.", "- 数照抄检查器报告，不重算，不说显著。");
+  say("- The page does not read the ledger database, re-run the checker or check provider invoices.", "- 页面不读账本数据库，不重跑检查器，不核对厂商账单。");
   const files = [
     { path: name + ".json", data: JSON.stringify(body, null, 2) + "\n" },
     { path: "compare-cells.csv", data: P.csv(M.COMPARE_CELL_COLUMNS, M.compareCellRows(cmp)) },
-    { path: "README.txt", data: lines.join("\n") },
+    { path: "README.txt", data: note.text() },
   ];
   files.push({ path: "SHA256SUMS.txt", data: files.map(f => P.sha256(P.bytesOf(f.data)) + "  " + f.path).join("\n") + "\n" });
   saveZip(P.zip(files.map(f => ({ path: name + "/" + f.path, data: f.data })), exportedAt), name + ".zip");

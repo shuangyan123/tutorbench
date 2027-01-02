@@ -80,14 +80,29 @@
     return out;
   }
 
-  // CSV per RFC 4180, CRLF line ends and a byte-order mark so spreadsheet programs read Chinese text correctly.
+  // CSV per RFC 4180, CRLF line ends and a byte-order mark so spreadsheet programs read Chinese text correctly. A text a
+  // spreadsheet would run as a formula or turn into a date (a pupil's "=3/4", "- 3 first", "3/4") gets an apostrophe in
+  // front, so it stands as it was written; the JSON files of a pack keep every text as it is.
+  const MANGLED = /^(?:[=+@\t\r]|-(?!\d+(?:\.\d+)?$|$)|\d{1,2}[/-]\d{1,4}(?:[/-]\d{1,4})?$)/u;
   function csv(columns, rows) {
     const cell = v => {
-      const s = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+      const s = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : typeof v === "string" && MANGLED.test(v) ? "'" + v : String(v);
       return /[",\r\n]/u.test(s) ? "\"" + s.replace(/"/gu, "\"\"") + "\"" : s;
     };
-    return "﻿" + [columns.join(","), ...rows.map(r => columns.map(c => cell(r[c])).join(","))].join("\r\n") + "\r\n";
+    return "\uFEFF" + [columns.join(","), ...rows.map(r => columns.map(c => cell(r[c])).join(","))].join("\r\n") + "\r\n";
   }
 
-  root.PremiumReviewPack = { sha256, crc32, zip, csv, bytesOf };
+  // A README of two halves, each in one language, so that neither is read through the other. say(en, zh) adds a line to
+  // both (one value: the same line in both, such as a blank or a sentence quoted as written).
+  function readme(title, titleZh) {
+    const en = [title, "中文说明在下半部分。", ""], zh = [titleZh, ""];
+    return { say: (e, z) => { en.push(e); zh.push(z === undefined ? e : z); }, text: () => [...en, "", "-".repeat(72), "", ...zh, ""].join("\n") };
+  }
+  // A moment as a person reads it, in this computer's own time with its distance from UTC.
+  function when(iso) {
+    const d = new Date(iso), two = n => String(n).padStart(2, "0"), off = -d.getTimezoneOffset(), a = Math.abs(off);
+    return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + " " + two(d.getHours()) + ":" + two(d.getMinutes()) + " (UTC" + (off < 0 ? "-" : "+") + Math.floor(a / 60) + (a % 60 ? ":" + two(a % 60) : "") + ")";
+  }
+
+  root.PremiumReviewPack = { sha256, crc32, zip, csv, readme, when, bytesOf };
 })(globalThis);

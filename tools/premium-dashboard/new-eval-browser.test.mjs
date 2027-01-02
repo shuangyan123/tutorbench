@@ -19,7 +19,7 @@
 /* global crypto, document, Event, File, MouseEvent, Response, catEntry, loadFiles, neMat, neNow, neRender, openDossier, st, wbApi, wbBusy, wbMakePlan, wbOutOf, wbRunProof, setTimeout, window */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -319,10 +319,13 @@ async function withHelper(t, tag, run) {
   const wb = createWorkbench({ root: repo });
   const url = await wb.listen();
   const saved = new Set();
+  // A test may close the helper itself, as a person closes its window in the middle of a run.
+  let shut = null;
+  const close = () => (shut ||= wb.close());
   try {
-    await run({ url, origin: url.replace(/\/$/u, ""), rel, saved });
+    await run({ url, origin: url.replace(/\/$/u, ""), rel, saved, close });
   } finally {
-    await wb.close();
+    await close();
     rmSync(join(repo, rel), { recursive: true, force: true });
     const dir = join(repo, "runs/workbench/configs");
     for (const p of saved) if (p && p.startsWith("runs/workbench/configs/")) rmSync(join(repo, p), { force: true });
@@ -381,7 +384,8 @@ test("with the helper: Core's materials, a quick test planned, confirmed and sta
       assert.ok(options.includes("examples/premium/config.json"));
       assert.ok(!options.some(o => /tsconfig/u.test(o)), "tsconfig.json is not offered");
       assert.ok(await h.eval("[...st.ne.mats.configs.values()].some(m => m.state === 'bad')"), "Core said which files are not configs");
-      assert.match(await h.text("#ne-k-config + .ne-v .ne-note"), /valid for Core · [0-9a-f]{8} · \d+ other files? named config/u);
+      assert.match(await h.text("#ne-k-config + .ne-v .ne-note"), /valid for Core · [0-9a-f]{8}$/u);
+      assert.ok(!/tsconfig/u.test(await h.text(".ne-form")), "a compiler's config is not worth a line");
       // Each card as Core lists it: id, version, the start of its content hash, the whole hash on hover.
       const { cardInventory } = await import(pathToFileURL(join(repo, "dist/src/premium/materials.js")).href);
       const [card] = cardInventory(join(repo, "examples/premium/cards"));
@@ -1395,9 +1399,9 @@ test("with the helper (UX-02): after a stop, Continue the run asks Core for what
       // Codex's resume handover, step 4: the spend so far is on the line too, and a within-budget answer Core could not
       // give (null) is said as not guaranteed, never as within budget.
       const within = await h.text("#wb-3 [class*='wb-within-'] .rf-num"), money = await h.text("#wb-5 .wb-resume-money");
-      assert.match(money, /^upper bound \$[0-9.]+ \(estimated upper bound\) · budget \$1\.00 · spent (\$[0-9.]+|—) · (Within budget|Over budget|not guaranteed to suffice) · All replay: these calls are not paid$/u);
+      assert.match(money, /^All replay: these calls are not paid · run live: upper bound \$[0-9.]+ \(estimated upper bound\) · budget \$1\.00 · spent (\$[0-9.]+|—) · (Within budget|Over budget|not guaranteed to suffice)$/u);
       const said = within === "Cannot tell" ? "not guaranteed to suffice" : within;
-      assert.ok(money.includes(" · " + said + " · "), "the same answer as Plate III: " + within);
+      assert.ok(money.endsWith(" · " + said), "the same answer as Plate III: " + within);
       // What Core could not check, by its codes, seen before the confirmation; both are the replay's ordinary ones.
       assert.deepEqual(await h.eval("[...new Set(neNow().plan.plan.unchecked.map(u => u.code))].filter(c => !WB_RESUME_UNCHECKED.has(c))"), []);
       assert.equal(await h.text("#wb-5 .wb-resume-unchecked"), await h.eval("[...new Set(neNow().plan.plan.unchecked.map(u => code(u.code)))].join(wbDot)"));
@@ -1742,6 +1746,128 @@ test("with the helper (final close, Codex's resume handover step 5): at Resume t
       assert.deepEqual(await asked(), [1, 0], "withdrawn once, never started");
       assert.equal(existsSync(marker), false, "the marker withdrawn");
       assert.equal(await h.eval("st.wb.run.planId === neNow().plan.planId"), false, "the helper never ran this plan");
+    });
+  });
+});
+
+// ---------- when something goes wrong (cycle 7) ----------
+test("with the helper (trouble): a page read again in the middle of a run says so on every view, leads to the run, stops it from there and lays its settings out again", { timeout: 300000 }, async t => {
+  await withHelper(t, "again", async ({ url, origin, rel, saved }) => {
+    const out = rel + "/out";
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, out);
+      await h.fill("#ne-repeats", "300");
+      await nePlan(h, saved);
+      const batch = await h.eval("neNow().plan.plan.batchId");
+      await h.click("#ne-confirm");
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
+      await h.page.send("Page.reload");
+      await sleep(300);
+      await h.until("document.readyState === 'complete' && typeof st === 'object' && !!(st.wb && st.wb.helper && st.wb.helper.hello) && !!document.querySelector('.st-chip.run')", "the run, in the bar of the page read again", 200);
+      assert.equal(await h.eval("st.wb.plans.length"), 0, "this page has made no plan");
+      await h.eval("setView('desk'); true");
+      await h.until("/^Running \\d+ of 300$/u.test(document.querySelector('.st-chip.run').textContent)", "how far it is, on Start", 100);
+      const before = Number(await h.eval("document.querySelector('.st-chip.run').textContent.match(/\\d+/u)[0]"));
+      await h.until(n => Number((document.querySelector(".st-chip.run").textContent.match(/\d+/u) || [0])[0]) > n, "the count goes on away from the workbench", 100, [before]);
+      await h.click(".st-chip.run");
+      await h.until("st.view === 'workbench' && document.activeElement.id === 'wb-4-title'", "the run's own plate", 40);
+      assert.equal(await h.text("#wb-4 .plate-id"), batch);
+      assert.match(await h.text("#wb-4"), /before this page was opened/u);
+      // Its one execution is going: neither an end that is missing nor a second bar beside the course.
+      assert.match(await h.text("#wb-4 .wb-executions, #wb-4"), /Running/u);
+      assert.doesNotMatch(await h.text("#wb-4"), /no end event|without an end/u);
+      assert.equal(await h.eval("document.querySelectorAll('#wb-4 .wb-strip').length"), 0);
+      await h.click("#wb-4 .wb-stop");
+      await h.until("st.wb.run.state === 'exited' && !!document.querySelector('#wb-4 .wb-refill')", "the stop", 300);
+      const done = await h.eval("st.wb.live.state.latest.jobsDone");
+      assert.equal(existsSync(join(repo, out, "stop", batch)), true, "stopped by the marker");
+      await h.click("#wb-4 .wb-refill");
+      await h.until("!!st.wb.base && !st.wb.loading", "the run's config, read again", 100);
+      assert.deepEqual(await h.eval("[st.wb.setup.out, st.wb.base.config.batchId, st.wb.base.config.repeats, st.wb.plans.length]"), [out, batch, 300, 0], "laid out; nothing planned by itself");
+      await wbPlanNow(h);
+      const e = await h.eval(entryOf("st.wb.plans[0]"));
+      assert.deepEqual([e.batch, e.jobs, e.confirmed, e.used], [batch, 300, false, false]);
+      assert.ok(e.complete >= done, "Core counts what is done: " + e.complete);
+      assert.equal(existsSync(join(repo, out, "stop", batch)), true, "the marker stays until a resume is confirmed");
+    });
+  });
+});
+test("with the helper (trouble): its window closed in the middle of a run, the page says so, what is kept and the line to go on with; nothing stands as running", { timeout: 300000 }, async t => {
+  await withHelper(t, "gone", async ({ url, origin, rel, saved, close }) => {
+    const out = rel + "/out";
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, out);
+      await h.fill("#ne-repeats", "300");
+      await nePlan(h, saved);
+      await h.click("#ne-confirm");
+      await h.click("#wb-5 .wb-start");
+      await h.until("st.wb.run.state === 'running' && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= 2)", "the run", 300);
+      await close();
+      await h.until("document.getElementById('wb-5-title').textContent === 'The helper does not answer'", "the plate says it", 80);
+      const said = await h.text("#wb-5 .wb-lost"), seen = await h.eval("st.wb.live.state.latest.jobsDone");
+      assert.match(said, new RegExp("Last seen: " + seen + " of 300 done\\. Everything finished is already written in " + out, "u"));
+      const line = await h.text("#wb-5 .wb-lost .wb-cmd-v");
+      assert.ok(line.includes("'run'") && line.includes("'--out' '" + out + "'"), "the same run as a line: " + line);
+      assert.equal(await h.eval("document.querySelectorAll('#wb-5 .wb-stop, #wb-5 .wb-start, .st-chip.run').length"), 0, "nothing to press that needs the helper");
+      assert.equal(await h.text(".st-chip.trouble.env"), "Environment problem");
+      assert.match(await h.eval("document.querySelector('.st-chip.trouble.env').dataset.tip"), /npm run observatory/u);
+    });
+  });
+});
+test("with the helper (trouble): a config that cannot be read, a path out of the checkout, and what stands in a plan's way are each said where they are, with what to do", { timeout: 300000 }, async t => {
+  await withHelper(t, "mend", async ({ url, origin, rel, saved }) => {
+    const c = JSON.parse(readFileSync(join(repo, "examples/premium/config.json"), "utf8"));
+    mkdirSync(join(repo, rel, "lacks"), { recursive: true });
+    writeFileSync(join(repo, rel, "config.json"), JSON.stringify(c, null, 2).replace(/\}\s*$/u, ",}"));
+    writeFileSync(join(repo, rel, "lacks/config.json"), JSON.stringify({ ...c, budgetUsd: "1" }, null, 2));
+    writeFileSync(join(repo, rel, "two.json"), JSON.stringify({ ...c, batchId: "two-" + process.pid, tutors: [...c.tutors, { ...c.tutors[0], id: "tiles-b", requestedModel: "tiles-b", pinnedVersion: "tiles-b-v1" }] }, null, 2));
+    await withPage({ url: url + "#new", origin }, async h => {
+      await quickReady(h, rel + "/out");
+      // Two configs of this team's own that cannot be chosen: named, each with its reason, under the choice.
+      await h.click(".ne-others > summary");
+      await h.until("[...document.querySelectorAll('.ne-others li')].every(li => li.querySelector('.ne-other-why'))", "the reasons", 80);
+      const why = Object.fromEntries(await h.call(() => [...document.querySelectorAll(".ne-others li")].map(li => [li.firstChild.textContent, li.lastChild.textContent])));
+      assert.match(why[rel + "/config.json"], /^Broken JSON: most likely a comma/u);
+      assert.match(why[rel + "/lacks/config.json"], /^Readable, but not a premium config/u);
+      // A path that leaves the checkout for certain is a problem before a plan is asked for, and leads to its field.
+      for (const p of ["C:\\Users\\me\\out", "/tmp/out", "../out"]) {
+        await h.fill("#ne-adv-out", p);
+        assert.deepEqual(await h.eval("[document.getElementById('ne-make').disabled, document.querySelectorAll('.ne-problems li').length]"), [true, 1], p);
+      }
+      await h.click(".ne-adv > summary");
+      assert.equal(await h.eval("document.querySelector('.ne-adv').open"), false);
+      await h.click(".ne-problems .ne-to");
+      await h.until("document.querySelector('.ne-adv').open && document.activeElement.id === 'ne-adv-out'", "the field, unfolded and ready to type in", 40);
+      // One only the helper can judge is asked, refused, and said by the field's name.
+      await h.fill("#ne-adv-out", "runs/../../out");
+      await h.click("#ne-make");
+      await h.until("!st.wb.busy && !!document.querySelector('#ne-sum .wb-err')", "the refusal", 80);
+      assert.equal(await h.text("#ne-sum .wb-err"), "“Output” points outside this checkout, so no plan was made. Give a path inside it.");
+      assert.equal(await h.eval("st.wb.plans.length"), 0);
+      // The workbench: why a config cannot be laid out stands where its values would be.
+      await h.eval("setView('workbench'); true");
+      await wbReady(h);
+      if (!await h.eval("!!document.getElementById('wb-f-config') && document.getElementById('wb-f-config').offsetWidth > 0")) await h.click(".wb-word.all");
+      const config = async p => { await h.pick("#wb-f-config", p); await h.until("!st.wb.loading", "read: " + p, 80); return h.text(".wb-cfg-no"); };
+      assert.match(await config(rel + "/nothing.json"), /nothing\.json cannot be read\. Check the folder and the name/u);
+      assert.match(await config("C:\\Users\\me\\config.json"), /is outside this checkout/u);
+      assert.match(await config(rel + "/config.json"), /^The JSON of this file is broken/u);
+      assert.match(await config(rel + "/lacks/config.json"), /^Core does not accept this config .* Press “Make the plan” to see which item it is\.$/u);
+      // The plan names the item; nothing about size or money is made up where Core counted nothing.
+      await wbPlanNow(h);
+      await h.until("document.activeElement.id === 'wb-2-title'", "the plan comes into sight", 40);
+      assert.match(await h.text("#wb-2 .wb-issues.block li"), /^budgetUsd in the config is not right · config ?A number without quotes, such as 5\.$/u);
+      assert.equal(await h.eval("document.querySelectorAll('#wb-2 .rates').length"), 0);
+      assert.equal(await h.text("#wb-3-title"), "No cost worked out yet");
+      assert.doesNotMatch(await h.text("#wb-3"), /\$|—/u);
+      // A tape without one tutor's lines: what is missing, by the keys this plan looks for.
+      assert.equal(await config(rel + "/two.json"), null);
+      await h.pick("#wb-f-out", rel + "/out");
+      await wbPlanNow(h);
+      assert.match(await h.text("#wb-2 .wb-issues.block li"), /^the tape lacks a conversation to run · tape/u);
+      assert.ok((await h.call(() => [...document.querySelectorAll("#wb-2 .wb-keys span")].map(s => s.textContent))).includes("synthetic-tiles/en/tiles-b"));
+      saved.add(await h.eval("st.wb.saved && st.wb.saved.path"));
     });
   });
 });

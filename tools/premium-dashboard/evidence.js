@@ -516,47 +516,55 @@
   const fill = (s, x) => s.replace(/\{(n|p)\}/gu, (_, k) => String(x[k] ?? "—"));
   const ELIG_WORDS = { synthetic: ["synthetic", "合成"], excluded: ["excluded (diagnostic)", "不计入（诊断）"], unknown: ["not set: the evaluation's protocol decides it", "未定：由研究协议决定"],
     "p2-eligible": ["P2 eligible", "可进入 P2"], "p2-not-eligible": ["not P2 eligible", "不可进入 P2"] };
-  // README.txt: what the pack is and holds, in English and Chinese, from the typed summary and this module's own words.
+  // README.txt: what the pack is and holds, a half in English and a half in Chinese, from the typed summary and this
+  // module's own words. The time stays UTC: a pack for others does not say which time zone it was made in.
   function readme(S, tier, nCells, nCases) {
     const d = S.denominator, c = S.context, el = ELIG_WORDS[S.dossier.eligibility.value] || ["—", "—"];
-    const tierWord = { summary: "summary / 摘要", analysis: "analysis / 分析", case: "case / 案例" }[tier];
-    const lines = [
-      "TutorBench Observatory · evidence pack / 证据包 · " + tierWord,
-      "Built / 生成: " + S.exportedAt,
-      "Materials / 材料: match the registry of research context " + c.schemaVersion + " (profile " + c.profile + ", " + c.visibility + ", " + c.protocol + ") / 与研究上下文 " + c.schemaVersion + " 的登记相符（材料组 " + c.profile + "，" + c.visibility + "，" + c.protocol + "）",
-      "Batch authorization / 批次授权: the local Core checked the whole batch and every record, before building and again before saving, and authorized this tier for that snapshot; not a proof of authorship; the answer is not included / 生成前和保存前，本机 Core 都核验了整批及全部记录，并为这份快照授权到这一级；不证明作者身份；授权答复不在包内",
-      "Eligibility / 证据资格: " + el[0] + " / " + el[1],
-      "For sharing beyond this computer. Built in the browser; nothing was uploaded. / 用于外发。在浏览器里生成，没有上传。",
-      "",
-      "Claim limits (research context, as written) / 主张边界（研究上下文原文）",
-      "- " + c.claimLimits.scope,
-      "- Not supported / 不支持: " + c.claimLimits.unsupported.join("; "),
-      "- Kept / 保留: " + c.claimLimits.preserve.join("; "),
-      "",
-      "Read first / 先读: manifest.json (tier, files, checks, rules / 等级、文件、检查、规则)",
-      "",
-      "Inside / 包里有",
-      "- summary.json: conclusion as the dossier reads it, eligibility, denominator, limits / 档案的结论、证据资格、分母、限制",
-    ];
-    if (holds(tier, "analysis")) lines.push(
-      "- analysis.json: reliability, rule reasons by subject, what was not done / 可靠性、各受测对象的规则原因、未做项",
-      "- cells.csv: subject × case × language counts, " + nCells + " rows, no row per record / 受测对象 × 题目 × 语言的计数，" + nCells + " 行，没有逐条记录");
-    if (tier === "case") lines.push(
-      "- cases/: " + nCases + " conversations picked by hand, role and text only, each confirmed after reading / " + nCases + " 段手选对话，只有角色和正文，逐段读过并确认");
-    lines.push("- SHA256SUMS.txt: SHA-256 of every other file / 其余文件的 SHA-256", "",
-      "Denominator / 分母 (judge configuration / 评审配置 " + (S.judgeConfig.counted || "—") + ")",
-      "- records / 记录 " + d.records + " · scored / 已计分 " + d.scored + " · abstentions, needs review / 弃权待复核 " + d.needsReview
-        + " · errors / 错误 " + (d.error + d.studentInvalid) + " · other judge configuration / 其他评审配置 " + d.otherVersion
-        + " · superseded / 被替代 " + d.superseded + " · calibration / 校准 " + d.calibration,
-      "- planned / 计划: " + (d.planned == null ? "not stated / 未写明" : d.planned) + (S.preserve.partialCoverage ? " · PARTIAL COVERAGE / 覆盖不足" : ""),
-      "- machine check, content review, gates / 机器检查、内容复核、关口: not included, outside the batch authorization; not a pass / 未放入，不在批次授权范围内；不等于通过");
-    if (tier === "case") lines.push("", "Cases / 案例",
-      "- Picked by hand, not a sample: never compute a rate from them. / 手选，不是样本：不能拿来算比例。",
-      "- Attribution: each case belongs to the batch by the local Core's check of the ledger; which execution produced it is not included. / 归属：每段案例属于这一批次，由本机 Core 核对账本得出；由哪次执行产生不放入。");
-    lines.push("", "Not included / 没有放进来", ...EXCLUDED.map(k => "- " + EXCLUDED_WORDS[k][0] + " / " + EXCLUDED_WORDS[k][1]),
-      "", "Limits / 限制", ...S.limits.map(x => "- " + fill(LIMITS[x.key][0], x) + " / " + fill(LIMITS[x.key][1], x)),
-      "- A SHA-256 sum shows a file has not changed since this export. It is not a signature. / 哈希只说明导出后没变，不是签名。", "");
-    return lines.join("\n");
+    const tierWord = { summary: ["summary", "摘要"], analysis: ["analysis", "分析"], case: ["case", "案例"] }[tier];
+    const at = S.exportedAt.slice(0, 16).replace("T", " ") + " UTC";
+    const doc = root.PremiumReviewPack.readme("TutorBench Observatory · evidence pack · " + tierWord[0], "TutorBench Observatory · 证据包 · " + tierWord[1]), say = doc.say;
+    say("Built: " + at, "生成时间：" + at);
+    say("For sharing beyond this computer. Built in the browser; nothing was uploaded.", "用于外发。在浏览器里生成，没有上传。");
+    say("Materials: match the registry of research context " + c.schemaVersion + " (profile " + c.profile + ", " + c.visibility + ", " + c.protocol + ")", "材料：与研究上下文 " + c.schemaVersion + " 的登记相符（材料组 " + c.profile + "，" + c.visibility + "，" + c.protocol + "）");
+    say("Batch authorization: the local Core checked the whole batch and every record, before building and again before saving, and authorized this tier for that snapshot; not a proof of authorship; the answer is not included",
+      "批次授权：生成前和保存前，本机 Core 都核验了整批及全部记录，并为这份快照授权到这一级；不证明作者身份；授权答复不在包内");
+    say("Eligibility: " + el[0], "证据资格：" + el[1]);
+    say("");
+    say("CLAIM LIMITS (research context, as written)", "【主张边界】（研究上下文的英文原文）");
+    say("- " + c.claimLimits.scope);
+    say("- Not supported: " + c.claimLimits.unsupported.join("; "), "- 不支持：" + c.claimLimits.unsupported.join("; "));
+    say("- Kept: " + c.claimLimits.preserve.join("; "), "- 保留：" + c.claimLimits.preserve.join("; "));
+    say("");
+    say("Read first: manifest.json (tier, files, checks, rules)", "先读：manifest.json（等级、文件、检查、规则）");
+    say("");
+    say("INSIDE", "【包里有】");
+    say("- summary.json: conclusion as the dossier reads it, eligibility, denominator, limits", "- summary.json：档案的结论、证据资格、分母、限制");
+    if (holds(tier, "analysis")) {
+      say("- analysis.json: reliability, rule reasons by subject, what was not done", "- analysis.json：可靠性、各受测对象的规则原因、未做项");
+      say("- cells.csv: subject × case × language counts, " + nCells + " rows, no row per record", "- cells.csv：受测对象 × 题目 × 语言的计数，" + nCells + " 行，没有逐条记录");
+    }
+    if (tier === "case") say("- cases/: " + nCases + " conversations picked by hand, role and text only, each confirmed after reading", "- cases/：" + nCases + " 段手选对话，只有角色和正文，逐段读过并确认");
+    say("- SHA256SUMS.txt: SHA-256 of every other file", "- SHA256SUMS.txt：其余文件的 SHA-256");
+    say("");
+    say("DENOMINATOR (judge configuration " + (S.judgeConfig.counted || "—") + ")", "【分母】（评审配置 " + (S.judgeConfig.counted || "—") + "）");
+    say("- records " + d.records + " · scored " + d.scored + " · abstentions, needs review " + d.needsReview + " · errors " + (d.error + d.studentInvalid) + " · other judge configuration " + d.otherVersion + " · superseded " + d.superseded + " · calibration " + d.calibration,
+      "- 记录 " + d.records + " · 已计分 " + d.scored + " · 弃权待复核 " + d.needsReview + " · 错误 " + (d.error + d.studentInvalid) + " · 其他评审配置 " + d.otherVersion + " · 被替代 " + d.superseded + " · 校准 " + d.calibration);
+    say("- planned: " + (d.planned == null ? "not stated" : d.planned) + (S.preserve.partialCoverage ? " · PARTIAL COVERAGE" : ""), "- 计划：" + (d.planned == null ? "未写明" : d.planned) + (S.preserve.partialCoverage ? " · 覆盖不足" : ""));
+    say("- machine check, content review, gates: not included, outside the batch authorization; not a pass", "- 机器检查、内容复核、关口：未放入，不在批次授权范围内；不等于通过");
+    if (tier === "case") {
+      say("");
+      say("CASES", "【案例】");
+      say("- Picked by hand, not a sample: never compute a rate from them.", "- 手选，不是样本：不能拿来算比例。");
+      say("- Attribution: each case belongs to the batch by the local Core's check of the ledger; which execution produced it is not included.", "- 归属：每段案例属于这一批次，由本机 Core 核对账本得出；由哪次执行产生不放入。");
+    }
+    say("");
+    say("NOT INCLUDED", "【没有放进来】");
+    for (const k of EXCLUDED) say("- " + EXCLUDED_WORDS[k][0], "- " + EXCLUDED_WORDS[k][1]);
+    say("");
+    say("LIMITS", "【限制】");
+    for (const x of S.limits) say("- " + fill(LIMITS[x.key][0], x), "- " + fill(LIMITS[x.key][1], x));
+    say("- A SHA-256 sum shows a file has not changed since this export. It is not a signature.", "- 哈希只说明导出后没变，不是签名。");
+    return doc.text();
   }
 
   // The files of a tier, each with its typed content. The README is written only from the summary after its check.

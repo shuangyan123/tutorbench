@@ -23,10 +23,10 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, clear, crypto, DEMO, el, fig, fmtInt, ident, judgeEl, judgeName, langShort, leadTitle, M, neProto, NURSERY,
-  oneOf, PR, prChooser, preBlock, prLive, prSwitch, render, renderProto, renderSpec, renderSpecLive, setView, spRefresh, st,
-  svg, t, WB, WB_CAL_FIELDS, wbAlert, wbApi, wbBusy, wbCmd, wbConfirm, wbConfirmed, wbErrorWord, wbFollow, wbGate,
-  wbGateWord, wbGoOn, wbHead, wbHeld, wbHoldRedraws, wbKeep, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan,
-  wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
+  oneOf, PR, prChooser, preBlock, prLive, prSwitch, render, renderProto, renderSpec, renderSpecLive, setView, smooth,
+  spRefresh, st, svg, t, WB, WB_CAL_FIELDS, wbAlert, wbApi, wbAway, wbBusy, wbCmd, wbConfirm, wbConfirmed, wbErrorSay,
+  wbErrorWord, wbFollow, wbGate, wbGateWord, wbGoOn, wbHead, wbHeld, wbHoldRedraws, wbKeep, wbMoneyPlate, wbPlanPlate,
+  wbProgressPlate, wbRequestPlan, wbSha, wbSnap, wbState, wbTakePlan, wbTouch, wbUsd, workbenchAvailable */
 /* exported neApplyHash, neConfirmPlate, neHash, neModeNow, neModes, neStage, neRefresh, neTouch, newAvailable, renderNew, renderNewLive */
 
 const NE_MODES = ["quick", "full", "import"];
@@ -350,6 +350,8 @@ function neProblems(d, b) {
   if (d.cardScope === "one" && !d.cardId) out.push(t("neNeedCard"));
   if (!d.tape) out.push(t("neNeedTape"));
   if (!d.out) out.push(t("neNeedOut"));
+  // A drive, a root or a way up leaves the checkout for certain; the rest the helper judges.
+  else if (wbAway(d.out)) out.push({ text: t("neOutAway"), field: "ne-adv-out" });
   return out;
 }
 
@@ -536,7 +538,8 @@ function neConfigRow(d, r) {
   // one); the others named config are counted under the choice.
   const all = neConfigPaths().map(p => [p, w.helper ? neMat("configs", p) : neConfig(p)]);
   const items = all.filter(([, x]) => !x || x.state === "ok" || x.state === "loading").map(([p, x]) => ({ value: p, text: p + (x && x.state === "ok" ? " · " + x.config.batchId : "") }));
-  const others = all.filter(([, x]) => x && x.state === "bad").length;
+  // A compiler's own config (tsconfig.json) is nobody's evaluation config: not worth a line.
+  const others = all.filter(([p, x]) => x && x.state === "bad" && !/(?:^|[\\/])[jt]sconfig[^\\/]*$/u.test(p)).map(([p]) => p);
   const pick = neSelect("ne-config", d.config, items, neRedrawAfter(v => {
     if (w.helper && !neConfigPaths().includes(v)) ne.extra.configs.push(v);
     d.config = v; d.seeded = null; d.cardId = ""; d.saved = null;
@@ -552,8 +555,19 @@ function neConfigRow(d, r) {
   }
   else if (r && r.state === "loading") note = t("neReading");
   else if (r) note = r.state === "bad" ? t("neNotConfigLong") : wbErrorWord(r.error);
-  if (others > 0) note = [...[].concat(note || []), note ? " · " : "", t("neOtherConfigs", { n: others })];
-  return neRow("config", t("neConfig"), pick, { for: "ne-config", note, tip: t("neConfigTip") });
+  const row = neRow("config", t("neConfig"), pick, { for: "ne-config", note, tip: t("neConfigTip") });
+  if (others.length) row.lastChild.append(neOthers(others));
+  return row;
+}
+// The files named config that cannot be chosen, by name and with the reason: a team whose own config has a slip in it finds it
+// here. Why is asked of the helper only when the list is opened.
+function neOthers(paths) {
+  const ne = neState(), w = wbState(), why = ne.why || (ne.why = new Map());
+  const ask = () => { for (const p of paths.slice(0, 20)) if (w.helper && !why.has(p)) { why.set(p, null); wbApi("POST", "/api/read-config", { path: p }).then(() => why.set(p, "config_invalid"), e => why.set(p, e.code || "helper_unreachable")).then(draw); } };
+  const list = el("ul"), draw = () => clear(list).append(...paths.map(p => el("li", null, el("span", { class: "mono", text: p }), why.get(p) ? el("span", { class: "ne-other-why", text: why.get(p) === "config_json" ? t("neOtherJson") : why.get(p) === "config_invalid" ? t("neOtherShape") : wbErrorWord(why.get(p)) }) : null)));
+  draw();
+  return el("details", { class: "ne-others", open: ne.othersOpen ? true : null, ontoggle: e => { ne.othersOpen = e.currentTarget.open; if (ne.othersOpen) ask(); } },
+    el("summary", { text: t(paths.length === 1 ? "neOtherConfig1" : "neOtherConfigs", { n: paths.length }) }), list);
 }
 const neTutorItems = c => c.tutors.map(m => ({ value: m.id, main: m.id, sub: [m.label, m.provider + "/" + m.model].filter(Boolean).join(" · "), tip: t("nePinned", { v: m.version }) }));
 // A language is offered by its own name only (UX-01): the config and the plan keep their codes (en, zh-CN).
@@ -707,6 +721,20 @@ function neAdvanced(d, keys) {
   return det;
 }
 
+// From a problem in the summary to the field it is about, opened if it is folded away.
+function neToField(id) {
+  const f = $(id);
+  if (!f) return;
+  for (let n = f.closest("details"); n; n = n.parentElement.closest("details")) n.open = true;
+  // What a fold lets out can take the caret only once it is drawn, a frame or a few later.
+  let frames = 40;
+  const go = () => {
+    f.focus({ preventScroll: true });
+    if (document.activeElement !== f && --frames) window.requestAnimationFrame(go);
+    else f.scrollIntoView({ block: "center", behavior: smooth() ? "smooth" : "auto" });
+  };
+  go();
+}
 // ---------- the summary beside the form ----------
 function neSummary(d) {
   const w = wbState(), b = neBuild(d), problems = neProblems(d, b);
@@ -735,10 +763,10 @@ function neSummary(d) {
     row.append(el("button", { type: "button", class: "btn-primary", onclick: () => neDownload(b.edited.config, b.name) }, t("neDownload")));
   }
   if (d.mode === "quick" && b) row.append(el("button", { type: "button", class: "btn-quiet ne-link", onclick: neToFull }, t("neToFull")));
-  if (w.error && w.errorFrom === "ne") row.append(el("span", { class: "wb-err small", text: wbErrorWord(w.error) + (w.errorDetail ? " · " + w.errorDetail : "") }));
+  if (w.error && w.errorFrom === "ne") row.append(el("span", { class: "wb-err small", text: wbErrorSay() }));
   if (w.dropped && !w.busy) row.append(el("span", { class: "small faint wb-dropped", text: t("wbLateDropped") }));
   box.append(row);
-  if (problems.length) box.append(el("div", { class: "ne-problems", role: "status" }, el("h4", { class: "ne-sum-k", text: t("neProblems") }), el("ul", null, ...problems.map(p => el("li", { text: p })))));
+  if (problems.length) box.append(el("div", { class: "ne-problems", role: "status" }, el("h4", { class: "ne-sum-k", text: t("neProblems") }), el("ul", null, ...problems.map(p => (p.field ? el("li", null, el("button", { type: "button", class: "ne-to", onclick: () => neToField(p.field) }, p.text)) : el("li", { text: p }))))));
   if (bed) box.append(bed);
   // Core's materials check says the structure is valid, and leaves fit (the plan's) and eligibility (unassessed) open.
   const ne = neState();
