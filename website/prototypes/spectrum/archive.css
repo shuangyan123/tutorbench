@@ -684,6 +684,8 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
 .ax-coderow td { max-width: 0; padding: 0 0 6px !important; }   /* the sheet scrolls inside the table; it never widens it */
 .ax-q .rel { margin: 14px 0 0; font: 400 14px/1.6 var(--f-ui); color: var(--ink-3); }
 .ax-status dd .basis { display: block; color: var(--ink-3); font-size: 12px; margin-top: 2px; }
+/* a version number in a title: v0.1, where the old-style nought reads as a letter (vo.1) */
+.ax-rec-title, .ax-card h3, .ax-pager .t { font-variant-numeric: lining-nums; }
 .ax-title em, .ax-rec-title em { font-style: italic; }
 :root[data-lang="zh"] .ax-rec-title em { font-style: normal; color: var(--lead-deep); }
 @media (max-width: 720px) {
@@ -798,7 +800,7 @@ ul.plain > li::before, .ax-bound li::before, .ax-q dd ul > li::before { content:
 .ax-pins tbody tr.f th code { background: none; padding: 0; font-size: 1em; }
 .ax-pins tbody:first-of-type tr.f th { padding-top: 6px !important; }
 .ax-pins td.ln { width: 7.5em; font: 400 14px/1.45 var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-2); }
-.ax-pins td:last-child { padding-left: 0 !important; }
+.ax-pins td:last-child, .ax-pins thead th:last-child { padding-left: 0 !important; }
 .ax-pins tbody tr:last-child td { border-bottom: var(--rule-3); }
 .ax-pins tbody:last-of-type tr:last-child td { border-bottom: var(--rule-2); }
 

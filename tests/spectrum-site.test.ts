@@ -1613,6 +1613,9 @@ test("short Chinese breaks between phrases, long Chinese does not end on a word 
     '<p>48\u00a0个案例\u00a0· 2026\u00a0年 12\u00a0月 7\u00a0日，<no-break>2/3 + 1/3 = 1</no-break>，<no-break>RESEARCH-006</no-break></p>'
       .replace("年 12", "年\u00a012").replace("月 7", "月\u00a07"),
   );
+  // a model's name is one piece too, and so is a term the dictionary would split
+  assert.equal(keepTogether("<p>GPT-6 Luna, GPT-6.3 Astra</p>"), "<p><no-break>GPT-6</no-break> Luna, <no-break>GPT-6.3</no-break> Astra</p>");
+  assert.doesNotMatch(breakShortChinese("<p>把公分母直接告诉了学生</p>"), /公(?:<wbr>)?分<wbr>母|公<wbr>分母/u);
   // in a title a compound never ends a line on its hyphen; running text and addresses are left alone
   assert.equal(keepTogether('<h2 id="x-y">Seventy-eight replies</h2><p>Seventy-eight, state-of-the-art</p>'), '<h2 id="x-y"><no-break>Seventy-eight</no-break> replies</h2><p>Seventy-eight, state-of-the-art</p>');
   for (const file of (await htmlFiles(spectrum)).filter((name) => name.startsWith("zh-cn/"))) {

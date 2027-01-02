@@ -865,7 +865,7 @@ const ZH_WHOLE = ["开发者", "预览版", "预览", "密钥", "判据", "评�
   "评测", "案例集", "所有人", "机器人", "写入", "脚尖", "问责", "纠错", "真值", "构建", "稀缺", "可替代", "可感知", "可检验", "改动", "复用", "协调者", "练习本", "哪一步",
   "校园卡", "非常规", "下一节", "用工", "自主性", "可理解", "哪里去了", "这道题", "同一个", "另一个", "每一座", "一份",
   "理由", "尚无", "答对", "答错", "标准", "权威", "花的是", "怕的是", "缺的是", "每多问", "就烦", "差一两步", "同一句话", "这句话", "但思路", "小于号", "大于号", "除以",
-  "调用", "数据集", "案例组", "提供方", "适应能力", "诊断能力", "引导能力",
+  "调用", "数据集", "案例组", "提供方", "适应能力", "诊断能力", "引导能力", "公分母",
   "语境", "就不做", "就不报", "而不仅", "它是加到", "作用在", "平衡的吗"];
 /** One-character words that lean on the word before them, and on the word after them. */
 const ZH_LEANS_BACK = /^[的了着过们吗呢吧地得者性化里上下中时后前台馆版页条个次种篇项份位名]$/u;
@@ -1076,9 +1076,9 @@ export function breakShortChinese(html: string): string {
   return pieces.join("");
 }
 
-/** A sum, an identity with a number at its end (SHA-256, RESEARCH-001), the last part of a case's name. */
+/** A sum, an identity with a number at its end (SHA-256, RESEARCH-001, GPT-6.3), the last part of a case's name. */
 const TERM = String.raw`(?:\d+(?:[./]\d+)?|\(?[−-]?\d+\)?|\d*[a-z])`;
-const ONE_PIECE = new RegExp(String.raw`(?<![\w/.-])${TERM}(?: ?(?:[+×÷=−≠≥≤]|&[lg]t;) ?${TERM})+(?![\w/])|\b(?:SHA-256|[A-Z]{1,8}-[A-Z]?\d{2,3}|[a-z]+-\d{3}(?:-zh-CN)?|tutor-eval-v[\da-z]+(?:\.[\da-z]+)*(?:@[\da-z]+(?:\.[\da-z]+)*)?)\b`, "gu");
+const ONE_PIECE = new RegExp(String.raw`(?<![\w/.-])${TERM}(?: ?(?:[+×÷=−≠≥≤]|&[lg]t;) ?${TERM})+(?![\w/])|\b(?:SHA-256|[A-Z]{1,8}-[A-Z]?\d{1,3}(?:\.\d+)?|[a-z]+-\d{3}(?:-zh-CN)?|tutor-eval-v[\da-z]+(?:\.[\da-z]+)*(?:@[\da-z]+(?:\.[\da-z]+)*)?)\b`, "gu");
 /** Two words joined by a hyphen: in large type one never ends a line on its hyphen ("Seventy-|eight replies"). */
 const COMPOUND = /(?<![\p{L}\d-])\p{L}{2,12}-\p{L}{2,12}(?![\p{L}\d-])/gu;
 /** Keeps on one line what is read in one breath: a sum, a record's number, a note's mark with the word it hangs on. A dot between two items stays at the end of the first: a line never starts with it.

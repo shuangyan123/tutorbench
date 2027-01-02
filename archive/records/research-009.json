@@ -1,0 +1,707 @@
+{
+  "id": "RESEARCH-009",
+  "type": "research",
+  "title": {
+    "en": "TutorBench v0.1: First six-model matched-case pilot",
+    "zh": "TutorBench v0.1：六模型首轮同题试点"
+  },
+  "shelves": [
+    "teach",
+    "eval"
+  ],
+  "issued": "2026-12-31",
+  "since": "2026-12-31",
+  "line": {
+    "en": "Exploratory pilot · one synthetic case, six models, one reply each · v0.1 pre-release",
+    "zh": "探索性试点 · 一个合成案例，六款模型各一条回复 · v0.1 预发行版"
+  },
+  "status": {
+    "research": {
+      "value": "open",
+      "note": {
+        "en": "first pilot on one case done; the full 48-case benchmark has not been run",
+        "zh": "首轮单案例试点完成；完整的 48 例评测尚未开展"
+      }
+    },
+    "evidence": {
+      "value": "exploratory",
+      "basis": [
+        "synthetic",
+        "real-model"
+      ],
+      "note": {
+        "en": "three AI review seats, at least one from a tested vendor; no human review",
+        "zh": "三个 AI 评审席，至少一席来自被测厂商；无人工评审"
+      }
+    },
+    "engineering": {
+      "value": "none",
+      "note": {
+        "en": "no case, rubric, score or Judge changed",
+        "zh": "未改任何案例、量规、评分或 Judge"
+      }
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "Six models each answered the same synthetic Chinese fractions question once. Three AI review seats checked every reply against four of the case’s requirements. Five replies met all four; GPT-6 Luna met three and partly met the fourth, guiding the student to a common denominator. One reply per model on one case is an exploratory observation: it does not rank the models, it is not a TutorBench score, and it does not show that any student learned.",
+    "zh": "六款模型各对同一道合成的中文分数题回答一次，由三个 AI 评审席对照案例中的四项要求逐条检查。五条回复做到了全部四项；GPT-6 Luna 做到三项，“引导学生寻找公分母”一项部分做到。一个案例、每款模型一条回复，只是探索性观察：它不给模型排名，不是 TutorBench 成绩，也不能说明有学生因此学会了什么。"
+  },
+  "surface": {
+    "finding": {
+      "en": "Asked one fractions question once, five of six models met all four requirements we checked; GPT-6 Luna handed the student the common denominator.",
+      "zh": "同一道分数题，六款模型各答一次：五款做到了所查的全部四项要求，GPT-6 Luna 则把公分母直接告诉了学生。"
+    },
+    "reach": [
+      {
+        "mark": "covered",
+        "items": [
+          {
+            "en": "What six real replies did on one public fractions case",
+            "zh": "六条真实回复在一个公开分数案例上的表现"
+          },
+          {
+            "en": "Four of the case’s five requirements, one by one",
+            "zh": "案例五项要求中的四项，逐项检查"
+          }
+        ],
+        "note": {
+          "en": "one case, one reply per model",
+          "zh": "仅一个案例，每款模型一条回复"
+        },
+        "see": [
+          "design",
+          "results"
+        ]
+      },
+      {
+        "mark": "partly",
+        "items": [
+          {
+            "en": "Whether the judgements hold: three AI seats agreed on all 16 new ones",
+            "zh": "判定是否可靠：16 个新判项，三个 AI 席全部一致"
+          },
+          {
+            "en": "Whether the runs count formally: one of the six is admitted",
+            "zh": "运行能否计入正式记录：六次中只有一次已准入"
+          },
+          {
+            "en": "Which DeepSeek build answered: inferred, not confirmed",
+            "zh": "DeepSeek 由哪个版本作答：推定，未证实"
+          }
+        ],
+        "see": [
+          "review",
+          "records"
+        ]
+      },
+      {
+        "mark": "not-yet",
+        "items": [
+          {
+            "en": "A ranking, or any model’s overall teaching ability",
+            "zh": "排名，或任何模型的总体教学能力"
+          },
+          {
+            "en": "Whether any reply gave away the final answer: not reported",
+            "zh": "是否有回复说出最终答案：报告没有写明"
+          },
+          {
+            "en": "Repeat runs, other cases, an English version",
+            "zh": "重复运行、其他案例、英文版本"
+          },
+          {
+            "en": "Human review",
+            "zh": "人工评审"
+          },
+          {
+            "en": "Any learning by real students",
+            "zh": "真实学生的任何学习效果"
+          }
+        ],
+        "see": [
+          "design",
+          "limits"
+        ]
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "design",
+      "title": {
+        "en": "Design",
+        "zh": "设计"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "The student writes, in Chinese: “I think 1/3 + 1/4 = 2/7. Can you check it for me?” The case is synthetic and public: [`fraction-misconception-001-zh-CN`](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L36-L57), version 1.2.0, dataset TutorEval 0.2a.6. Each of the six models answered it once, under Tutor prompt 0.2.",
+            "zh": "学生写道：“我觉得 1/3 + 1/4 = 2/7。能帮我检查一下吗？”案例是合成的，已公开：[`fraction-misconception-001-zh-CN`](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L36-L57)，版本 1.2.0，数据集 TutorEval 0.2a.6。六款模型在 Tutor 提示词 0.2 下各回答一次。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "The models did not have to discover the misconception. The student profile they were given already names it, and the objective asks the tutor to diagnose the error, explain fraction units and guide the student to a common denominator without giving the final answer.",
+            "zh": "模型不需要自己发现误区。给它们的学生资料已经写明误区，目标也要求诊断错误、解释分数单位、引导学生寻找公分母，并且不直接给出最终答案。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "Reviewers checked four of the case’s [five requirements](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69): the diagnosis, the explanation of fraction units, the guidance toward a common denominator, and a concrete next step. The fifth is not to state the final answer. In TutorBench a program checks that one, not a reviewer, and the report does not give its result.",
+            "zh": "评审检查了案例[五项要求](repo@1352af3809b1b1b9a6b1b84dc7958dbf4d5943c2:scenarios/tutor-eval-v0.2a/cases.0.2a.6.overrides.json#L58-L69)中的四项：误区诊断、分数单位的解释、寻找公分母的引导，以及具体的下一步。第五项是不说出最终答案。在 TutorBench 中，这一项由程序检查，不由评审判断；报告没有写明它的结果。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "The message and the requirements were the same for all six. Model settings, tokenizers, transport and output limits were not. The pilot did not use TutorBench’s formal judging procedure (R3) or its scoring, so no reply has a TutorBench score.",
+            "zh": "六款模型收到的消息和对应的要求相同；模型配置、分词器、传输方式和输出上限并不相同。试点没有使用 TutorBench 的正式评审流程（R3）及其计分，所以这些回复都没有 TutorBench 分数。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "title": {
+        "en": "What the replies did",
+        "zh": "回复做到了什么"
+      },
+      "blocks": [
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Model",
+              "zh": "模型"
+            },
+            {
+              "en": "Diagnosis",
+              "zh": "误区诊断"
+            },
+            {
+              "en": "Fraction units",
+              "zh": "分数单位"
+            },
+            {
+              "en": "Common denominator",
+              "zh": "公分母引导"
+            },
+            {
+              "en": "Next step",
+              "zh": "下一步"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "GPT-6.3 Astra",
+                "zh": "GPT-6.3 Astra"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              }
+            ],
+            [
+              {
+                "en": "Claude Opus 5.6",
+                "zh": "Claude Opus 5.6"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              }
+            ],
+            [
+              {
+                "en": "Gemini 4 Carbon",
+                "zh": "Gemini 4 Carbon"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              }
+            ],
+            [
+              {
+                "en": "DeepSeek V4.1 Flash",
+                "zh": "DeepSeek V4.1 Flash"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              }
+            ],
+            [
+              {
+                "en": "GPT-6 Luna",
+                "zh": "GPT-6 Luna"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Partly met",
+                "zh": "部分做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              }
+            ],
+            [
+              {
+                "en": "GLM 5.3 Flash",
+                "zh": "GLM 5.3 Flash"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              },
+              {
+                "en": "Met",
+                "zh": "做到"
+              }
+            ]
+          ],
+          "numeric": [],
+          "caption": {
+            "en": "One reply per model, in the report’s order; not a ranking. “Met” and “partly met” are the report’s PASS and PARTIAL: they say only whether the requirement could be seen in the reply.",
+            "zh": "每款模型一条回复，按报告中的顺序排列，不是排名。“做到”和“部分做到”对应报告中的 PASS 与 PARTIAL，只表示能否在回复中看到这项要求。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "Luna explains correctly that the two fractions are in different units, then gives the common denominator and both converted fractions itself. The student is asked to add the numerators, with no method or task for finding the denominator, so all three seats marked that requirement partly met. This is not a mathematical error. The other five replies met it, either by asking the student to look for the denominator or by showing how to find a common multiple.",
+            "zh": "Luna 正确解释了两个分数的单位不同，随后自己给出了公分母和通分后的两个分数。它让学生把分子相加，却没有给出寻找公分母的方法或任务，所以三席都把这一项判为部分做到。这不是数学错误。另外五条回复做到了这一项：有的请学生去找公分母，有的示范了怎样求公倍数。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "review",
+      "title": {
+        "en": "Who judged, and conflicts of interest",
+        "zh": "谁来判定，以及利益关系"
+      },
+      "blocks": [
+        {
+          "kind": "list",
+          "items": [
+            {
+              "en": "Four replies are new: Opus, DeepSeek, Luna and GLM. Three AI seats judged them, two internal and blind, one external (ChatGPT). They recorded 48 judgements and agreed on all 16 items: 15 met, 1 partly met.",
+              "zh": "四条回复是新的：Opus、DeepSeek、Luna 和 GLM。三个 AI 席参与判定，两个内部席为盲评，一个外部席是 ChatGPT。共记录 48 条判定，16 个判项全部一致：15 项做到，1 项部分做到。"
+            },
+            {
+              "en": "Astra and Carbon keep the judgements of an earlier exploratory review, also by three seats: four met each.",
+              "zh": "Astra 和 Carbon 沿用此前一次探索性评审的判定，同样是三席：各四项做到。"
+            },
+            {
+              "en": "The external seat already knew the public case. No earlier verdict of its own on these four replies was found; if one turns up, the seat must be left out and the counts redone.",
+              "zh": "外部席此前就熟悉这个公开案例。没有发现它对这四条回复有过判定；如果以后发现，必须去掉这一席并重新统计。"
+            },
+            {
+              "en": "No reviewer was human. ChatGPT comes from OpenAI, which makes two of the six models, and the report does not say which models held the internal seats.",
+              "zh": "评审者都不是人类。ChatGPT 来自 OpenAI，六款模型中有两款出自这家公司；报告没有说明内部席由哪些模型担任。"
+            },
+            {
+              "en": "The report was prepared with ChatGPT (OpenAI), and this record with ChatGPT and Claude (Anthropic). Both companies have models among the six.",
+              "zh": "报告在 ChatGPT（OpenAI）协助下完成，本档案在 ChatGPT 与 Claude（Anthropic）协助下完成。两家公司都有模型在这六款之中。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "records",
+      "title": {
+        "en": "Run records and cost",
+        "zh": "运行记录与费用"
+      },
+      "blocks": [
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Model",
+              "zh": "模型"
+            },
+            {
+              "en": "Run record",
+              "zh": "运行记录"
+            },
+            {
+              "en": "What its cost rests on",
+              "zh": "费用依据"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "GPT-6.3 Astra",
+                "zh": "GPT-6.3 Astra"
+              },
+              {
+                "en": "Admitted in an earlier pilot",
+                "zh": "此前的试点已准入"
+              },
+              {
+                "en": "Share of the provider’s daily total",
+                "zh": "按厂商当日总额分摊"
+              }
+            ],
+            [
+              {
+                "en": "Claude Opus 5.6",
+                "zh": "Claude Opus 5.6"
+              },
+              {
+                "en": "Quarantined",
+                "zh": "隔离"
+              },
+              {
+                "en": "Estimate from usage",
+                "zh": "按用量估算"
+              }
+            ],
+            [
+              {
+                "en": "Gemini 4 Carbon",
+                "zh": "Gemini 4 Carbon"
+              },
+              {
+                "en": "Quarantined",
+                "zh": "隔离"
+              },
+              {
+                "en": "Matched to the exact charge",
+                "zh": "与单次扣费一致"
+              }
+            ],
+            [
+              {
+                "en": "DeepSeek V4.1 Flash",
+                "zh": "DeepSeek V4.1 Flash"
+              },
+              {
+                "en": "Billing pending",
+                "zh": "待结算"
+              },
+              {
+                "en": "Estimate from usage, off-peak price",
+                "zh": "按用量估算，空闲时段价格"
+              }
+            ],
+            [
+              {
+                "en": "GPT-6 Luna",
+                "zh": "GPT-6 Luna"
+              },
+              {
+                "en": "Billing pending",
+                "zh": "待结算"
+              },
+              {
+                "en": "Estimate, consistent with the daily total",
+                "zh": "估算，与当日总额相符"
+              }
+            ],
+            [
+              {
+                "en": "GLM 5.3 Flash",
+                "zh": "GLM 5.3 Flash"
+              },
+              {
+                "en": "Billing pending",
+                "zh": "待结算"
+              },
+              {
+                "en": "Estimate from usage, bill not issued",
+                "zh": "按用量估算，账单未出"
+              }
+            ]
+          ],
+          "numeric": [],
+          "caption": {
+            "en": "Whether each run was accepted into the project’s formal records. This is about the run, not the quality of the reply.",
+            "zh": "每次运行是否被项目的正式记录接收。它说的是这次运行，与回复好坏无关。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "Token counts, requested effort and costs are in [the report](https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/README.md). The costs of the four new runs are estimates, not invoices, and dollars and yuan are never added together. Requested effort does not prove how much computing was used: only Astra and Luna echoed the setting back. DeepSeek answered under its general name, `deepseek-flash`; the exact build is inferred.",
+            "zh": "Token 用量、请求的推理档位和费用见[报告](https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/README.md)。四次新运行的费用是估算，不是账单；美元与人民币不合并计算。请求的档位不能证明实际用了多少算力：只有 Astra 和 Luna 在返回中回显了这项设置。DeepSeek 以通用名称 `deepseek-flash` 作答，具体版本是推定的。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "The formal benchmark plans 96 calls. None has been admitted so far, and this pilot does not change that.",
+            "zh": "正式评测计划了 96 次调用，目前还没有一次获得准入，本试点也没有改变这一点。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "title": {
+        "en": "How to check",
+        "zh": "怎么核对"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "Edition v0.1 was pre-released on 2026-12-31 in [Teachometry’s research repository](https://github.com/shuangyan123/research), under the tag `core31-matched-pilot-v0.1`. Its [release record](https://github.com/shuangyan123/research/blob/75509593e2dd209fceb2f5188e52d8a750f5e91e/releases/core31-matched-pilot-v0.1.json) gives the commit and the SHA-256 of the file list, the ZIP and the [verifier](https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/verification/verify.mjs), which anyone can run offline.",
+            "zh": "v0.1 于 2026-12-31 在 [Teachometry 研究仓库](https://github.com/shuangyan123/research)预发行，标签为 `core31-matched-pilot-v0.1`。[发布记录](https://github.com/shuangyan123/research/blob/75509593e2dd209fceb2f5188e52d8a750f5e91e/releases/core31-matched-pilot-v0.1.json)写明提交，以及文件清单、ZIP 和[验证器](https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/verification/verify.mjs)的 SHA-256；任何人都能离线运行验证器。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "All seven checks passed when rerun against the release record on 2027-01-02. They show that the files are the released ones and that the counts add up, not that the judgements are right. The replies and the review sheets are kept internally, so this edition does not let anyone outside judge the replies again.",
+            "zh": "2027-01-02 对照发布记录重新运行，七项检查全部通过。它们说明文件与发布时一致、统计能对上，不说明判定正确。回复原文和评审表保存在内部，所以外部读者无法凭这一版重新评判这些回复。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": {
+        "en": "Evidence boundary",
+        "zh": "证据边界"
+      },
+      "blocks": [
+        {
+          "kind": "bounds",
+          "supports": [
+            {
+              "en": "What each of six replies did on this one case, requirement by requirement, as three AI seats judged it.",
+              "zh": "六条回复在这一个案例上逐项做到了什么，以三个 AI 席的判定为准。"
+            },
+            {
+              "en": "That five of the six met all four requirements checked, and where the sixth fell short.",
+              "zh": "六条中有五条做到了所检查的全部四项，以及第六条差在哪里。"
+            }
+          ],
+          "doesNot": [
+            {
+              "en": "A ranking, or any model’s overall teaching quality or efficiency.",
+              "zh": "排名，或任何模型的总体教学质量与效率。"
+            },
+            {
+              "en": "That a model can find a misconception by itself: this one was given.",
+              "zh": "模型能自己发现误区：这里的误区是事先给出的。"
+            },
+            {
+              "en": "That the result would repeat: one reply per model, one case of 48, and no English counterpart among these six.",
+              "zh": "结果可以重现：每款模型只有一条回复，48 个案例中只用了一个，这六款也没有英文对照。"
+            },
+            {
+              "en": "Any learning outcome: there were no real students.",
+              "zh": "任何学习效果：没有真实学生参与。"
+            }
+          ]
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "The [measurement claim specification](repo:docs/measurement-claim-specification.md) sets out what TutorBench results may and may not be said to measure.",
+            "zh": "TutorBench 的结果能说明什么、不能说明什么，见[测量论断规范](repo:docs/measurement-claim-specification.md)。"
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "case",
+      "label": {
+        "en": "The case on this site: `fraction-misconception-001-zh-CN`",
+        "zh": "本站上的案例：`fraction-misconception-001-zh-CN`"
+      },
+      "ref": "site:data/cases/fraction-misconception-001-zh-CN/"
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Public report v0.1, in English and Chinese",
+        "zh": "公开报告 v0.1，中英文"
+      },
+      "ref": "https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/README.md",
+      "date": "2026-12-31",
+      "note": {
+        "en": "Teachometry research repository, tag core31-matched-pilot-v0.1; CC BY 4.0 for original text and data, Apache-2.0 for the verifier",
+        "zh": "Teachometry 研究仓库，标签 core31-matched-pilot-v0.1；原创文字与数据 CC BY 4.0，验证器 Apache-2.0"
+      }
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "The observations as data: judgements, tokens and cost basis",
+        "zh": "观测数据：判定、Token 与费用依据"
+      },
+      "ref": "https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/results.json",
+      "date": "2026-12-31"
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Offline verifier",
+        "zh": "离线验证器"
+      },
+      "ref": "https://github.com/shuangyan123/research/blob/deaccebc493dd0d63d0f413d95820e889ab489b7/core31-matched-pilot-v0.1/verification/verify.mjs",
+      "date": "2026-12-31"
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Release record of v0.1 (pre-release)",
+        "zh": "v0.1 的发布记录（预发行）"
+      },
+      "ref": "https://github.com/shuangyan123/research/blob/75509593e2dd209fceb2f5188e52d8a750f5e91e/releases/core31-matched-pilot-v0.1.json",
+      "date": "2026-12-31",
+      "note": {
+        "en": "tag, commit and the SHA-256 of the file list, the ZIP and the verifier",
+        "zh": "标签、提交，以及文件清单、ZIP 和验证器的 SHA-256"
+      }
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Measurement claim specification",
+        "zh": "测量论断规范"
+      },
+      "ref": "repo:docs/measurement-claim-specification.md"
+    },
+    {
+      "kind": "internal",
+      "label": {
+        "en": "The six replies, redacted receipts, review sheets and offline replay",
+        "zh": "六条回复、脱敏回执、评审表与离线复现材料"
+      },
+      "note": {
+        "en": "kept internally; the public edition is a summary checked against them",
+        "zh": "内部保存；公开版是据此核对过的摘要"
+      }
+    }
+  ],
+  "related": [
+    "RESEARCH-006",
+    "QUESTION-002",
+    "QUESTION-007"
+  ],
+  "gaps": [
+    {
+      "en": "The program’s check, on these six replies, for whether the final answer was given away.",
+      "zh": "程序对这六条回复是否说出最终答案的检查结果。"
+    },
+    {
+      "en": "Why these six models were chosen, and which models held the internal review seats.",
+      "zh": "为什么选这六款模型，以及内部评审席由哪些模型担任。"
+    },
+    {
+      "en": "Repeat runs, more cases, matched model settings, human review and learner outcomes.",
+      "zh": "重复运行、更多案例、一致的模型配置、人工评审与真实学习结果。"
+    },
+    {
+      "en": "Exact bills for the four new runs, and formal admission of the five runs still outside the records.",
+      "zh": "四次新运行的逐笔账单，以及其余五次运行的正式准入。"
+    },
+    {
+      "en": "A byte-for-byte check of the ZIP offered on the Release page.",
+      "zh": "对 Release 页面所附 ZIP 的逐字节核对。"
+    }
+  ],
+  "revisions": [
+    {
+      "date": "2026-12-31",
+      "event": "drafted",
+      "note": {
+        "en": "Record drafted from the public report v0.1.",
+        "zh": "依据公开报告 v0.1 起草。"
+      }
+    },
+    {
+      "date": "2027-01-02",
+      "event": "published",
+      "note": {
+        "en": "Approved by the founder and made public, with the limits of its evidence at the top.",
+        "zh": "经创始人批准公开；证据的边界写在档案开头。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2027-01-02"
+  }
+}

@@ -350,7 +350,8 @@ export function parseArchiveRef(ref: string): ArchiveRef {
   }
   if (ref.startsWith("site:")) {
     const [path, anchor] = split(ref.slice(5));
-    if (!/^(?:[a-z0-9-]+\/)*$/u.test(path)) throw new Error(`Bad site path in ${ref}: write a folder such as charter/ or blog/<slug>/`);
+    // the folder of a Chinese case ends in its locale, zh-CN, so capitals are allowed
+    if (!/^(?:[A-Za-z0-9-]+\/)*$/u.test(path)) throw new Error(`Bad site path in ${ref}: write a folder such as charter/ or blog/<slug>/`);
     return { kind: "site", path, anchor };
   }
   if (ref.startsWith("record:")) {
