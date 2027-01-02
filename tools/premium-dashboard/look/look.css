@@ -1384,7 +1384,7 @@ table.wb-matrix { width: 100%; } table.wb-matrix th, table.wb-matrix td { font-s
 @media (prefers-reduced-motion: reduce) { .wb-cmd-v { transition: none; } .wb-cmd-v:hover { transform: none; } }
 
 /* ---------- a new evaluation: the form, and the slip that fills in beside it ---------- */
-.ne-three { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 20px; } .ne-three > .rate-fig { min-width: 0; align-content: start; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; } .ne-more > summary { font-size: 15.5px; color: var(--ink-2); } .ne-more[open] > summary { margin-bottom: 12px; } .ne-more .ne-sum-k { margin: 20px 0 10px; }
+.ne-three .rf-sub { overflow-wrap: break-word; } .ne-three { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 20px; } .ne-three > .rate-fig { min-width: min-content; align-content: start; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; } .ne-more > summary { font-size: 15.5px; color: var(--ink-2); } .ne-more[open] > summary { margin-bottom: 12px; } .ne-more .ne-sum-k { margin: 20px 0 10px; }
 details.ne-fixed-box > summary { padding: 14px 0; } details.ne-fixed-box > summary .ne-sub { margin-right: 16px; } details.ne-fixed-box > summary .faint { font-size: 15px; }
 
 .ne-top { gap: 18px; padding-top: clamp(30px, 3.4vw, 64px); } .ne-top .lead { margin-bottom: 8px; }
@@ -1949,7 +1949,7 @@ html[data-view="overview"] .plates > #trends[hidden] ~ #attention, html[data-vie
 /* The bed: one piece of ground, its rows side by side. */
 .wb-progress-bed table.wb-matrix, .wb-matrix-box.nursery table.wb-matrix { border-collapse: separate; border-spacing: 0; } .wb-matrix-box.nursery tbody :is(th, td) { border: 0; padding-block: 0 4px; } .wb-matrix-box.nursery tbody tr:first-child :is(th, td) { padding-top: 22px; } .wb-matrix-box.nursery tbody tr:last-child :is(th, td) { padding-bottom: 16px; }
 .wb-matrix-box.nursery tbody td { background: rgba(214, 219, 236, .36); } .wb-matrix-box.nursery tbody td:nth-child(2) { padding-left: 16px; } .wb-matrix-box.nursery tbody td:last-child { padding-right: 16px; } .wb-matrix-box.nursery tbody tr:first-child td { box-shadow: inset 0 11px 16px -14px rgba(34, 38, 76, .38); }
-.wb-matrix-box.nursery thead th:nth-child(2) { padding-left: 16px; } .wb-matrix-box.nursery tbody th.wb-seat { padding-bottom: 8px; }
+.wb-matrix-box.nursery thead th:nth-child(2) { padding-left: 16px; } .wb-matrix-box.nursery tbody th.wb-seat { padding-bottom: 8px; } .wb-matrix-box.nursery tbody tr:last-child th.wb-seat { padding-bottom: 16px; } .wb-matrix-box.nursery tbody th.wb-seat > span { translate: 0 calc(-1 * var(--up, 0px)); }
 /* What each model may cost, one after another on one thin ruler. */
 .wb-calls-box table.wb-calls { max-width: none; width: 100%; } .wb-share { width: 40%; } td.wb-share { padding-left: clamp(24px, 4vw, 80px) !important; padding-right: 0 !important; } th.wb-share { padding-left: clamp(24px, 4vw, 80px) !important; } .wb-share-line { position: relative; display: block; height: 14px; border-bottom: 1px solid var(--rule-strong); } .wb-share-line i { position: absolute; bottom: -1px; height: 8px; background: repeating-linear-gradient(115deg, var(--accent) 0 1px, transparent 1px 4px); border-bottom: 1px solid var(--ink); } .wb-share-line i.thin { min-width: 3px; background: var(--accent); }
 @media (max-width: 900px) { .wb-share { display: none; } }
@@ -2151,3 +2151,19 @@ table.dc-table .dc-go { opacity: 0; transition: opacity .16s; } table.dc-table t
 }
 @media print { .nursery { --bed-least: 18; --bed-most: 40; } } .to-paper .nursery { --bed-least: 18; --bed-most: 40; } .to-paper .wb-plate { padding-inline: 0; }
 .sp-sheet { display: none; } @media print { .sp-editor > :not(.sp-sheet) { display: none; } .sp-editor { display: block; border: 0; background: none; box-shadow: none; } .sp-sheet { display: block; margin: 0; padding: 0 0 0 3em; font-size: 8.5pt; line-height: 1.5; } .sp-sheet li { white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; } .sp-sheet li::marker { color: #888; } .te-lead:has(> .btn-quiet) { display: none; } }
+
+/* The helper's run, in the page bar of every view while it goes, and once when it has ended. */
+.st-chip.run { color: var(--ink); } .st-chip.run:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.st-chip.run.going::before { animation: run-breath 2.4s ease-in-out infinite; } @keyframes run-breath { 50% { opacity: .32; } } @media (prefers-reduced-motion: reduce) { .st-chip.run.going::before { animation: none; } }
+/* What to do when the helper is gone in the middle of a run: two lines to read, and the line to run. */
+.wb-lost { display: grid; gap: 10px; } .wb-lost > p { margin: 0; max-width: 62em; font-size: 16px; text-wrap: pretty; }
+/* The configs that cannot be chosen, folded under the choice; and a problem that leads to its field. */
+.ne-others { margin-top: 8px; font-size: 14.5px; color: var(--ink-3); } .ne-others ul { margin: 8px 0 4px; padding: 0; list-style: none; display: grid; gap: 8px; } .ne-others li { display: grid; gap: 1px; } .ne-others li .mono { color: var(--ink); overflow-wrap: anywhere; } .ne-other-why { color: var(--crit-ink); }
+.ne-to { border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: left; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: pointer; }
+/* What to do about a thing in the way, under its name. */
+.wb-mend { max-width: 46em; margin: 3px 0 6px; color: var(--ink-2); font-size: 15.5px; line-height: 1.6; } .wb-mend.mono { font-size: 13px; color: var(--ink-3); overflow-wrap: anywhere; } .wb-keys { display: flex; flex-wrap: wrap; gap: 2px 18px; } .wb-issues.block ul { gap: 12px; } .wb-cfg-no { max-width: 52em; line-height: 1.6; }
+/* A list of a few words needs no dots, and a dot would stand at the last line of a wrapped button. On a phone the answer, whether it can be planned, has a row of its own. */
+.ne-problems ul { list-style: none; padding: 0; display: grid; gap: 6px; }
+@media screen and (max-width: 480px) { .ne-three { grid-template-columns: repeat(2, auto); justify-content: start; column-gap: 44px; } .ne-three > [data-k="go"] { grid-column: 1 / -1; margin-top: 16px; } }
+/* On a phone "no data loaded" makes room for what matters now: a run that is going, a helper that is gone. */
+@media screen and (max-width: 640px) { .st-src.none:has(~ .st-chip) { display: none; } #source .st-src.none + .st-chip { padding-inline: 0; } }

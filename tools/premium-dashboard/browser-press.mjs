@@ -6,6 +6,10 @@ import assert from "node:assert/strict";
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// A run's end as the page shows it. The page learns first that the run has ended, then reads the rest of the progress file and the
+// stop marker, and only then draws: on a busy machine there is time to look in between, at a page that still says the run is going.
+export const RUN_SHOWN = `![...document.querySelectorAll(".wb-stop, .wb-attr-running")].some(n => n.getClientRects().length)`;
+
 // what: a selector, or { scope, re } for the button inside scope whose words match re.
 export async function pressOn(page, what, { after = 200 } = {}) {
   const byWords = typeof what !== "string";

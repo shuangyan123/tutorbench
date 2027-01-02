@@ -364,7 +364,12 @@ test("free text never leaves (R01): no batch id, run id, label, purpose, prompt 
   // The README speaks only the module's own words and registered values; the claim limits are the context's own.
   const readme = b2.files[0].data;
   assert.ok(readme.includes(CTX.claimLimits.scope) && readme.includes("Fewer records than planned: 2 valid of 2 planned.") === false);
-  assert.ok(readme.includes("Fewer records than planned: 2 valid of 4 planned. / 记录少于计划：有效 2 段，计划 4 段。"));
+  // Two halves, each in one language: no line says a thing twice.
+  const halves = readme.split(/\n-{72}\n/u);
+  assert.equal(halves.length, 2);
+  assert.ok(halves[0].includes("- Fewer records than planned: 2 valid of 4 planned.\n") && halves[1].includes("- 记录少于计划：有效 2 段，计划 4 段。\n"));
+  assert.deepEqual(halves[0].split("\n").filter(l => /\p{Script=Han}/u.test(l)), ["中文说明在下半部分。"], "the English half is English");
+  assert.match(halves[0], /^Built: \d{4}-\d\d-\d\d \d\d:\d\d UTC$/mu, "no time zone of the maker");
   const m = JSON.parse(b2.files.find(f => f.path === "manifest.json").data);
   assert.deepEqual([m.schema, m.schemaVersion, m.tier, m.checks.types, m.checks.privacy.hits, m.checks.review], ["tutorbench.observatory-evidence-pack", 3, "case",
     { version: E.TYPES_VERSION, failures: 0 }, 0, { picked: 2, confirmed: 2, by: "hand", basis: "sha256-of-the-case-file-read" }]);
@@ -375,7 +380,7 @@ test("free text never leaves (R01): no batch id, run id, label, purpose, prompt 
   const S = JSON.parse(b2.files.find(f => f.path === "summary.json").data);
   assert.deepEqual([S.source.registryMatch, S.source.batchAuthorization, S.source.ledger], [true, "authorized-by-local-core", "checked-by-local-core"]);
   for (const f of b2.files.filter(x => ["readme", "summary", "manifest"].includes(x.role))) assert.ok(!/\bverified\b|已核实|来源已/u.test(f.data.replace(/unverified/gu, "")), f.path + " never says verified");
-  assert.ok(readme.includes("Batch authorization / 批次授权: the local Core checked the whole batch and every record"));
+  assert.ok(readme.includes("Authorization of the batch: the local Core checked the whole batch and every record"));
   const sha = E.snapshotSha(F.source);
   for (const s of [sha, sha.slice(7), E.AUTH.schema, "sourceSha256", "maxTier"]) assert.ok(!all.includes(s), "no authorization in the pack: " + s.slice(0, 24));
   assert.deepEqual(m.excludedByDesign, E.EXCLUDED);

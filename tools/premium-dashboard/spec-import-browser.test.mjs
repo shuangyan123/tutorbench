@@ -32,7 +32,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
-import { pressOn } from "./browser-press.mjs";
+import { pressOn, RUN_SHOWN } from "./browser-press.mjs";
 import { writeDemo } from "./demo-page.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -483,7 +483,7 @@ test("with the helper (joint, successful import): the file's bytes are checked a
       assert.equal((await look(h)).plan.confirmed, true);
       // Started once, even pressed twice; the run is the compiled options and the folder, no more.
       await h.call(() => { const b = document.querySelector("#wb-5 .wb-start"); b.click(); b.click(); return true; });
-      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.live && st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 300);
+      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.live && st.wb.live.state && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the run's end", 300);
       const runs = await calls(h, "POST /api/run");
       assert.equal(runs.length, 1, "one start");
       assert.deepEqual(runs[0][1], { planId: await h.eval("st.sp.plan.planId"), target: "run", options: [...a.options, ["out", out]] });
@@ -761,7 +761,7 @@ test("with the helper (joint, stop and resume): a compiled spec's run is stopped
       assert.equal(await h.text("#wb-5 .wb-start"), "Resume");
       assert.deepEqual([(await calls(h, "POST /api/unstop")).length, (await calls(h, "POST /api/run")).length], [0, 1], "confirmed is neither unstopped nor started");
       await h.click("#wb-5 .wb-start");
-      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete'", "the end", 600);
+      await h.until("st.wb.run.state === 'exited' && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the end", 600);
       assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal, st.wb.run.batchId]"), [0, 300, 300, name]);
       assert.deepEqual((await posts(h)).filter(k => k === "POST /api/unstop" || k === "POST /api/run"), ["POST /api/run", "POST /api/unstop", "POST /api/run"]);
       assert.equal(existsSync(join(repo, out, "stop", name)), false, "the marker withdrawn");
