@@ -28,7 +28,7 @@
     var breaks = probe.offsetHeight > 20;
     probe.remove();
     if (breaks) return;
-    var walk = document.createTreeWalker(document.body, 4), texts = [], before = null, stop = /[，；：。？！、][”’」』）》】]*(?![”’」』）》】，；：。？！、…—“‘「『（《【\s])/g;
+    var walk = document.createTreeWalker(document.body, 4), texts = [], before = null, stop = /[，；：。？！、][”’」\u300f）》\u3011]*(?![”’」\u300f）》\u3011，；：。？！、…—“‘「\u300e（《\u3010\s])/g;
     while (walk.nextNode()) if (/[，；：。？！、]/.test(walk.currentNode.data) && !walk.currentNode.parentNode.closest("script, style, template, title, textarea, pre, code, svg")) texts.push(walk.currentNode);
     texts.forEach(function (text) {
       var box = text.parentNode, kept = window.getComputedStyle(box), last;
@@ -40,7 +40,7 @@
       }
       if (kept.wordBreak !== "keep-all") return;
       if (kept.whiteSpace === "nowrap") {   // kept on one line: it breaks where it ends
-        if (/[，；：。？！、][”’」』）》】]*$/.test(text.data) && !text.nextSibling) box.after(document.createElement("wbr"));
+        if (/[，；：。？！、][”’」\u300f）》\u3011]*$/.test(text.data) && !text.nextSibling) box.after(document.createElement("wbr"));
         return;
       }
       var parts = text.data.replace(stop, "$&\u0000").split("\u0000");
