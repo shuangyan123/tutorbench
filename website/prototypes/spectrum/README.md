@@ -300,6 +300,13 @@ The homepage is an issue: a cover, one question, its contents. Issue 2 asks "A h
 - **Chinese titles** break between words, never inside one: the build (`breakChineseTitles` in
   `src/cli/spectrum-site.ts`) puts a `<wbr>` between words and the styles keep the rest together. A
   new kind of large title goes in both lists, the one there and the `keep-all` rule in `spectrum.css`.
+  A title of two or three parts (「所有档案，一页看完。」) breaks at its comma: `partsOfTitle` marks the parts
+  (`<zh-part>`), and only where the browser cannot break by phrase (Safari, Firefox) is each part a box. In
+  Chrome a box would hide the title from Ctrl+F and from links to its words, and it needs none.
+- **A phone held sideways** (about 740 × 360 to 932 × 430): a cover shows its whole title on the first screen.
+  The rules are `(min-aspect-ratio: 16/10)` with a `max-height`, beside each cover's phone rules.
+- **While a page arrives** nothing stands where it will not stay: `cases.css` shows the twelve cards the
+  library opens on until `cases.js` takes over (`data-live`). Try new pages at 400 kbit/s, compressed.
 - **Without scripts** `noscript.css` lays out what a script would open (the five ways to run, the
   cover's still) and takes away what only a script could answer. A new control that needs a script
   goes in its list.

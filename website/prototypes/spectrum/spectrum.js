@@ -49,6 +49,7 @@
   // closer than that: which block of text stands at the reading line, counted down the page (the two
   // languages of a page are built from one list of blocks), and where on the screen its first line is
   function blocks() { return document.querySelectorAll("main :is(h1, h2, h3, h4, p, li, blockquote, figure, tr, dt, dd)"); }
+  function inPart(part) { return Array.prototype.filter.call(blocks(), function (b) { return part.contains(b); }); }
   // a contents list or a caption that stays on the screen says nothing about the place
   function stays(el) {
     for (; el && el.tagName !== "MAIN"; el = el.parentElement) if (/sticky|fixed/.test(window.getComputedStyle(el).position)) return true;
@@ -58,14 +59,23 @@
     var list = marks(), y = window.scrollY, at = null, all = blocks(), line = window.innerHeight * .3, near = null, gap = 1e9;
     Array.prototype.forEach.call(all, function (el, i) {
       var r = el.getBoundingClientRect(), d = Math.abs(r.top - line);
-      if (r.height && d < gap && !stays(el)) { gap = d; near = { n: i, of: all.length, tag: el.tagName, dy: Math.round(r.top), says: el.textContent.trim().slice(0, 60) }; }
+      if (r.height && d < gap && !stays(el)) { gap = d; near = { el: el, n: i, of: all.length, tag: el.tagName, dy: Math.round(r.top), says: el.textContent.trim().slice(0, 60) }; }
     });
+    // the two languages of the charter differ by a line or two in each part: there the block is found again from the end of its part
+    if (near) {
+      var part = near.el.closest("main section[id]");
+      if (part) { near.part = part.id; near.left = inPart(part).reverse().indexOf(near.el); }
+      delete near.el;
+    }
     list.forEach(function (m) { if (m.top <= y + 1) at = m; });
     if (!at) return { id: "", f: y / Math.max(1, root.scrollHeight), near: near };   // no marks: the same share of the page
     return { id: at.id, f: (y - at.top) / Math.max(1, nextTop(list, at.top) - at.top), near: near };
   }
   function placeY(place) {
     var list = marks(), at = null, all = place.near ? blocks() : [], el = place.near && all[place.near.n];
+    var part = place.near && place.near.part && all.length !== place.near.of && document.getElementById(place.near.part);
+    var twins = part ? inPart(part).reverse() : [], twin = twins[Math.min(place.near.left, twins.length - 1)];
+    if (twin) return Math.max(0, Math.round(twin.getBoundingClientRect().top + window.scrollY - place.near.dy));
     // a case's card is there in both languages, and the page shows one of them: go to its twin
     var id = el && el.hidden && el.getAttribute("data-case-id");
     if (id) el = document.querySelector('[data-case-id="' + (/-zh-CN$/.test(id) ? id.slice(0, -6) : id + "-zh-CN") + '"]');

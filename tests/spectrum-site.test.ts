@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { runInNewContext } from "node:vm";
 import { join, posix } from "node:path";
 import { buildWebsite } from "../src/cli/website-build.js";
-import { breakShortChinese, journalFeed, keepLanguage, keepTogether, localizeMarkup, minifyCss, prefetchRules, scaleWithWindow, SEARCH_ALSO, searchRecord, shareCardCover, shareCardFor, sizesWithWindow, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
+import { breakShortChinese, journalFeed, keepLanguage, keepTogether, localizeMarkup, minifyCss, partsOfTitle, prefetchRules, scaleWithWindow, SEARCH_ALSO, searchRecord, shareCardCover, shareCardFor, sizesWithWindow, withAlternateLocale, withPlaceholders, withShareImage } from "../src/cli/spectrum-site.js";
 import { arroganceSectionId, beyondWinningSectionId, journalEssaySectionId, learningAccessSectionId } from "../src/cli/blog-series.js";
 import { INDEXNOW_KEY, INDEXNOW_KEY_FILE } from "../src/cli/indexnow.js";
 import { siteFaq } from "../src/site/faq.js";
@@ -1553,6 +1553,18 @@ test("a large window sets the page larger: measures count in the root's size, qu
   );
 });
 
+test("a Chinese title of two or three parts keeps each part whole where the browser would cut through it", async () => {
+  assert.equal(partsOfTitle("所有<wbr>档案，<wbr>一页看完。"), "<zh-part>所有<wbr>档案，</zh-part><zh-part>一页看完。</zh-part>");
+  assert.equal(partsOfTitle("TutorBench，<em>第一台仪器。</em>"), "<zh-part>TutorBench，</zh-part><zh-part><em>第一台仪器。</em></zh-part>", "an emphasis stays inside its part");
+  assert.equal(partsOfTitle('<span class="no">§5</span> <span class="zh">多一些可能，而不是多一张排行榜</span>'), '<span class="no">§5</span> <span class="zh"><zh-part>多一些可能，</zh-part><zh-part>而不是多一张排行榜</zh-part></span>', "after a section's number too");
+  assert.equal(partsOfTitle("档案出错时，我们追加一条带日期的修订，并保留原来的说法。"), "<zh-part>档案出错时，</zh-part>我们追加一条带日期的修订，<zh-part>并保留原来的说法。</zh-part>", "a long part in the middle runs over the lines");
+  for (const whole of ["为什么教学难以扩展", "结果，连同语境一起保留。", "一个很长很长的句子需要好几行才放得下它，可以", "一，二，三，四", "上半句，<br>下半句", "“直接告诉我答案”"]) assert.equal(partsOfTitle(whole), whole, `${whole}: left as written`);
+  // Chrome breaks by phrase itself, and would not find a title's words again if they lay in two boxes
+  const css = await readFile("website/prototypes/spectrum/spectrum.css", "utf8");
+  assert.match(css, /@supports not \(word-break: auto-phrase\) \{ zh-part \{ display: inline-block;/u);
+  assert.equal(css.match(/(?:^|[\s,{])zh-part\b/gmu)?.length, 1, "no other rule makes a box of a part");
+});
+
 test("short Chinese breaks between phrases, long Chinese does not end on a word alone, and nothing is lost", async () => {
   assert.equal(breakShortChinese("<!doctype html>\n<p>也不调用模型</p>"), "<!doctype html>\n<p>也不<wbr>调用模型</p>");
   assert.equal(breakShortChinese("<h1>模型<wbr>可以知道</h1>"), "<h1>模型<wbr>可以知道</h1>", "breaks marked by hand are kept");
@@ -1571,6 +1583,6 @@ test("short Chinese breaks between phrases, long Chinese does not end on a word 
   for (const file of (await htmlFiles(spectrum)).filter((name) => name.startsWith("zh-cn/"))) {
     const html = await page(file);
     assert.ok(html.startsWith("<!doctype html>\n<html "), `${file}: starts as a page does`);
-    assert.equal(breakShortChinese(html).replaceAll("<wbr>", "").replaceAll(/<\/?no-break>/gu, ""), html.replaceAll("<wbr>", "").replaceAll(/<\/?no-break>/gu, ""), `${file}: only marks for line breaks are added`);
+    assert.equal(breakShortChinese(html).replaceAll("<wbr>", "").replaceAll(/<\/?(?:no-break|zh-part)>/gu, ""), html.replaceAll("<wbr>", "").replaceAll(/<\/?(?:no-break|zh-part)>/gu, ""), `${file}: only marks for line breaks are added`);
   }
 });

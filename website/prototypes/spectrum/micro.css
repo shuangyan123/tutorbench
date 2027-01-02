@@ -122,6 +122,7 @@
 .mr-three { padding-bottom: clamp(36px, 4.4vw, 64px); overflow-x: clip; }   /* the canvas of a dial is twice its size */
 .mr-three ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 2.4vw, 40px); }
 .mr-three button { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 16px; align-items: center; box-sizing: border-box; width: 100%; min-height: 100%; padding: 14px 8px 14px 0; border: 0; border-top: var(--rule-3); background: none; color: inherit; text-align: start; cursor: pointer; }
+@media (min-width: 701px) and (max-width: 900px) { .mr-three button { gap: 10px; padding-right: 0; } }   /* a tablet: each name on one line */
 .mr-three button[aria-current] { border-top: var(--rule-2); }
 .mr-three button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .mr-dial { position: relative; display: block; width: 78px; height: 78px; transition: transform .3s cubic-bezier(.2, .7, .2, 1); }

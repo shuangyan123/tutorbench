@@ -51,6 +51,15 @@
 .ax-cv .ax-stand { font-size: clamp(17px, 1.36vw, 21px); margin-top: clamp(16px, 2vw, 26px); max-width: 27em; }
 :root[data-lang="zh"] .ax-cv .ax-stand { font-size: clamp(15.5px, 1.16vw, 17.5px); max-width: 25em; }
 .ax-cv .ax-kick { color: var(--ink-2); margin-bottom: 18px; }
+/* a phone held sideways: the whole cover on one screen, and the date clear of the boxes */
+@media (min-aspect-ratio: 16/10) and (max-height: 500px) {
+  .ax-cv { min-height: 330px; }
+  .ax-cv-in { padding-bottom: 24px; }
+  .ax-cv .ax-kick { gap: 6px 12px; margin-bottom: 8px; }
+  .ax-cv .ax-kick .rule { flex-basis: 14px; }
+  .ax-cv .ax-title, :root[data-lang="zh"] .ax-cv .ax-title { font-size: 32px; }
+  .ax-cv .ax-stand { margin-top: 10px; font-size: 14.5px; line-height: 1.6; }
+}
 .ax-cv-cap.ax-cap { margin: 14px auto 0; max-width: var(--maxw); }
 /* the loupe: the same picture at its full size, in a ring of charcoal */
 .ax-loupe { position: absolute; z-index: 2; left: 0; top: 0; width: 236px; height: 236px; margin: -118px 0 0 -118px; border-radius: 50%; pointer-events: none; opacity: 0; transition: opacity .22s; background-repeat: no-repeat; box-shadow: 0 0 0 1px rgba(14, 15, 20, .5), 0 0 0 7px rgba(236, 240, 248, .82), 0 0 0 8px rgba(14, 15, 20, .34), 0 26px 44px -14px rgba(20, 24, 44, .6), inset 0 0 26px rgba(14, 15, 20, .26); }
