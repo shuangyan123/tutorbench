@@ -191,7 +191,7 @@
     return terms.every(w => entry.search.includes(w) || norm(entry.id).includes(w));
   }
   // Filters on what the files say for certain: system, purpose, a model (tutor, student or judge, as requested), state,
-  // and a time range (ISO dates).
+  // and a time range (days, in the viewer's own calendar).
   function select(entries, f) {
     const q = f && f.q ? f.q : "";
     return entries.filter(e => (!q || matches(e, q))
@@ -199,7 +199,7 @@
       && (!f.purpose || f.purpose === "all" || purposeKey(e) === f.purpose)
       && (!f.model || f.model === "all" || e.models.includes(f.model))
       && (!f.status || f.status === "all" || statusKey(e) === f.status)
-      && (!f.from || String(e.at || "") >= f.from) && (!f.to || String(e.at || "").slice(0, 10) <= f.to));
+      && (!f.from || localDay(e.at) >= f.from) && (!f.to || localDay(e.at) <= f.to));
   }
   const purposeKey = e => (e.system !== "premium" ? e.system : e.purpose.cls === "diagnostic" ? "diagnostic" : e.purpose.kind === "calibration-probe" ? "probe" : e.purpose.cls || "unknown");
   const statusKey = e => (e.status.value == null ? "unknown" : e.status.stopped ? "stopped" : e.status.value);
@@ -211,6 +211,8 @@
   // id) stays. A day is the viewer's local calendar day, as every time on the page is shown; no time sorts last.
   const systemRank = s => { const i = SYSTEMS.indexOf(s); return i < 0 ? SYSTEMS.length : i; };
   const dayOf = iso => { const d = iso ? new Date(iso) : null; return d && !Number.isNaN(d.getTime()) ? d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() : -1; };
+  // The same day as it is written in a filter and an address: "2026-12-13", or "" where there is none.
+  const localDay = iso => { const n = dayOf(iso); return n < 0 ? "" : [Math.floor(n / 10000), Math.floor(n / 100) % 100, n % 100].map((x, i) => String(x).padStart(i ? 2 : 4, "0")).join("-"); };
   const arrange = (list, by) => list.slice().sort(by === "system" ? (a, b) => systemRank(a.system) - systemRank(b.system)
     : (a, b) => dayOf(b.at) - dayOf(a.at) || systemRank(a.system) - systemRank(b.system));
   function facets(entries) {
@@ -411,5 +413,5 @@
   }
 
   root.ObservatoryDossier = { CHAPTERS, ROMAN, SYSTEMS, UNITS, catalogue, matches, select, facets, purposeKey, statusKey, chapterSupport, premiumConclusion, warningsFor, calibrationLink,
-    batchJudgeVersions, premiumEligibility, instrumentId, desk, reviewWaiting, arrange, dayOf };
+    batchJudgeVersions, premiumEligibility, instrumentId, desk, reviewWaiting, arrange, dayOf, localDay };
 })(globalThis);

@@ -43,21 +43,10 @@
     canvas.width = sheet.width = W; canvas.height = sheet.height = H; canvas.style.width = o.w + "px"; canvas.style.height = h + "px";
     g.setTransform(size, 0, 0, size, 0, 0); g.imageSmoothingQuality = "high";
     var at = glass.draw(g, d, { x: o.x, y: o.y, step: o.step, k: o.k, dpr: size, seed: d.seed, lean: o.lean || 0, grow: o.grow, alpha: d.kind === "needs_review" ? .8 : 1 });
-    if (o.cut && at && at[1]) cutStem(g, at, o.k);
+    if (o.cut && at && at[1]) glass.cutEnd(g, at[0].x, at[0].y - o.k * .042, o.k * .0385, at[1].a);
     out.setTransform(size, 0, 0, size, 0, 0);
     if (o.over) o.over(out, at, h);
     else { glass.shade(out, sheet, o.w, h, o.k * .42, o.k * .16, .3); out.drawImage(sheet, 0, 0, o.w, h); }
-  }
-  // the end of a cut stem: taken off at a slant, as scissors do it, with the pale inside to be seen
-  function cutStem(g, at, k) {
-    var x = at[0].x, y = at[0].y, r = k * .0385, slant = .62, light;
-    g.save(); g.translate(x, y - r * 1.1); g.rotate(at[1].a);
-    g.globalCompositeOperation = "destination-out"; g.beginPath(); g.moveTo(-k, k * slant); g.lineTo(k, -k * slant); g.lineTo(k, k); g.lineTo(-k, k); g.fill();
-    g.globalCompositeOperation = "source-over"; g.rotate(-Math.atan(slant));
-    light = g.createLinearGradient(-r, 0, r, 0); light.addColorStop(0, "#dfe7c2"); light.addColorStop(.55, "#cbd8a8"); light.addColorStop(1, "#a6ba7e");
-    g.beginPath(); g.ellipse(0, 0, r * 1.17, r * .46, 0, 0, Math.PI * 2); g.fillStyle = "#8ba566"; g.fill();
-    g.beginPath(); g.ellipse(0, 0, r * .98, r * .33, 0, 0, Math.PI * 2); g.fillStyle = light; g.fill();
-    g.restore();
   }
   function canvasOf(box) { var c = box.querySelector("canvas"); if (!c) { c = document.createElement("canvas"); c.setAttribute("aria-hidden", "true"); box.appendChild(c); } return c; }
   /* a small plant stands on the foot of its box and leans out of it on both sides */

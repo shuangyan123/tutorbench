@@ -387,11 +387,17 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       await h.click("#sp-plan"); await idle(h);
       await h.until("!!st.sp.plan", "Core's plan", 200);
       assert.deepEqual(await h.eval("st.sp.plan.pre"), { state: "ok", checks: PRE, missing: [] }, "Core's preflight, as Core gave it");
-      assert.deepEqual(await preRows(h), [["plan", "Plan", "warning"], ["materials", "Materials", "pass"], ["modelPins", "Models pinned (config only)", "pass"], ["casePins", "Case versions pinned", "pass"],
-        ["budget", "Budget", "unknown"], ["authorization", "Authorization (the helper's offline run conditions now)", "pass"], ["comparison", "Comparison", "unknown"], ["qualification", "Research eligibility", "unknown"]]);
+      assert.deepEqual(await preRows(h), [["plan", "Plan", "warning"], ["materials", "Materials", "pass"], ["modelPins", "Models pinned", "pass"], ["casePins", "Case versions pinned", "pass"],
+        ["budget", "Budget", "unknown"], ["authorization", "May run here", "pass"], ["comparison", "Comparison", "unknown"], ["qualification", "Research eligibility", "unknown"]]);
       assert.equal(await h.text("#ne-pre-counts"), "pass 4 · warning 1 · blocked 0 · unknown 3");
       assert.match(await h.text("#ne-pre .ne-pre-detail"), /^The plan as written · blockers: — · warnings: \S+/u);
-      assert.match(await h.text("#ne-pre .ne-pre-rule"), /not a permission to start.*canRun.*one-time check at \/api\/run/u);
+      assert.match(await h.text("#ne-pre .ne-pre-rule"), /^A pass says only that this one check is met: it is not a permission to start and judges no research validity\.$/u);
+      // What a short name leaves out is said on it, and in the plate's fold for who has no pointer: the config alone for the
+      // pins, the helper's offline conditions (never a paid or live run) for where it may run; and who decides in the end.
+      const less = { modelPins: "Only whether the config names a fixed version of each model.", authorization: "Only whether the local helper can run it offline now: no authorization of a paid or live run." };
+      for (const [k, word] of Object.entries(less)) assert.equal(await h.eval(`document.querySelector('#ne-pre tr[data-check="${k}"] [data-tip]').dataset.tip`), word);
+      assert.deepEqual(await h.eval("[...document.querySelectorAll('#ne-pre details.techd .ne-pre-what')].map(n => n.textContent)"), ["Models pinned: " + less.modelPins, "May run here: " + less.authorization]);
+      assert.match(await h.text("#ne-pre details.techd .ne-pre-who"), /canRun.*line-by-line confirmation.*one-time check at \/api\/run/u);
       assert.equal(await h.eval("document.getElementById('ne-pre').classList.contains('ne-pre-unknown')"), true, "unknown checks colour the plate as unknown, never as a pass");
       // Shown only: the gate is Core's canRun and the page's B4 rules, with warnings and unknowns as they are.
       assert.equal(await h.eval("wbGate(st.sp.plan)"), null);

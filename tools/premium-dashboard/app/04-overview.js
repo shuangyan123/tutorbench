@@ -25,7 +25,7 @@ function renderStart() {
   const ways = [
     [t("startFolderK"), t("startFolderText"), el("button", { type: "button", class: "btn-quiet start-btn", "data-open-folder": "" }, t("openFolder"))],
     WB_TOKEN
-      ? [t("startLocalK"), t("startLocalHelper"), el("button", { type: "button", class: "btn-quiet start-btn", onclick: () => setView("workbench") }, t("startGoWorkbench"))]
+      ? [t("startLocalK"), t("startLocalHelper"), el("button", { type: "button", class: "btn-quiet start-btn", onclick: () => setView("new") }, t("startGoNew"))]
       : [t("startLocalK"), t("startLocalText"), el("div", { class: "start-cmd" }, el("code", { class: "wb-cmd-v mono", "aria-label": t("startCmd"), text: START_COMMAND }),
         el("button", { type: "button", class: "btn-quiet wb-copy", onclick: e => wbCopy(e.currentTarget, START_COMMAND) }, t("wbCopy")))],
   ];

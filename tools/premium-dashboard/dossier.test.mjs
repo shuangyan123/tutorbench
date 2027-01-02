@@ -1,7 +1,8 @@
 // Tests for the evaluation catalogue and the research dossier (dossier.js, OBS-002 B-2). Every record, batch, tutor,
 // audit and number here is synthetic: the page's own samples and small hand-made files.
-/* global performance, structuredClone */
+/* global performance, structuredClone, URL */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 
 await import("./model.js");
@@ -531,4 +532,14 @@ test("desk: built from the files alone, the same whatever the input order, and f
   const ms = performance.now() - t0;
   assert.equal(desk.needs.filter(x => x.kind === "stopped").length, 100);
   assert.ok(ms < 1500, `desk over 5,000 batches in ${Math.round(ms)} ms`);
+});
+
+test("a day in a filter is the viewer's own: a batch begun late in the evening in London is the next day's in Shanghai", () => {
+  // The process has one time zone, so the same moment is asked in a child with another.
+  const ask = zone => JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e",
+    "await import(process.argv[1]); const D = globalThis.ObservatoryDossier, at = '2026-11-30T20:30:00.000Z', e = { id: 'a', at, search: '', models: [], system: 'premium', purpose: {}, status: {} };"
+    + "console.log(JSON.stringify([D.localDay(at), D.select([e], { from: '2026-12-01' }).length, D.select([e], { to: '2026-11-30' }).length, D.localDay(null), D.localDay('not a time')]))",
+    new URL("./dossier.js", import.meta.url).href], { env: { ...process.env, TZ: zone }, encoding: "utf8" }));
+  assert.deepEqual(ask("Europe/London"), ["2026-11-30", 0, 1, "", ""]);
+  assert.deepEqual(ask("Asia/Shanghai"), ["2026-12-01", 1, 0, "", ""]);
 });

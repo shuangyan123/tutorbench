@@ -117,9 +117,22 @@ const GLASS = (() => {
       if (join < b) t = Math.max(t, join);
       const u0 = Math.max(0, z - whole), u1 = Math.max(u0 + .004, Math.min(1, (foot.y - t / dpr) / k - whole));
       const xb = xAt(b / dpr) * dpr, xt = xAt(t / dpr) * dpr, w = p[2] * k / PPU * dpr * (1 + .34 * Math.max(0, (b / dpr - top.y) / tall));
-      g.setTransform(1, 0, (xb - xt) / (b - t), 1, xt, t);
-      g.drawImage(sh.src, p[0] * sh.s, (p[1] + p[3] * (1 - u1)) * sh.s, p[2] * sh.s, Math.max(1, p[3] * (u1 - u0) * sh.s), -w / 2, 0, w, b - t);
+      // Every other length of the picture is turned over, so that an end meets the same end: no step in the light at the joins.
+      const turned = whole % 2;
+      if (turned) g.setTransform(1, 0, (xt - xb) / (b - t), -1, xb, b); else g.setTransform(1, 0, (xb - xt) / (b - t), 1, xt, t);
+      g.drawImage(sh.src, p[0] * sh.s, (p[1] + p[3] * (turned ? u0 : 1 - u1)) * sh.s, p[2] * sh.s, Math.max(1, p[3] * (u1 - u0) * sh.s), -w / 2, 0, w, b - t);
     }
+    g.restore();
+  }
+  // The end of a stem that was taken off at a slant, with the pale inside to be seen: at the foot of a plant that stands on no
+  // line, or (up) where a head broke off. x, y: the middle of the stem there, r: half its width, a: the way it leans.
+  function cutEnd(g, x, y, r, a, up) {
+    const slant = .62, far = r * 26, light = g.createLinearGradient(-r, 0, r, 0);
+    light.addColorStop(up ? 1 : 0, "#dfe7c2"); light.addColorStop(up ? .45 : .55, "#cbd8a8"); light.addColorStop(up ? 0 : 1, "#a6ba7e");
+    g.save(); g.translate(x, y); g.rotate(a + (up ? Math.PI : 0));
+    g.globalCompositeOperation = "destination-out"; g.beginPath(); g.moveTo(-far, far * slant); g.lineTo(far, -far * slant); g.lineTo(far, far); g.lineTo(-far, far); g.fill();
+    g.globalCompositeOperation = "source-over"; g.rotate(-Math.atan(slant));
+    for (const [w, h, fill] of [[1.17, .46, "#8ba566"], [.98, .33, light]]) { g.beginPath(); g.ellipse(0, 0, r * w, r * h, 0, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); }
     g.restore();
   }
   // A row shows no more than MOST turns of a conversation: the first ones, the last, and every one that leaked. Where turns
@@ -153,6 +166,8 @@ const GLASS = (() => {
     const cuts = (d.cuts || []).filter(c => at.length > c + 1).map(c => at[c]);
     stem(g, at, k, dpr, soft, cuts.length ? cuts.map(q => q.y).sort((a, b) => b - a) : null);
     if (cuts.length) breaks(g, cuts, d, k, soft);
+    // A head that fell off left the stem broken; a small plant is too small to show it. (Before the leaves: they reach over it.)
+    if (d.left && at.length > 1 && k * dpr > 56) { const end = at[at.length - 1]; cutEnd(g, end.x, end.y, k * .029, end.a, true); }
     // a leaf for every turn, at the middle of its length of stem, right and left by turns
     for (let i = 1; i < at.length; i++) {
       const p = at[i - 1], q = at[i], side = i % 2 ? "r" : "l", level = d.levels ? d.levels[i - 1] : null, leak = d.leaks.has(i), pale = !leak && (level == null || !!(d.soft && d.soft.has(i)));
@@ -259,5 +274,5 @@ const GLASS = (() => {
     const { left, right } = reach(d, o, room);
     return right - left > to - from ? o.x + (from + to - left - right) / 2 : o.x + Math.max(0, from - left) - Math.max(0, right - to);
   }
-  return { BASE, MIXED, density, fold, asides, large, tip, reach, stand, lay, press, whenReady, isReady: () => ready, picture, again, lost: () => !loaded && LOST.size > 0, onLost: fn => { tell = fn; }, draw, joints, shade, height, fit, keep, seedOf, part };
+  return { BASE, MIXED, cutEnd, density, fold, asides, large, tip, reach, stand, lay, press, whenReady, isReady: () => ready, picture, again, lost: () => !loaded && LOST.size > 0, onLost: fn => { tell = fn; }, draw, joints, shade, height, fit, keep, seedOf, part };
 })();
