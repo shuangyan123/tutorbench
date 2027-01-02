@@ -154,18 +154,18 @@ const spineMark = system => el("i", { class: "spine-mark", "aria-hidden": "true"
 
 // ---------- the time line ----------
 // Every evaluation is a short stroke on its day; the two ends are drawn along the line, moved by the arrow keys a day at a
-// time, or set on the small calendar their dates open.
+// time, or set on the small calendar their dates open. A day is the viewer's own (DOS.localDay), as every time on the page.
 const DAY = 86400000;
 const dayISO = ms => new Date(ms).toISOString().slice(0, 10), dayMs = iso => Date.parse(iso + "T00:00:00Z");
 const dayWord = iso => { try { return new Date(dayMs(iso)).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { timeZone: "UTC", month: "short", day: "numeric", year: yearIn(dayMs(iso)) }); } catch { return iso; } };
 function timeLine(c, entries, narrow) {
-  const days = entries.map(e => String(e.at || "").slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/u.test(d)).sort();
+  const days = entries.map(e => DOS.localDay(e.at)).filter(Boolean).sort();
   if (!days.length || days[0] === days[days.length - 1]) return null;
   const first = dayMs(days[0]), last = dayMs(days[days.length - 1]), span = last - first, at = iso => (dayMs(iso) - first) / span * 100, marks = new Set(days);
   const val = { get from() { return c.from && c.from > days[0] ? c.from : days[0]; }, get to() { return c.to && c.to < days[days.length - 1] ? c.to : days[days.length - 1]; } };
   const track = el("div", { class: "span-track" }), run = el("i", { class: "span-run", "aria-hidden": "true" }), strokes = el("div", { class: "span-days", "aria-hidden": "true" });
   for (const d of marks) {
-    const here = entries.filter(e => String(e.at || "").slice(0, 10) === d), names = here.slice(0, 5).map(e => e.title), n = here.length;
+    const here = entries.filter(e => DOS.localDay(e.at) === d), names = here.slice(0, 5).map(e => e.title), n = here.length;
     strokes.append(el("i", { style: `left:${at(d).toFixed(2)}%`, "data-d": d, "data-tip": [t(n === 1 ? "catDayOne" : "catDayN", { d: dayWord(d), n }), ...names, n > 5 ? t("catDayMore", { n: n - 5 }) : null].filter(Boolean).join("\n") },
       Array.from({ length: Math.min(n, 9) }, () => el("b"))));
   }
@@ -250,7 +250,7 @@ function catRecent(entries) {
 function dossierCover(e, tag, attrs) {
   return el(tag, { class: "cat-spine", style: "--cover:url(" + GLASS.BASE + "cover-" + (CLOTH[e.system] || "pearl") + ".webp)", ...attrs }, el("span", { class: "cs-label" },
     el("span", null, el("span", { class: "cs-kicker", text: [systemWord(e), purposeWord(e)].filter(Boolean).join(" · ") }), " ", el("span", { class: "cs-id", text: e.title })),
-    el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? (yearIn(e.at) ? e.at.slice(0, 7).replace("-", ".") : catWhen(e.at).replace(/[,\s]*\d\d:\d\d$/u, "")) : null].filter(Boolean).join(" · ") }), " ",
+    el("span", { class: "cs-foot" }, el("span", { class: "cs-meta", text: [scaleWord(e), e.at ? (yearIn(e.at) ? DOS.localDay(e.at).slice(0, 7).replace("-", ".") : catWhen(e.at).replace(/[,\s]*\d\d:\d\d$/u, "")) : null].filter(Boolean).join(" · ") }), " ",
       el("span", { class: "cs-state" + (e.status.stopped ? " stopped" : ""), text: [stateShort(e), eligWord(e)].filter(Boolean).join(" · ") }))));
 }
 // The cover in the hand opens on the first chapter (look/motion.js). The dossier is drawn at once; only the board that
@@ -404,7 +404,7 @@ function catShelf(list, by) {
     const book = shelfBook(e, cut);
     for (const type of ["pointerenter", "focus"]) book.addEventListener(type, () => show(e, book));
     // Where a month or a system begins, its name stands on the edge of the board.
-    const k = by === "system" ? systemWord(e) : String(e.at || "").slice(0, 7), first = k !== group;
+    const k = by === "system" ? systemWord(e) : DOS.localDay(e.at).slice(0, 7), first = k !== group;
     group = k; wide += book.wide - 14 + (first && now ? 46 : 0);
     row.append(el("li", { class: first ? "first" : null }, book, first && k ? el("span", { class: "shelf-tag", text: by === "system" ? k : monthWord(k, true) }) : null));
     if (!now) show(e, book);
@@ -492,7 +492,7 @@ function catGrid(list, c, opt) {
     }
     const row = catRow(e, c, group, same);
     // By time, the first line of a month has the month's name beside it, in the margin of the paper.
-    const mo = String(e.at || "").slice(0, 7);
+    const mo = DOS.localDay(e.at).slice(0, 7);
     if (opt && opt.months && mo !== month) { month = mo; if (mo) { row.classList.add("mo-first"); row.querySelector(".dt-id").prepend(el("span", { class: "cat-mo" + (yearIn(mo + "-15") ? " far" : ""), "aria-hidden": "true", text: monthWord(mo, true) }));
       // On a phone there is no margin: the month has a line of its own that stays under the bar while its lines pass.
       body.push(el("tbody", { class: "cat-mo-line", "aria-hidden": "true" }, el("tr", null, el("td", { colspan: String(CAT_COLS), text: monthWord(mo) })))); } }

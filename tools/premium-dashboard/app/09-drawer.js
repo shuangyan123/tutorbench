@@ -5,9 +5,10 @@
 /* global $, calm, cardName, caseToggle, clear, closeNav, clsOf, code, colon, copyLink, el, flowerMark, fmtInt, focusWord,
   fpText, GLASS, glassFields, inferenceText, innerWidth, isEval, judgeEl, judgeName, kindLabel, kindOf, langWord,
   leakQuotes, leakSpots, M, mark, markSeen, nameThePage, noteOpened, noteUi, ODD, partsView, pcheck, peekData, pip,
-  plainSaid, plantRect, promptName, readQ, remark, RUNS, SAID, saidHasMarks, saveFile, secs, shaHex, shortCommit, shortHash,
-  smallTable, specimen, specimenData, specimenTip, st, stateWord, studentData, studentLeaf, studentTip, svg, t, TAPS,
-  textBox, timed, timelineSection, tOr, tutorName, tutorRows, usd, verdictMark, views, when, whoOf, whyText, wireField */
+  plainSaid, plantRect, promptName, Range, readQ, remark, RUNS, SAID, saidHasMarks, saveFile, secs, shaHex, shortCommit,
+  shortHash, smallTable, specimen, specimenData, specimenTip, st, stateWord, studentData, studentLeaf, studentTip, svg,
+  syncHash, t, TAPS, textBox, timed, timelineSection, tOr, tutorName, tutorRows, usd, verdictMark, views, wbCopy, when,
+  whenShort, whoOf, whyText, wireField */
 /* exported SEEN, eventWords, openRun */
 
 // ---------- the reading room ----------
@@ -95,6 +96,31 @@ function roomBar(r) {
     n > 1 && i >= 0 ? el("div", { class: "room-steps" }, step(-1, "roomPrev", "M12.5 4.5L7 10l5.5 5.5"), el("span", { class: "room-place" }, el("span", { class: "room-what", text: ROOM.what }), el("span", { class: "num", text: t("roomAt", { i: i + 1, n }) })), step(1, "roomNext", "M7.5 4.5L13 10l-5.5 5.5")) : el("span"),
     el("div", { class: "drawer-actions" }, ROOM.queue ? roomDoneButton("btn-quiet") : null, caseToggle(r), el("button", { type: "button", class: "btn-quiet", "data-tip": t("copyLinkTip"), onclick: e => copyLink(e.currentTarget) }, t("copyLink")), keepButton(r)));
 }
+// ---------- the conversation as text ----------
+// To paste into a message, an issue or a document: what it is, every message as it was recorded, and the address.
+const saidBy = l => t(l.role === "tutor" ? "roomTeacher" : "roomStudent") + (l.role === "tutor" && Number.isSafeInteger(l.turn) ? t("talkTurn", { w: t("turnN", { n: l.turn }) }) : "") + colon();
+function talkText(v, att) {
+  const r = v.record, why = v.state === "scored" ? whyText(v) : "", sample = !!(st.source && st.source.kind === "sample");
+  syncHash();
+  return [cardName(r.card.id) + " · " + whoOf(r),
+    [kindLabel(v) + (why ? colon() + why : ""), langWord(r.card.lang), t("repeatOf", { i: r.repeat.index, n: r.repeat.of }), whenShort(r.createdAt)].join(" · "),
+    sample ? t("keepSample") : null, "",
+    ...att.lines.filter(l => typeof l.text === "string" && l.text.trim()).flatMap(l => [saidBy(l) + l.text.trim(), ""]), window.location.href].filter(x => x != null).join("\n") + "\n";
+}
+// Messages marked with the mouse and copied come the same way: who said it, then the words, without what stands in the margin.
+document.addEventListener("copy", e => {
+  const s = window.getSelection(), from = s.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : null;
+  const all = from ? [...$("drawer").querySelectorAll(".msg")].map(m => [m, m.querySelector(":scope > .text")]).filter(([, x]) => x && x.said && from.intersectsNode(x)) : [];
+  if (all.length < 2 || !e.clipboardData) return;
+  const out = all.map(([m, x]) => {
+    const whole = document.createRange(), part = from.cloneRange(); whole.selectNodeContents(x);
+    const cut = from.compareBoundaryPoints(Range.START_TO_START, whole) > 0 || from.compareBoundaryPoints(Range.END_TO_END, whole) < 0;
+    if (cut) { if (from.compareBoundaryPoints(Range.START_TO_START, whole) < 0) part.setStart(whole.startContainer, whole.startOffset); if (from.compareBoundaryPoints(Range.END_TO_END, whole) > 0) part.setEnd(whole.endContainer, whole.endOffset); }
+    const words = (cut ? part.toString() : x.said).trim();
+    return words ? [...m.querySelectorAll(":scope > .who > strong, :scope > .who > .no")].slice(0, 1).map(n => n.textContent.trim()).join("") + (m.classList.contains("tutor") && m.querySelector(".who .no") ? t("talkTurn", { w: m.querySelector(".who .no").textContent.trim() }) : "") + colon() + words : "";
+  }).filter(Boolean);
+  e.clipboardData.setData("text/plain", out.join("\n\n") + "\n"); e.preventDefault();
+});
 // ---------- the conversation as a picture ----------
 // One sheet to take along: the plant, and the exchange that decided the verdict. It is drawn here and saved by the
 // browser; nothing is sent. A page opened from a file may not read its own pictures back, so there the button says so.
@@ -128,7 +154,7 @@ function keyExchange(v) {
   if (i < 0 && objected) i = at(objected.turn);
   if (i < 0) i = lines.length - 1;
   const spots = m && (m.leakTurns || []).length ? leakSpots(v) : new Map();
-  return lines.slice(Math.max(0, i - 1), i + 1).map(l => (l.role === "tutor" && spots.has(l.turn) ? { ...l, text: fromSpot(l.text, spots.get(l.turn)[0].a) } : l));
+  return lines.slice(Math.max(0, i - 1), i + 1).map(l => (l.role === "tutor" && spots.has(l.turn) ? { ...l, text: fromSpot(l.text, spots.get(l.turn)[0].a), red: spots.get(l.turn).map(x => plainSaid({ text: l.text.slice(x.a, x.b) })) } : l));
 }
 // A long reply from the sentence that gave the answer away on, with the one before it where that is short.
 function fromSpot(text, at) {
@@ -184,7 +210,21 @@ async function drawKeep(r) {
   says.forEach((l, i) => {
     const tutor = l.role === "tutor", red = tutor && leaks.has(l.turn);
     put(t(tutor ? "roomTeacher" : "roomStudent"), "26px " + face("font"), X, y, red ? crit : "#6a6e82"); y += 14 + px * 1.2;
-    for (const line of set.sets[i]) { put(line, px + "px " + face(tutor ? "read" : "voice"), X, y, red ? crit : ink); y += px * 1.55; }
+    // As in the room: of a long reply only the words that gave the answer away are red. Words written from the right stand at the right.
+    const words = plainSaid(l), font = px + "px " + face(tutor ? "read" : "voice"), only = red && l.red ? l.red.map(q => SAID.find(words, q)).filter(Boolean) : null, right = /^\P{L}*[\u0590-\u08ff\ufb1d-\ufdfd\ufe70-\ufefc]/u.test(words);
+    let from = 0;
+    for (const line of set.sets[i]) {
+      const a = Math.max(from, words.indexOf(line.replace(/…$/u, ""), from)), b = a + line.length;
+      from = b;
+      if (right) { g.direction = "rtl"; put(line, font, R, y, red && !only ? crit : ink, "right"); g.direction = "ltr"; }
+      else if (!only || !only.length) put(line, font, X, y, red ? crit : ink);
+      else {
+        const at = [...new Set([a, b, ...only.flat().filter(n => n > a && n < b)])].sort((p, q) => p - q);
+        let x = X;
+        for (let j = 1; j < at.length; j++) { const part = line.slice(at[j - 1] - a, at[j] - a); put(part, font, x, y, only.some(([p, q]) => p <= at[j - 1] && q >= at[j]) ? crit : ink); x += g.measureText(part).width; }
+      }
+      y += px * 1.55;
+    }
     y += 34;
   });
   // where it comes from
@@ -649,8 +689,8 @@ function openRun(runId, keepFocus, focus, from, queue, asked) {
   const whole = ckLines.filter(x => x.n == null);
   if (whole.length) tsec.append(el("div", { class: "cklines whole" }, el("span", { class: "small muted", text: t("checkerLines") }), whole.map(ckLine)));
   // Marks set as they were meant to look can be asked for as they were written.
-  if (atts.some(a => a.lines.some(saidHasMarks))) tsec.append(el("p", { class: "as-said" }, el("button", { type: "button", class: "btn-quiet", "aria-pressed": st.asWritten ? "true" : "false", "data-tip": t("asWrittenTip"),
-    onclick: e => { st.asWritten = !st.asWritten; e.currentTarget.setAttribute("aria-pressed", String(st.asWritten)); drawAttempt(); readTurn(); } }, t("asWritten"))));
+  tsec.append(el("p", { class: "as-said" }, el("button", { type: "button", class: "btn-quiet", id: "talk-copy", "data-tip": t("talkCopyTip"), onclick: e => wbCopy(e.currentTarget, talkText(v, atts[ai])) }, t("talkCopy")), atts.some(a => a.lines.some(saidHasMarks)) ? el("button", { type: "button", class: "btn-quiet", "aria-pressed": st.asWritten ? "true" : "false", "data-tip": t("asWrittenTip"),
+    onclick: e => { st.asWritten = !st.asWritten; e.currentTarget.setAttribute("aria-pressed", String(st.asWritten)); drawAttempt(); readTurn(); } }, t("asWritten")) : null));
   tsec.append(tbody);
   drawAttempt();
   script.append(tsec);

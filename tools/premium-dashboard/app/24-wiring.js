@@ -2,8 +2,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, M, MOTION, VIEWS, WB_TOKEN, closeDrawer, deskHour, entriesToFiles, initialHash, loadFiles, loadSample, neApplyHash, openRun, openRunId,
-  otherLanguagePath, readAddress, readOnAt, readingAt, render, slip, spDropFile, spOwnsDrop, st, syncHash, t, tip, workbenchConnect, GLASS, markSeen, NOTES_KEY, notesElsewhere, PICKS_KEY, picksElsewhere, SEEN */
+/* global $, closeDrawer, DEMO, deskHour, entriesToFiles, GLASS, initialHash, loadFiles, loadSample, M, markSeen, MOTION,
+  neApplyHash, NOTES_KEY, notesElsewhere, openRun, openRunId, otherLanguagePath, PICKS_KEY, picksElsewhere, readAddress,
+  readingAt, readOnAt, render, SEEN, SHELL, slip, spDropFile, spOwnsDrop, st, syncHash, t, tip, VIEWS, WB_TOKEN,
+  workbenchConnect */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -15,7 +17,14 @@ $("pick-folder").addEventListener("change", e => {
 });
 // Every button that opens a folder of one's own asks the one hidden input for it. They are buttons, not labels: a label
 // is no stop for the Tab key and says nothing to a screen reader.
-document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-open-folder]")) $("pick-folder").click(); });
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-open-folder]"), plate = b && b.closest(".wb-plate");
+  if (!b) return;
+  // Asked for from a plate of the run: when the folder is read the page comes back to that plate, not to its top.
+  SHELL.back = plate ? { view: st.view, id: plate.id } : null;
+  $("pick-folder").click();
+});
+$("pick-folder").addEventListener("cancel", () => { SHELL.back = null; });
 const shutPick = slip($("pick-more"), $("pick-menu"));
 $("load-sample").addEventListener("click", () => { shutPick(false); loadSample(); });
 $("rail-sample").addEventListener("click", loadSample);

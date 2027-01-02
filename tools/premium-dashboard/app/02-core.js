@@ -70,9 +70,8 @@ const st = {
 };
 function initialView() {
   try { const h = M.decodeViewState(location.hash).view; if (VIEWS.includes(h)) return h; } catch { /* no hash */ }
-  // Served by the local workbench helper, the page opens on the workbench.
-  try { if (document.querySelector('meta[name="observatory-workbench"]')) return "workbench"; } catch { /* no document */ }
-  // Anything else opens on the desk (OBS-002 B-3).
+  // Anything else opens on the desk (OBS-002 B-3), which is the ways in while nothing is read. So does the page the local
+  // helper serves: who comes for the first time is shown all three ways, the run of one's own among them.
   return "desk";
 }
 function initialHash() {
@@ -116,10 +115,12 @@ const code = c => {
   if (m) return (st.lang === "zh" ? "第 " + m[1] + " 轮 · " : "turn " + m[1] + " · ") + code(m[2]);
   return CODES[st.lang][s] ?? CODES.en[s] ?? s;
 };
-const usd = x => (x == null ? "—" : "$" + (x < 1 ? x.toFixed(4) : x.toFixed(2)));
+// Four places say nothing of less than a twentieth of a cent ($0.0000): then as many as its first two digits need, up to seven.
+const usdPlaces = x => (x >= .0005 || x === 0 ? 4 : Math.min(7, Math.ceil(-Math.log10(x)) + 1));
+const usd = x => (x == null ? "—" : x === 0 ? "$0" : "$" + (x >= 1 ? x.toFixed(2) : x >= .0005 ? x.toFixed(4) : x.toFixed(usdPlaces(x)).replace(/0+$/u, "")));
 // A sum that was set, not measured (a budget, a cap): $5.00, $0.025. Two places, and more only where it has them.
 const usdSet = x => { if (typeof x !== "number") return "—"; const [whole, part = ""] = String(Number(x.toFixed(6))).split("."); return "$" + whole + "." + part.padEnd(2, "0"); };
-const usdDiff = x => (x == null ? "—" : (x < 0 ? "−" : "+") + usd(Math.abs(x)));
+const usdDiff = x => (x == null ? "—" : (x < 0 ? "−" : x > 0 ? "+" : "") + usd(Math.abs(x)));
 const when = iso => { try { return new Date(iso).toLocaleString(st.lang === "zh" ? "zh-CN" : "en-GB", { dateStyle: "medium", timeStyle: "medium" }); } catch { return String(iso); } };
 // A date carries its year where one could take it for another: more than ten months back, or two ahead. By the calendar alone
 // every date of the last weeks would gain a year on New Year's Day, and a column its width with it.
@@ -141,9 +142,9 @@ const whenShort = iso => {
 const timeEl = iso => el("span", timed(iso));
 const timed = iso => (iso ? { "data-tip": when(iso), text: whenShort(iso) } : { text: "—" });
 // Money in one column has as many decimals in every line, so the points stand under one another: as many as its smallest
-// figure needs for two of its digits, from two to four. The whole figure stands in the hover where some of it is left out.
+// figure needs for two of its digits, from two to seven. The whole figure stands in the hover where some of it is left out.
 function usdColumn(values) {
-  const least = Math.min(...values.filter(x => typeof x === "number" && x !== 0).map(Math.abs)), d = least < .01 ? 4 : least < .1 ? 3 : 2;
+  const least = Math.min(...values.filter(x => typeof x === "number" && x !== 0).map(Math.abs)), d = least < .01 ? usdPlaces(least) : least < .1 ? 3 : 2;
   return x => (typeof x !== "number" ? { text: "—" } : { text: "$" + x.toFixed(d), "data-v": x, "data-tip": Number(x.toFixed(d)) === x ? null : "$" + Number(x.toPrecision(12)) });
 }
 

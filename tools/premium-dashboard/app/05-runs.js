@@ -2,7 +2,7 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, answerLine, answerRuns, askText, briefText, calm, cardName, catWhen, clear, code, colon, el, flowerMark,
+/* global $, answerLine, answerRuns, askText, briefText, calm, cardName, catWhen, clear, code, colon, DOS, el, flowerMark,
   fmtInt, GLASS, glassFields, hint, innerWidth, isPicked, isSpot, kindOf, langShort, leadTitle, M, mark, nextSort, openRun,
   openRunId, plainSaid, plateNo, render, renderRail, renderTutorPage, saidBody, saveFile, secs, select, slideRows, sortHead,
   specimen, specimenData, st, studentData, studentSpecimen, syncHash, t, topsOf, tOr, tutorName, usd, views, WALL,
@@ -35,7 +35,7 @@ const noteId = () => "note-" + Date.now().toString(36) + "-" + Math.random().toS
 const afterNotesChange = () => { if (st.view === "runs" && st.dataset) renderRunsOnly(); };
 function exportNotes() {
   const at = new Date().toISOString();
-  saveFile(JSON.stringify(M.notesFile(allNotes(), at), null, 2) + "\n", "observatory-notes-" + at.slice(0, 10) + ".json", "application/json");
+  saveFile(JSON.stringify(M.notesFile(allNotes(), at), null, 2) + "\n", "observatory-notes-" + DOS.localDay(at) + ".json", "application/json");
   window.removeEventListener("beforeunload", askToStay);
 }
 async function importNotes(file) {
@@ -370,7 +370,7 @@ const drawerQuery = () => ((st.view === "runs" || (st.view === "dossier" && st.d
 // spots: places in the text marked already (what the judges quoted).
 const textBox = (text, light, spots = []) => {
   const query = drawerQuery(), { set, nodes } = saidBody(text, { light, marks: [...spots, ...(query && !query.empty ? M.hitRanges(String(text ?? ""), query).map(([a, b]) => ({ a, b, cls: spots.length ? "found" : "" })) : [])] });
-  return el("div", { class: "text" + (set ? " set" : ""), dir: "auto" }, nodes);     // words written from the right keep their own order
+  return Object.assign(el("div", { class: "text" + (set ? " set" : ""), dir: "auto" }, nodes), { said: String(text ?? "") });     // words written from the right keep their own order
 };
 // The conversation as its plant, laid along the line: how many turns it took, how much help each gave, and how it ended.
 // Its sheet reaches a little over the line's two rules (spill). On a narrower sheet the plants come smaller, so the columns after them stay in sight.

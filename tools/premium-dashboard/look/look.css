@@ -714,7 +714,7 @@ html[lang="en"] .room .msg.student > .text, .room .msg.student > .text:lang(en) 
 @supports (-moz-appearance: none) { .set math msub > :nth-child(2) { transform: translateY(.19em); } }
 .set math .boxed { display: inline math; padding: .22em .4em; border: 1px solid currentcolor; } .set math .under { border-bottom: 1px solid currentcolor; } .set math .cancel { background: linear-gradient(to top right, transparent calc(50% - .5px), currentcolor calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)); } .set math .at-left { text-align: left; } .set math .at-right { text-align: right; } .set math .said-lines mtd { padding-inline: .12em; } .set math .said-grid mtd { padding: .16em .5em; }
 .set .said-eq { display: block; overflow-x: auto; overflow-y: hidden; padding: .3em 0 .35em; } .set .said-eq math { margin: 0; text-align: left; width: max-content; font-size: 1.1em; } .set .said-tex { font: 400 .86em/1.5 var(--mono); font-style: normal; }
-.as-said { margin: 0 0 9px; text-align: right; font-size: 15px; } @media (min-width: 1760px) { .as-said { margin-top: -38px; } } .as-said [aria-pressed="true"] { color: var(--accent); }
+.as-said { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 26px; margin: 0 0 9px; font-size: 15px; } @media (min-width: 1760px) { .as-said { margin-top: -38px; } } .as-said [aria-pressed="true"] { color: var(--accent); }
 .room .msg.student > .text.set :is(strong, .said-head) { font-style: inherit; }
 .room .msg.leak { box-shadow: none; }
 .room .msg.leak > .text { color: var(--leaf-ink); }
@@ -868,7 +868,7 @@ html[lang="en"] .cw { grid-template-columns: 5em minmax(0, 1fr); } .cat-idline .
 .cat-spine:focus-visible { outline: none; transform: translateY(-16px); } .cat-spine:focus-visible .cs-label { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cs-label { position: absolute; left: 20.3%; right: 15.3%; bottom: 16.2%; height: max(49.2%, clamp(128px, 6vw, 142px)); display: grid; align-content: space-between; padding: clamp(6px, .62vw, 15px) clamp(8px, .8vw, 19px); overflow: hidden; } .cat-spines :is(.cs-kicker, .cs-meta, .cs-state) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cs-kicker { font-size: 13px; letter-spacing: .03em; text-transform: none; color: var(--ink-2); }
-.cs-id { font: 400 clamp(16px, 1.02vw, 25px)/1.12 var(--display); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: .16em; margin-bottom: -.16em; }   /* room for the tail of a g, or it is cut off */
+.cs-id { font: 400 clamp(16px, 1.02vw, 25px)/1.12 var(--display); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: .07em; margin-bottom: -.07em; }   /* room for the tail of a g, or it is cut off */
 .cs-kicker { display: block; } .cs-meta, .cs-state { font-size: 13.5px; line-height: 1.4; } .cs-foot { display: grid; min-width: 0; } .cs-label { grid-template-columns: minmax(0, 1fr); }
 .cs-kicker, .cs-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The label is white paper, pasted onto the plate of the board; its words are written out. */
@@ -1384,7 +1384,7 @@ table.wb-matrix { width: 100%; } table.wb-matrix th, table.wb-matrix td { font-s
 @media (prefers-reduced-motion: reduce) { .wb-cmd-v { transition: none; } .wb-cmd-v:hover { transform: none; } }
 
 /* ---------- a new evaluation: the form, and the slip that fills in beside it ---------- */
-.ne-three { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 18px 20px; } .ne-three > .rate-fig { min-width: 0; align-content: start; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; } .ne-more > summary { font-size: 15.5px; color: var(--ink-2); } .ne-more[open] > summary { margin-bottom: 12px; } .ne-more .ne-sum-k { margin: 20px 0 10px; }
+.ne-three { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 0 20px; } .ne-three > .rate-fig { min-width: 0; align-content: start; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; } .ne-more > summary { font-size: 15.5px; color: var(--ink-2); } .ne-more[open] > summary { margin-bottom: 12px; } .ne-more .ne-sum-k { margin: 20px 0 10px; }
 details.ne-fixed-box > summary { padding: 14px 0; } details.ne-fixed-box > summary .ne-sub { margin-right: 16px; } details.ne-fixed-box > summary .faint { font-size: 15px; }
 
 .ne-top { gap: 18px; padding-top: clamp(30px, 3.4vw, 64px); } .ne-top .lead { margin-bottom: 8px; }
@@ -1776,7 +1776,7 @@ html.opening .mo-layer { view-transition-name: book; } .opening::view-transition
   .cat-wrap.by-month { margin-left: 0; padding-left: 0; } .cat-mo-line { display: none !important; } .cat-mo { position: static; display: block; width: auto; margin-bottom: 4px; text-align: left; } .cat-side { display: none !important; }
   * { animation: none !important; transition: none !important; }
   .notes, .sec-end, .mast .notes-bar, .search-row, .search, .picks, .toggles, .cat-find, .fsum, .totop, .sp-tag, .tip, .more, .swap, .drop-bar, .leaf-tabs, .btn-quiet:not(.run-link), .cat-recent, .cat-sys-k { display: none !important; }
-  .wb, .wb-plate, .wb-body, .wb-inv-box { display: block; } .wb-plate > * + * { margin-top: 14px; } .wb-plate ~ .wb-plate { break-before: page; } .rates > *, .wb-cmd { break-inside: avoid; } .wb > :not(.sec), .ne > :not(.sec) { padding-inline: 0; }
+  .wb, .wb-plate, .wb-body, .wb-inv-box { display: block; } .wb-plate > * + * { margin-top: 14px; } .rates > *, .wb-cmd { break-inside: avoid; } .wb > :not(.sec), .ne > :not(.sec) { padding-inline: 0; }
   .sec, .desk-main > .sec { padding: 0 0 8mm; border: 0 !important; }
   .plates > .sec:not([hidden]) ~ .sec:not([hidden]) { break-before: page; } .plates > .sec { padding-bottom: 0; }
   /* Space under the last lines of a page could move onto a sheet of its own, an empty one: the last section keeps none, and a plate that follows a dossier's own sections brings its own. */
@@ -1954,12 +1954,12 @@ html[data-view="overview"] .plates > #trends[hidden] ~ #attention, html[data-vie
 .wb-calls-box table.wb-calls { max-width: none; width: 100%; } .wb-share { width: 40%; } td.wb-share { padding-left: clamp(24px, 4vw, 80px) !important; padding-right: 0 !important; } th.wb-share { padding-left: clamp(24px, 4vw, 80px) !important; } .wb-share-line { position: relative; display: block; height: 14px; border-bottom: 1px solid var(--rule-strong); } .wb-share-line i { position: absolute; bottom: -1px; height: 8px; background: repeating-linear-gradient(115deg, var(--accent) 0 1px, transparent 1px 4px); border-bottom: 1px solid var(--ink); } .wb-share-line i.thin { min-width: 3px; background: var(--accent); }
 @media (max-width: 900px) { .wb-share { display: none; } }
 /* The course of the batch: a stretch for each execution, a knot where it stopped. */
-.wb-inv-box { display: grid; gap: 18px; } table.wb-inv { max-width: none; width: 100%; } .wb-course { position: relative; list-style: none; margin: 58px 8px 66px; padding: 0; height: 2px; background: repeating-linear-gradient(90deg, var(--mark-3) 0 3px, transparent 3px 9px) 0 50% / 100% 1px no-repeat; } .wb-course li { position: static; }
+.wb-inv-box { display: grid; gap: 18px; } table.wb-inv { max-width: none; width: 100%; } .wb-course { position: relative; list-style: none; margin: 58px 18px 66px 8px; padding: 0; height: 2px; background: repeating-linear-gradient(90deg, var(--mark-3) 0 3px, transparent 3px 9px) 0 50% / 100% 1px no-repeat; } .wb-course li { position: static; }
 .wb-leg .leg { position: absolute; top: 0; left: var(--from); width: calc(var(--to) - var(--from)); height: 2px; background: var(--ink); } .wb-leg:first-child::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); } .wb-knot { position: absolute; left: var(--to); top: -15px; width: 32px; height: 32px; margin-left: -16px; border: 0; border-radius: 50%; padding: 0; background: none; cursor: pointer; }
 .wb-knot .knot { position: absolute; inset: 9px; border-radius: 50%; border: 1.5px solid var(--ink); background: var(--sheet); transition: transform .2s; } .done .knot { background: var(--ink); } .going .knot { border-style: dotted; } .cut .knot::before, .cut .knot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 1.4px; margin: -.7px 0 0 -3.5px; background: var(--ink); transform: rotate(45deg); } .cut .knot::after { transform: rotate(-45deg); } .wb-knot:is(:hover, [aria-expanded="true"]) .knot { transform: scale(1.3); }
 .wb-knot .said { position: absolute; top: 34px; left: 8px; display: grid; gap: 1px; width: max-content; max-width: 320px; text-align: left; font-size: 14px; line-height: 1.4; color: var(--ink-3); } .wb-knot .said b { font: 400 18px/1.3 var(--display); color: var(--ink); } .up .said { top: auto; bottom: 36px; } .late .said { left: auto; right: 8px; text-align: right; } .wb-rest { color: var(--ink-3); font-size: 14px; } .wb-rest > span { position: absolute; right: 0; bottom: 10px; }
 .wb-inv-box.one table.wb-inv { display: block; } .one table.wb-inv thead { display: none; } .one table.wb-inv :is(caption, tbody) { display: block; } .one table.wb-inv caption { padding: 0 0 6px; text-align: left; } .one table.wb-inv tbody > tr { display: flex; flex-wrap: wrap; gap: 4px 30px; align-items: baseline; border: 0; } .one table.wb-inv tbody > tr > td { border: 0; padding: 4px 0; font-size: 15px; } .one table.wb-inv tbody > tr > td:is(:nth-child(1), :nth-child(n + 3):nth-child(-n + 7), :empty) { display: none; } .one table.wb-inv td[data-k]::before { content: attr(data-k) "\2002"; font: 15px/1.5 var(--font); color: var(--ink-2); }
-@media (max-width: 700px) { .wb-knot .said { max-width: 46vw; } .wb-course { width: calc(100vw - 2 * var(--pad-x) - 18px); } }
+@media (max-width: 700px) { .wb-knot .said { max-width: 46vw; } .wb-course { width: calc(100vw - 2 * var(--pad-x) - 28px); } }
 /* For those who type the commands. */
 .wb-hand { padding-block: 26px; } .wb-hand > details > summary { white-space: normal; max-width: 100%; font: 400 21px/1.4 var(--display); color: var(--ink-2); } .wb-hand > details[open] > summary { margin-bottom: 14px; color: var(--ink); } .wb-hand > details > * + * { margin-top: 18px; }
 /* No plan yet: the lower half of the form's sheet, folded over, with what to do next on it; a plan unfolds from there. */
@@ -2031,7 +2031,7 @@ table.dc-table .dc-go { opacity: 0; transition: opacity .16s; } table.dc-table t
   /* A grid cannot break over two sheets as well as plain blocks; what waits stays the first. */
   #plates:has(> #dossier:not([hidden])) { display: flex !important; flex-direction: column; } #plates:has(> #dossier:not([hidden])) > * { flex: none; } #plates:has(> #dossier:not([hidden])) > #attention { break-before: auto !important; }
   table.dr-table .dr-state::after { display: none; } table.dx-table tbody > tr { transform: none !important; margin-bottom: -18px; } .dr-sheet, .dx-folder { box-shadow: 0 0 0 1px #ccc; } .dx-folder { box-shadow: none; break-inside: avoid; }
-  .scroll-x { overflow: visible; } .agree-block, .dos-plate { display: block; } .agree-block { break-inside: avoid; } .agree-block > * + * { margin-top: 3mm; } .dos-plate > * + * { margin-top: 5mm; } table.wb-matrix .bed-row { --bh: auto; }
+  .scroll-x { overflow: visible; } .agree-block, .dos-plate { display: block; } .agree-block { break-inside: avoid; } .agree-block > * + * { margin-top: 3mm; } .dos-plate > * + * { margin-top: 5mm; }
 }
 @media print { .cat-months, .dos-more-b { display: none !important; } .cat-mo { visibility: visible !important; } .dos-head:not(.slim) .lim-stamp { position: static; width: auto; height: auto; clip-path: none; white-space: normal; } .route { transform: none; box-shadow: 0 0 0 1px #999; break-inside: avoid; } .route::after { display: none; } .leaf-bed ol { grid-template-columns: repeat(8, 1fr); } }
 .inst-unres > h3 { margin-bottom: 14px; }
@@ -2126,3 +2126,28 @@ table.dc-table .dc-go { opacity: 0; transition: opacity .16s; } table.dc-table t
   :focus-visible { outline: 2px solid Highlight !important; outline-offset: 2px; }
   :is([aria-pressed="true"], [aria-selected="true"], [aria-current]:not([aria-current="false"])) { text-decoration: underline 2px !important; text-underline-offset: 5px; }
 }
+
+/* One's own run (cycle 6): what can be done now stands right under a plate's title, and what came of the run before its figures. */
+.wb-run-line.ok { gap: 12px; font-size: 15.5px; } .wb-dossier-box { display: grid; gap: 10px; justify-items: start; margin-bottom: 4px; } .wb-dossier-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.wb-dossier-where { font-size: 15px; color: var(--ink-2); } .wb-dossier-where .mono { color: var(--ink); overflow-wrap: anywhere; } .wb-batch-note { max-width: 86ch; }
+.wb-free { margin: 0; max-width: 62ch; font: 19px/1.6 var(--read); color: var(--ink-2); } .wb-money-all { display: grid; gap: 34px; padding-top: 6px; }
+.ne-pre { max-width: none; } .wb-actions-box { gap: 18px; }
+@media (min-width: 701px) { table.ne-pre-table.dr-table tbody { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 0 56px; border-top: 1px solid var(--rule); }
+  table.ne-pre-table.dr-table tbody > tr { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 13px 0; } table.ne-pre-table.dr-table tbody > tr > th { font-size: 17px; }
+  table.ne-pre-table.dr-table tbody > tr > td.dr-state:last-child { display: block; width: auto; height: auto; padding: 0; border: 0; outline: 0; transform: none; white-space: nowrap; font: 15px/1.5 var(--font); } table.ne-pre-table.dr-table tbody > tr > td.dr-state::after { display: none; } }
+/* TutorEval's plates, in the same order of things: what can be done, what it is about, what it is called. */
+.te-task-table { width: auto; max-width: 100%; } .te-task-table :is(th, td) { padding: 9px 30px 9px 0; text-align: left; vertical-align: baseline; font-size: 14.5px; } .te-task-table thead th { font-weight: 400; color: var(--ink-3); border-bottom: 1px solid var(--rule-strong); } .te-task-table tbody tr + tr td { border-top: 1px solid var(--rule); } .te-task-table .num { text-align: left; }
+.te-bar { height: 3px; max-width: none; margin: 18px 0 6px; box-shadow: none; background: repeating-linear-gradient(90deg, var(--mark-3) 0 3px, transparent 3px 9px) 0 50% / 100% 1px no-repeat; } .te-bar .wb-bar-done { background: var(--ink); transition: width .4s; }
+.te-state-line { margin: 0; max-width: 62ch; font: 17.5px/1.65 var(--read); color: var(--ink-2); } .te-pickers { display: grid; gap: 16px; margin: 0; } .te-lead { margin: 0; }
+@media screen { .wb-plate.wb-now:last-child { min-height: calc(100vh - var(--bar-h)); align-content: start; } } .te-plate input.ne-num { width: 5em; font: 400 22px/1.2 var(--display); font-variant-numeric: lining-nums; } .te-avail { margin: 0; color: var(--ink); }
+@media print {
+  /* A run on paper: its plates follow one another, and only what would be cut in two goes on to the next sheet. What is pressed stays on the screen. */
+  .ne-stage { display: block; } .ne-stage > .ne-sum { position: static; margin: 8mm 0 0; padding: 5mm 6mm; break-inside: avoid; }
+  /* Their frames are drawn a little lower than they begin: at the top of a sheet a line on the very edge is printed at the foot of the one before too. */
+  .ne-stage > .ne-sum, .wb-cmd-v { border: 0; border-top: 3px solid transparent; background: #fff padding-box; box-shadow: inset 0 0 0 1px #ccc; }
+  .plates .wb-plate.wb-plate.wb-plate { break-before: auto; padding: 4.5mm 0 2mm; } .wb-plate > .plate-head { break-inside: avoid; break-after: avoid; } #wb-3, .ne #wb-4, .wb-cmd, .wb-plate > .rates, .wb-matrix-box, .wb-course { break-inside: avoid; }
+  :is(.wb-plate, #x) > .rates.inst-rates:has(> :nth-child(5)) { grid-template-columns: repeat(5, auto); gap: 4mm 5mm; }
+  :is(.wb, .ne) .btn-primary, .wb-more, :is(.wb-manual, .ne-cmd):not([open]), .ne-note:has(> .ne-link) { display: none; }
+}
+@media print { .nursery { --bed-least: 18; --bed-most: 40; } } .to-paper .nursery { --bed-least: 18; --bed-most: 40; } .to-paper .wb-plate { padding-inline: 0; }
+.sp-sheet { display: none; } @media print { .sp-editor > :not(.sp-sheet) { display: none; } .sp-editor { display: block; border: 0; background: none; box-shadow: none; } .sp-sheet { display: block; margin: 0; padding: 0 0 0 3em; font-size: 8.5pt; line-height: 1.5; } .sp-sheet li { white-space: pre-wrap; overflow-wrap: anywhere; break-inside: avoid; } .sp-sheet li::marker { color: #888; } .te-lead:has(> .btn-quiet) { display: none; } }
