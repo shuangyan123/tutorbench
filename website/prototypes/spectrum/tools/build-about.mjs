@@ -337,7 +337,7 @@ function glasses() {
             <ul>${GLASSES.dims.map(([en, zh], d) => `<li${marks[d] === "-" ? "" : ` data-mark="${marks[d]}"`}>${box}${bi(en, zh)}${marks[d] === "-" ? "" : `<span class="sr-only">${marks[d] === "y" ? bi(", met", "，做到了") : bi(", missed", "，没做到")}</span>`}</li>`).join("")}</ul></div>`).join("\n          ")}
           <p class="gl-end" data-gl-end hidden>${bi("Three careful readers, one reply, and they don’t agree. That is why one review is never enough.", "三个人都读得很认真，读的是同一句话，结论却不一样。所以一份评审永远不够。")}</p>
         </div>
-        <p class="gl-foot"><button type="button" data-gl-next>${bi("Next pair", "换一副")}</button><button type="button" data-gl-down>${bi("Put them down", "放下眼镜")}</button><span>${bi("An authored example, not a real review.", "编写的例子，不是真实评审。")}</span></p>
+        <p class="gl-foot"><button type="button" data-gl-next>${bi("Next pair", "换一副")}</button><button type="button" data-gl-down>${bi("Put them down", "放下眼镜")}</button><span>${bi("An authored example, not a real review.", "这是我们编的例子，不是真实评审。")}</span></p>
       </div>`;
 }
 

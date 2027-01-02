@@ -78,7 +78,7 @@ export function formatPublicCount(count: number, unit: keyof typeof COUNT_UNITS,
 
 export function formatAuthoredScenarios(count: number, locale: SiteLocale): string {
   return locale === "zh-CN"
-    ? `浏览 ${count} 个人工编写的教学情境，包含丰富语境、学生档案和公开案例元数据。`
+    ? `浏览 ${count} 个人工编写的教学情境，语境、学生档案和公开元数据都写在里面。`
     : `Browse ${count} authored tutoring scenarios with rich context, learner profiles, and public case metadata.`;
 }
 
@@ -91,7 +91,7 @@ export function formatCurrentDataset(identity: string, locale: SiteLocale): stri
 }
 
 export function formatCanonicalCases(count: number, locale: SiteLocale): string {
-  return locale === "zh-CN" ? `标准产物中的 ${count} 个公开案例` : `${count} public cases in the canonical artifact`;
+  return locale === "zh-CN" ? `数据文件里的 ${count} 个公开案例` : `${count} public cases in the canonical artifact`;
 }
 
 export function formatCoverageDenominator(count: number, overlapping: boolean, locale: SiteLocale): string {
@@ -116,7 +116,7 @@ export function formatCoverageGroups(tasks: number, locales: number, locale: Sit
 
 export function formatCoverageVersion(version: string, schema: number, locale: SiteLocale): string {
   return locale === "zh-CN"
-    ? `维度覆盖统计各类别中至少包含一项评分标准的案例数，类别可重叠。基准 ${version} · 产物 schema ${schema}。数据集增长会重新计算覆盖情况；schema 变更需要显式审查展示版本。`
+    ? `维度这一栏，数的是至少有一条相关评分标准的案例，同一个案例可以算进几栏。基准 ${version} · 产物 schema ${schema}。案例增加，这里会重新计算；文件格式一变，这一页也要重新核对。`
     : `Dimension coverage counts cases with at least one rubric in each category; categories overlap. Benchmark ${version} · artifact schema ${schema}. Dataset growth recalculates coverage; schema changes require an explicit presentation version review.`;
 }
 

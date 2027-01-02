@@ -61,7 +61,7 @@ export function siteFaq(benchmark: FaqBenchmark, locale: SiteLocale): readonly S
       },
       {
         question: "我可以自己运行吗？",
-        answer: "可以。软件以 Apache-2.0 开源。Quickstart 用 4 个固定案例做确定性检查，不需要 API Key。之后可以接入你自己的 Tutor。",
+        answer: "可以。软件以 Apache-2.0 开源。Quickstart 用固定的规则检查 4 个案例，不需要 API 密钥。之后可以接入你自己的 Tutor。",
       },
     ];
   }

@@ -1154,20 +1154,20 @@ test("community page is emitted as static Chinese content under /zh-cn", async (
     );
 
     assert.match(communityHtml, /<html lang="zh-CN" data-ui-locale="zh-CN">/);
-    assert.match(communityHtml, /更强的评测系统/);
-    assert.match(communityHtml, /需要共同完成/);
+    assert.match(communityHtml, /更可靠的评测，/);
+    assert.match(communityHtml, /要大家一起做/);
     assert.match(communityHtml, /参与申请暂未开放/);
     assert.match(communityHtml, /公开报名尚未开放/);
     assert.match(communityHtml, /真实 Community Review/);
     assert.match(communityHtml, /人工校准/);
-    assert.match(communityHtml, /开放申请后预计会询问什么/);
+    assert.match(communityHtml, /开放申请时，我们大概会问什么/);
     assert.match(communityHtml, /用于未来邀请的一个联系邮箱/);
     assert.match(communityHtml, /可选的相关经验概述/);
-    assert.match(communityHtml, /没有申请表、候补名单或评审登录入口/);
+    assert.match(communityHtml, /没有申请表、候补名单，也没有评审登录/);
     assert.match(communityHtml, /Agreement|一致性/);
     assert.match(communityHtml, /data-ui-text="communityHeroTitle"/);
     assert.match(communityHtml, /data-ui-text-en="A stronger evaluation system"/);
-    assert.match(communityHtml, /data-ui-text-zh-cn="更强的评测系统"/);
+    assert.match(communityHtml, /data-ui-text-zh-cn="更可靠的评测，"/);
     assert.match(communityHtml, /href="\/assets\/community\.css"/);
     assert.match(communityHtml, /href="\/zh-cn\/methodology\//);
     assert.match(communityHtml, /data-locale-en-url="\/community\//);
