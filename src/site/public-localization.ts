@@ -85,7 +85,7 @@ export function formatTeachingSituations(count: number, locale: SiteLocale): str
 const EVIDENCE_COPY = {
   rankingsUnavailable: {
     en: "No public model rankings are available in the current public artifact.",
-    "zh-CN": "当前公开产物尚未提供模型排名。",
+    "zh-CN": "现在还没有模型排名。",
   },
   modelNotice: {
     en: "No calibrated public model runs yet.",
@@ -101,7 +101,7 @@ const EVIDENCE_COPY = {
   },
   classroomBoundary: {
     en: "Results reflect performance on structured, authored benchmark cases, not general classroom teaching effectiveness.",
-    "zh-CN": "结果反映模型在结构化、人工编写的基准案例上的表现，不代表一般课堂教学有效性。",
+    "zh-CN": "结果说的是模型在这些编写好的案例上的表现，不代表它在课堂上教得怎么样。",
   },
   profileBoundary: {
     en: "Profiles are evidence records, not rankings.",
@@ -109,7 +109,7 @@ const EVIDENCE_COPY = {
   },
   profileInterpretation: {
     en: "Future model profiles should be interpreted only within matched benchmark versions, dataset cohorts, generation conditions, and evaluation procedures. Teachometry measures observable tutoring behavior in structured authored cases—not long-term learning gains, retention, transfer, student satisfaction, or general classroom teaching effectiveness.",
-    "zh-CN": "未来模型档案只能在基准版本、数据集案例组、生成条件和评测程序相匹配的条件下解读。Teachometry 测量结构化、人工编写案例中的可观察教学行为，不衡量长期学习增益、知识留存、迁移、学生满意度或一般课堂教学有效性。",
+    "zh-CN": "以后读模型档案，要基准版本、案例组、生成条件和评测流程都对得上，才能比较。Teachometry 看的是 AI 在编写好的案例里怎么教，不衡量长期的学习收获、记得多牢、能不能用到别处、学生满不满意，也不衡量一般课堂上的效果。",
   },
   trialAuditPath: {
     en: "Trial records are the audit path from a future result to a case, Tutor response, evaluator evidence, and sanitized metrics.",
@@ -121,7 +121,7 @@ const EVIDENCE_COPY = {
   },
   collectionBoundary: {
     en: "Collection is not publication, calibration, or leaderboard eligibility; frozen evidence can be inspected and replayed offline. The baseline-native-default profile leaves optional temperature, reasoning, and seed controls unconstrained so provider-native behavior is not misrepresented as identical across vendors. tutor:export-cases is the semantic Tutor-visible adapter packet; tutor:export-execution is the canonical benchmark packet used to make model runs comparable. Neither packet includes evaluator-only annotations. The same benchmark does not imply that every provider exposes identical inference knobs.",
-    "zh-CN": "采集不等于发布、校准或取得排行榜资格；冻结证据可以离线检查和重放。baseline-native-default 配置不约束可选的 temperature、reasoning 和 seed 控制项，避免将不同服务提供方的原生行为误称为一致。tutor:export-cases 是 Tutor 可见的语义适配器数据包；tutor:export-execution 是用于使模型运行可比较的标准基准数据包。两者均不包含仅供评估器使用的注释。使用同一基准并不意味着每个服务提供方都提供相同的推理控制项。",
+    "zh-CN": "收集了回复，不等于可以发布、已经校准，或者能上排行榜。冻结的证据可以离线检查和重放。baseline-native-default 不限定 temperature、reasoning 和 seed 这些可选参数，免得把各家的默认行为说成一样。tutor:export-cases 导出的是 Tutor 能看到的内容；tutor:export-execution 导出的是标准请求，用它跑出来的模型才能比较。两者都不含只给评估器看的注释。用同一套基准，不等于每家都提供同样的推理参数。",
   },
 } as const;
 
@@ -142,7 +142,7 @@ export function publicArtifactNotice(
 
 export function formatModelComparison(version: string, fields: readonly string[], locale: SiteLocale): string {
   return locale === "zh-CN"
-    ? "仅在相同基准版本和评测配置下比较模型。数据集 " + version + " 及 " + fields.join("、") + " 等可追踪字段仍是解读语境的一部分。"
+    ? "只有基准版本和评测设置都相同，模型才能放在一起比。读结果时，也要看数据集 " + version + "，以及" + fields.join("、") + "这些能追查来源的字段。"
     : "Compare models only within the same benchmark version and evaluation configuration. Dataset " + version + " and traceability fields such as " + fields.join(", ") + " remain part of the context.";
 }
 

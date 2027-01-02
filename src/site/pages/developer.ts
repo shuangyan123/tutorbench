@@ -66,7 +66,7 @@ function renderRunBotanical(className: string): string {
 
 function renderReleaseChannelBoundary(uiLocale: SiteLocale): string {
   const copy = uiLocale === "zh-CN"
-    ? "当前工作流使用 Node 24 的仓库源码。已发布 npm 0.1.0 要求 Node 22，包含 Quickstart，但没有 Tutor Health CLI 或 API。"
+    ? "这里的步骤都用仓库源码和 Node 24。npm 上已发布的 0.1.0 要用 Node 22：有 Quickstart，没有 Tutor Health 的命令行和 API。"
     : "Current workflows use the Node 24 repository source. Published npm 0.1.0 requires Node 22 and includes Quickstart, but has no Tutor Health CLI or API.";
   const link = uiLocale === "zh-CN" ? "查看发行渠道与 API 边界" : "Check release channels and API boundaries";
   return `<p class="muted" data-release-channel-boundary>${escapeHtml(copy)} <a href="${escapeHtml(docsRepositoryHref("docs/release.md"))}#installation-channels" rel="noreferrer">${escapeHtml(link)}</a></p>`;

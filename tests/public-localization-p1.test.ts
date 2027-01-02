@@ -61,9 +61,9 @@ test("LC-01: realistic scenarios remain authored/synthetic rather than real-worl
   assert.match(en, /support learners in realistic scenarios/u);
   assert.match(en, /realistic scenarios\./u);
   assert.match(zh, /在贴近真实教学的情境中/u);
-  assert.match(zh, /仿真教学情境/u);
+  assert.match(zh, /情境多样，<br>\s*<em[^>]*>贴近真实。/u);
   assert.doesNotMatch(zh, /真实情境|真实课堂情境|真实学生情境/u);
-  assert.match(zh, /人工编写的数据集，而不是教学效果或学习结果/u);
+  assert.match(zh, /覆盖说的是案例有哪些，不是教学效果，也不是学习结果/u);
 });
 
 test("LC-02: first static HTML has a Chinese heading and arbitrary counts stay dynamic", async () => {
@@ -100,19 +100,19 @@ test("LC-03/04: leaderboard boundaries and dynamic comparison context are static
     assert.ok(!zh.includes(source));
   }
   for (const translated of [
-    "当前公开产物尚未提供模型排名。",
+    "现在还没有模型排名。",
     "目前尚无校准后的公开模型运行记录。",
     "校准与验证证据仍不完整。",
     "合成演示和初步模型产物不构成公开排名。",
-    "仅在相同基准版本和评测配置下比较模型。",
-    "不代表一般课堂教学有效性。",
+    "只有基准版本和评测设置都相同，模型才能放在一起比。",
+    "不代表它在课堂上教得怎么样。",
     "不要只看总分。",
     "正确性、诊断能力、引导能力、适应能力、可执行性",
   ]) assert.ok(zh.includes(translated), translated);
   const changed = { ...artifacts, benchmark: { ...artifacts.benchmark, dataset: { ...artifacts.benchmark.dataset, version: "future-version" } } };
   const dynamic = renderLeaderboardPage(changed, "zh-CN").content;
   assert.match(dynamic, /数据集 future-version/u);
-  assert.match(dynamic, /数据集案例组、生成规格 ID、生成规格版本、Prompt 版本/u);
+  assert.match(dynamic, /数据集案例组、生成规格 ID、生成规格版本、提示词版本/u);
 });
 
 test("LC-05: model profiles and placeholder trials retain matched-context and non-ranking boundaries", async () => {
@@ -123,9 +123,9 @@ test("LC-05: model profiles and placeholder trials retain matched-context and no
   assert.match(en, /Future model profiles should be interpreted only within matched benchmark versions/u);
   assert.match(en, /Profiles are evidence records, not rankings/u);
   assert.match(enDetail, /Trial records are the audit path/u);
-  assert.match(zh, /基准版本、数据集案例组、生成条件和评测程序相匹配/u);
+  assert.match(zh, /基准版本、案例组、生成条件和评测流程都对得上，才能比较/u);
   assert.match(zh, /档案是证据记录，不是排名/u);
-  assert.match(zh, /不衡量长期学习增益、知识留存、迁移、学生满意度或一般课堂教学有效性/u);
+  assert.match(zh, /不衡量长期的学习收获、记得多牢、能不能用到别处、学生满不满意，也不衡量一般课堂上的效果/u);
   assert.match(zhDetail, /目前尚无公开模型评测记录/u);
   assert.match(zhDetail, /未来结果追溯到案例、Tutor 回复、评估器证据和已脱敏指标的审计路径/u);
   assert.doesNotMatch(zh + zhDetail, /Future model profiles should|Profiles are evidence records|Trial records are the audit path/u);
@@ -136,12 +136,12 @@ test("LC-06: Advanced evidence boundaries are Chinese while controls and command
   const en = advanced(await html("/run/"));
   const zh = advanced(await html("/zh-cn/run/"));
   assert.match(en, /Collection is not publication, calibration, or leaderboard eligibility/u);
-  assert.match(zh, /采集不等于发布、校准或取得排行榜资格/u);
-  assert.match(zh, /冻结证据可以离线检查和重放/u);
-  assert.match(zh, /不约束可选的 temperature、reasoning 和 seed 控制项/u);
-  assert.match(zh, /Tutor 可见的语义适配器数据包/u);
-  assert.match(zh, /两者均不包含仅供评估器使用的注释/u);
-  assert.match(zh, /不意味着每个服务提供方都提供相同的推理控制项/u);
+  assert.match(zh, /收集了回复，不等于可以发布、已经校准，或者能上排行榜/u);
+  assert.match(zh, /冻结的证据可以离线检查和重放/u);
+  assert.match(zh, /不限定 temperature、reasoning 和 seed 这些可选参数/u);
+  assert.match(zh, /导出的是 Tutor 能看到的内容/u);
+  assert.match(zh, /两者都不含只给评估器看的注释/u);
+  assert.match(zh, /不等于每家都提供同样的推理参数/u);
   assert.doesNotMatch(zh, /Collection is not publication|Neither packet includes evaluator-only/u);
   for (const identity of ["baseline-native-default", "temperature", "reasoning", "seed", "tutor:export-cases", "tutor:export-execution"]) {
     assert.ok(en.includes(identity));
