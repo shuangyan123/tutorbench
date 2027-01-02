@@ -34,7 +34,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
-import { pressOn } from "./browser-press.mjs";
+import { pressOn, RUN_SHOWN } from "./browser-press.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -423,7 +423,7 @@ test("with the helper (joint): Plate IV shows Core's preflight as given and neve
       for (const k of ["size", "money", "issues", "versions", "source"]) await h.click("#ne-rev-" + k);
       await h.click("#ne-confirm");
       await h.click("#wb-5 .wb-start");
-      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.live && st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 400);
+      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.live && st.wb.live.state && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the run's end", 400);
       assert.equal((await calls(h, "POST /api/run")).length, 1, "one start");
       await caughtUp(h, env);
       const compiled = await h.eval("st.sp.compile.ans");

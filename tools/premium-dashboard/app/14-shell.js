@@ -9,7 +9,8 @@
 /* global $, AbortController, calm, catalogueNow, catEntry, chapterName, clear, code, CSS, DEMO, deskLight, deskWaiting,
   DOS, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt, folderLine, GLASS, langName, M, MOTION, NURSERY,
   openDossier, quotaChip, RAIL_KEY, RAIL_QUERIES, railMode, relayout, render, sampleOn, setDeskLight, setView, spineMark,
-  st, svg, systemWord, t, tryDeskLight, turnChapter, WB_TOKEN, WB_VIEWS, wbApi, wbCopy, wbGoOn, workbenchAvailable */
+  st, svg, systemWord, t, tryDeskLight, turnChapter, WB_TOKEN, WB_VIEWS, wbApi, wbCopy, wbGoOn, wbRunChip,
+  workbenchAvailable */
 /* exported BACKS, backUp, barSlip, nameCut, crossMark, keyOfView, railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
 // ---------- the rail ----------
@@ -247,6 +248,8 @@ function renderStatus() {
   // gives way first, then the less serious chips.
   const env = envIssues();
   if (env.length) box.append(el("button", { type: "button", class: "st-chip trouble env", "data-tip": env.join("\n"), onclick: () => openSettings() }, t("statusEnv")));
+  const run = wbRunChip();
+  if (run) box.append(run);
   // A running replay planned at another commit than the checkout's now: said beside it, never acted on.
   const diff = verRunDiff();
   VER.diff = !!diff;
@@ -271,9 +274,11 @@ function renderStatus() {
 }
 // The drawer's bar is one line (look.css) while there is no more to say than the data's name and how many quota
 // reminders there are. So opening the sample or a folder does not push the page down; only the narrowest phones need the second for the reminder.
+// "No data loaded" steps aside on a phone for a run or a fault (look.css).
+const unsaid = src => src.classList.contains("none") && window.getComputedStyle(src).display === "none";
 function barOne() {
   const n = $("source").children;
-  document.documentElement.classList.toggle("bar-one", n.length < 2 || (n.length === 2 && n[1].classList.contains("quota") && window.innerWidth >= 360));
+  document.documentElement.classList.toggle("bar-one", n.length < 2 || (n.length === 2 && unsaid(n[0])) || (n.length === 2 && n[1].classList.contains("quota") && window.innerWidth >= 360));
 }
 // A full bar: the source keeps a few words and the less serious chips step aside whole (never cut, never focusable
 // while unseen); what they say is also at the top of the view. The most serious chip always stays.
@@ -283,6 +288,7 @@ function fitStatus() {
   barOne();
   for (const c of chips) { c.hidden = false; c.removeAttribute("data-say"); }
   src.classList.remove("mark");
+  if (unsaid(src)) { if (box.scrollWidth > box.clientWidth + 1) document.documentElement.classList.remove("bar-one"); return; }
   const full = () => box.scrollWidth > box.clientWidth + 1 || src.clientWidth < 96;
   const quota = chips.find(c => c.classList.contains("quota"));
   const quiet = chips.filter(c => !c.classList.contains("trouble") && !c.classList.contains("stays"));
@@ -879,7 +885,7 @@ function envFacts() {
 }
 function envIssues() {
   const f = envFacts(), out = [];
-  if (f.error) out.push(t("envHelperLost", { c: code(f.error) }));
+  if (f.error) out.push(f.error === "helper_unreachable" ? t("envHelperGone") : t("envHelperLost", { c: code(f.error) }));
   const missing = f.core ? f.core.filter(([, ok]) => !ok).map(([k]) => t("envCoreNo_" + k)) : [];
   if (missing.length) out.push(t("envCoreIssue", { m: missing.join(st.lang === "zh" ? "、" : ", ") }));
   return out;

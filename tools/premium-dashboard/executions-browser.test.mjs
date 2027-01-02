@@ -31,7 +31,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
-import { pressOn } from "./browser-press.mjs";
+import { pressOn, RUN_SHOWN } from "./browser-press.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -130,7 +130,7 @@ async function wbStart(h, saved, { out, batch, repeats }) {
   await h.click("#wb-4 .wb-confirm");
   await h.click("#wb-4 .wb-start");
 }
-const wbEnd = h => h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 800);
+const wbEnd = h => h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete' && " + RUN_SHOWN, "the run's end, as the page shows it", 800);
 async function wbStopAt(h, k) {
   await h.until(n => st.wb.run && st.wb.run.state === "running" && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= n), "a few jobs done", 400, [k]);
   await h.click("#wb-4 .wb-stop");
@@ -492,7 +492,7 @@ test("with the helper (N9-B verified zero): an execution stopped before its firs
       // The stop marker put down after the confirmation (the helper's own request): Core stops before the first job.
       await h.call(async (o, b) => { await wbApi("POST", "/api/stop", { out: o, batch: b }); return true; }, out, batch);
       await h.call(async () => { const e = st.wb.plans[st.wb.plans.length - 1]; await wbLaunch(e, wbFormNow()); return true; });
-      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.run.attribution.status === 'verified'", "the end", 300);
+      await h.until("st.wb.run && st.wb.run.state === 'exited' && st.wb.run.attribution.status === 'verified' && " + RUN_SHOWN, "the end", 300);
       assert.deepEqual(await h.eval("[st.wb.run.attribution.records, st.wb.run.exitCode, !!st.wb.run.invocationId]"), [[], 0, true]);
       await h.until(() => !!document.querySelector("#wb-4 > .wb-inv-box td.wb-attr-verified"), "the row");
       assert.deepEqual((await rows(h)).map(x => x.attr), ["0 · verified"]);

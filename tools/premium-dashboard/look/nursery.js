@@ -68,6 +68,8 @@ const NURSERY = (() => {
     const h = Math.round(w * (spots.some(s => ["open", "wait", "growing", "left"].includes(s.dataset.s)) ? 1.98 : spots.some(s => s.dataset.s === "sown") ? 1.55 : .82));
     const tall = lines(box).map(r => r.some(n => n.querySelector('[data-s="open"], [data-s="wait"], [data-s="growing"], [data-s="left"]')));
     if (b.w !== w || b.h !== h || String(b.tall) !== String(tall)) { b.w = w; b.h = h; b.tall = tall; sizes.set(b.id, [w, h, tall]); spaced(box, w, h); low(box, w, h, tall); }
+    // A name stands at its bed's first row, however many rows the bed has.
+    for (const tr of box.querySelectorAll("tbody tr")) { const th = tr.querySelector("th"), ps = tr.querySelectorAll("td:first-of-type .bp"); if (th && ps.length) { const up = Math.round(ps[ps.length - 1].getBoundingClientRect().bottom - ps[0].getBoundingClientRect().bottom) + "px"; if (th.style.getPropertyValue("--up") !== up) th.style.setProperty("--up", up); } }
     const o = box.getBoundingClientRect(), was = beds.get(b.id), now = window.performance.now(), kept = new Map(), first = !was;
     let late = 0;
     b.at = spots.map((s, i) => {
