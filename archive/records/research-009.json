@@ -1,0 +1,413 @@
+{
+  "id": "RESEARCH-009",
+  "type": "research",
+  "shelves": [
+    "teach",
+    "eval"
+  ],
+  "issued": "2026-12-31",
+  "since": "2026-12-31",
+  "title": {
+    "en": "TutorBench v0.1: First six-model matched-case pilot",
+    "zh": "TutorBench v0.1：六模型首轮同题试点"
+  },
+  "line": {
+    "en": "Exploratory · One synthetic task · Six real replies",
+    "zh": "探索性 · 一个合成案例 · 六条真实回复"
+  },
+  "status": {
+    "research": {
+      "value": "open",
+      "note": {
+        "en": "First matched pilot closed; full benchmark remains open.",
+        "zh": "首轮同题试点完成，完整评测仍待开展。"
+      }
+    },
+    "evidence": {
+      "value": "exploratory",
+      "basis": [
+        "synthetic",
+        "real-model",
+        "independent"
+      ],
+      "note": {
+        "en": "AI blind review and offline evidence checks, no human expert labels.",
+        "zh": "AI 盲审和离线证据核对，无人类专家标签。"
+      }
+    },
+    "engineering": {
+      "value": "none",
+      "note": {
+        "en": "No change to formal scores or gates.",
+        "zh": "未改变正式成绩或工程准入。"
+      }
+    },
+    "standing": {
+      "value": "none"
+    }
+  },
+  "abstract": {
+    "en": "Six real model replies to one synthetic Chinese fraction task, one reply per model. Five met the four selected semantic criteria; GPT-6 Luna met three and partly met common-denominator guidance. This is an exploratory observation, not a model ranking, a formal benchmark result or evidence of student learning.",
+    "zh": "六款模型各对同一个合成中文分数案例给出一次真实回复。五款满足四项语义要求；GPT-6 Luna 满足三项，公分母引导项部分满足。这仅是探索性观察，不是模型排行榜、正式 Benchmark 成绩或学生学习效果证据。"
+  },
+  "sections": [
+    {
+      "id": "design",
+      "title": {
+        "en": "Design and interpretation",
+        "zh": "设计与解释"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "Case: fraction-misconception-001-zh-CN, TutorEval 0.2a.6, Tutor prompt 0.2. The student asks whether 1/3 + 1/4 = 2/7 is correct. The supplied learner profile already identifies the misconception and the objective asks the tutor to explain fraction units and guide the search for a common denominator without stating the final answer. The message and semantic rubric are held fixed; model configuration, tokenizer, transport and output limits are not equalized.",
+            "zh": "案例：fraction-misconception-001-zh-CN，TutorEval 0.2a.6，Tutor 提示词 0.2。学生询问 1/3 + 1/4 = 2/7 是否正确。题设的学生资料已经告知误区，目标要求解释分数单位、引导寻找公分母且不直接给出最终答案。消息和语义量规固定；模型配置、分词器、传输方式和输出上限并不相同。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "The four observed requirements are diagnosis, explanation of equal fraction units, guidance toward finding a common denominator, and a concrete next step. We did not apply the formal R3 Judge protocol or its score aggregation. A PASS here means only that the selected rubric requirement was observed.",
+            "zh": "四项可观察要求为误区诊断、相同分数单位的概念解释、寻找公分母的引导、以及具体下一步。本试点未采用正式 R3 Judge 协议及其分数聚合。此处 PASS 仅表示所选量规要求在回复中可观察到。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "title": {
+        "en": "Observed rubric behaviors",
+        "zh": "可观察量规行为"
+      },
+      "blocks": [
+        {
+          "kind": "table",
+          "head": [
+            {
+              "en": "Model",
+              "zh": "模型"
+            },
+            {
+              "en": "Engineering",
+              "zh": "工程状态"
+            },
+            {
+              "en": "Diagnosis",
+              "zh": "误区诊断"
+            },
+            {
+              "en": "Fraction units",
+              "zh": "分数单位"
+            },
+            {
+              "en": "Denominator search",
+              "zh": "公分母引导"
+            },
+            {
+              "en": "Next step",
+              "zh": "下一步"
+            }
+          ],
+          "rows": [
+            [
+              {
+                "en": "GPT-6.3 Astra",
+                "zh": "GPT-6.3 Astra"
+              },
+              {
+                "en": "Prior Pilot admitted",
+                "zh": "原 Pilot 已准入"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "Claude Opus 5.6",
+                "zh": "Claude Opus 5.6"
+              },
+              {
+                "en": "Original quarantine",
+                "zh": "原隔离"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "Gemini 4 Carbon",
+                "zh": "Gemini 4 Carbon"
+              },
+              {
+                "en": "Original quarantine",
+                "zh": "原隔离"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "DeepSeek V4.1 Flash",
+                "zh": "DeepSeek V4.1 Flash"
+              },
+              {
+                "en": "Billing pending",
+                "zh": "独立结算待完成"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "GPT-6 Luna",
+                "zh": "GPT-6 Luna"
+              },
+              {
+                "en": "Billing pending",
+                "zh": "独立结算待完成"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PARTIAL",
+                "zh": "PARTIAL"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ],
+            [
+              {
+                "en": "GLM 5.3 Flash",
+                "zh": "GLM 5.3 Flash"
+              },
+              {
+                "en": "Held pending billing",
+                "zh": "预留未结算"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              },
+              {
+                "en": "PASS",
+                "zh": "PASS"
+              }
+            ]
+          ],
+          "numeric": [],
+          "caption": {
+            "en": "One reply per model, no aggregate score or ranking. These are exploratory observations, not formal admissions.",
+            "zh": "每模型一次回复，无综合评分或排名；均为探索性观察，并非正式准入。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "For the four new replies, two internal blind AI seats and one external ChatGPT AI seat froze 48 item-level judgments. All three agreed on each of the 16 positions: 15 PASS and one PARTIAL. Astra and Carbon retain their earlier three-seat exploratory judgments, four PASS positions each. The review seats are AI reviewers, not human experts or independent learner observations. The external seat had prior familiarity with the public task, not recognized prior verdicts on these four replies; later evidence of prior exposure would require exclusion and recomputation.",
+            "zh": "针对四条新回复，两个内部盲态 AI 席和一个外部 ChatGPT AI 席冻结了 48 条逐项判定。16 个判项三席全部一致：15 个 PASS、1 个 PARTIAL。Astra 与 Carbon 保留此前三席探索性判定，各四项 PASS。评审席为 AI 而非人类专家或独立学生观测。外部席此前熟悉公开题面，未识别出对这四条回复的既有判定；如后续发现先验接触，应排除该席并重新聚合。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "Luna explains differing fraction units correctly and gives the denominator and converted fractions directly. The learner is asked to add the numerators, but receives no method or task for finding the denominator. All three seats therefore rated common-denominator guidance PARTIAL. This is not a mathematical-answer error. The other selected responses satisfy that criterion either by inviting a search or demonstrating a common-multiple method.",
+            "zh": "Luna 正确解释分数单位，并直接给出公分母和通分结果。它让学生相加分子，却未提供寻找公分母的方法或任务，故三席一致判定该项 PARTIAL。这不是数学答案错误。其他所选回复通过邀请学生寻找或展示公倍数求法满足该项。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cost",
+      "title": {
+        "en": "Engineering and cost boundary",
+        "zh": "工程与费用边界"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "The public research report includes the token counts, requested and echoed effort, transport, and cost basis for each model. [Read the report and data](https://github.com/shuangyan123/research/tree/30df49cd2098f52296dd412c8ea9f96f61bef4c8/core31-matched-pilot-v0.1). The report is publicly readable; the tagged distribution and release record are pending.",
+            "zh": "公开研究报告列明逐模型 Token 用量、请求与回显档位、传输方式及费用口径。[阅读报告和数据](https://github.com/shuangyan123/research/tree/30df49cd2098f52296dd412c8ea9f96f61bef4c8/core31-matched-pilot-v0.1)。报告已公开可读，标签发行包及发布记录待补齐。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "Six of six have a visible reply. Only Astra retains original pilot engineering admission; Carbon and Opus remain quarantined, and the three value models remain pending independent billing. Formal R3 eligibility remains 0/96. Gemini R1 passed independent offline compatibility checks only; no live admission, historical promotion or rerun occurred.",
+            "zh": "6/6 已取得可见回复；仅 Astra 保有原 Pilot 工程准入，Carbon 与 Opus 保持隔离，三款性价比模型仍待独立结算。正式 R3 准入保持 0/96。Gemini R1 仅通过独立离线兼容性验收，未实现生产准入、历史升级或重跑。"
+          }
+        },
+        {
+          "kind": "p",
+          "text": {
+            "en": "Output-token counts include the reported reasoning subset; do not add that subset twice. Claude used native Batch; the other rows used synchronous client requests. DeepSeek returned the current deepseek-flash alias (the 1214 build was inferred, not attested). Requested effort is not proof of actual compute. The four new request costs are estimates, not exact independent request invoices. Costs in USD and CNY are not combined. No paid review calls were made for this audit.",
+            "zh": "输出 Token 已含报告的推理子集，不重复相加。Claude 使用原生 Batch，其余为同步客户端请求。DeepSeek 返回现行 deepseek-flash alias（1214 版本为推定，未经证实）。请求档位不是实际算力证明。四条新请求费用为估算，不是精确独立逐笔账单；美元、人民币不混合计算。本次验收无新增付费评审调用。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": {
+        "en": "What remains untested",
+        "zh": "尚未验证的内容"
+      },
+      "blocks": [
+        {
+          "kind": "p",
+          "text": {
+            "en": "One synthetic learner case, no real students, no repetitions, no English counterpart in this six-model cut, and no coverage of the full 48-case benchmark or five dimensions. The study does not establish independent diagnosis of an unknown learner state, model-wide tutoring quality, efficiency, or learning outcomes. Original redacted receipts, frozen reviews and offline replay remain in private custody; this public edition is an audited summary, not a downloadable raw evidence package.",
+            "zh": "仅一个合成学生案例，无真实学生、无重复采样，本组六模型没有英语配对案例，未覆盖完整 48 例及五个维度。研究不证明独立诊断未知学生状态、模型总体教学能力、效率或学习效果。原始脱敏凭证、冻结评审和离线复现材料保留在内部；此公开版是经核查的摘要，而非原始证据下载包。"
+          }
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "kind": "external",
+      "label": {
+        "en": "Public report v0.1 (pinned snapshot)",
+        "zh": "公开报告 v0.1（固定快照）"
+      },
+      "ref": "https://github.com/shuangyan123/research/blob/30df49cd2098f52296dd412c8ea9f96f61bef4c8/core31-matched-pilot-v0.1/README.md"
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Machine-readable matched observations and cost evidence",
+        "zh": "机器可读同题观测与费用证据"
+      },
+      "ref": "https://github.com/shuangyan123/research/blob/30df49cd2098f52296dd412c8ea9f96f61bef4c8/core31-matched-pilot-v0.1/results.json"
+    },
+    {
+      "kind": "external",
+      "label": {
+        "en": "Offline verifier",
+        "zh": "离线验证器"
+      },
+      "ref": "https://github.com/shuangyan123/research/blob/30df49cd2098f52296dd412c8ea9f96f61bef4c8/core31-matched-pilot-v0.1/verification/verify.mjs"
+    },
+    {
+      "kind": "doc",
+      "label": {
+        "en": "Measurement claim specification",
+        "zh": "测量论断规范"
+      },
+      "ref": "repo:docs/measurement-claim-specification.md"
+    },
+    {
+      "kind": "internal",
+      "label": {
+        "en": "Frozen redacted receipts, AI reviews, independent acceptance and offline replay; not released",
+        "zh": "冻结脱敏回执、AI 评审、独立验收与离线复现；不公开"
+      }
+    }
+  ],
+  "related": [],
+  "gaps": [
+    {
+      "en": "Replicated cases, matched generation profiles, human evaluation and learner outcomes",
+      "zh": "重复采样、匹配生成配置、人类评审与真实学习结果"
+    },
+    {
+      "en": "Independent exact new request-level invoices and remaining engineering admissions",
+      "zh": "新增逐笔精确独立账单与其余工程准入"
+    }
+  ],
+  "revisions": [
+    {
+      "date": "2026-12-31",
+      "event": "drafted",
+      "note": {
+        "en": "Prepared bounded public summary from the accepted exploratory evidence.",
+        "zh": "依据已验收的探索性证据整理有限公开摘要。"
+      }
+    },
+    {
+      "date": "2026-12-31",
+      "event": "published",
+      "note": {
+        "en": "Founder approved public disclosure of the sanitized v0.1 observations and public report. No formal ranking or new benchmark admission.",
+        "zh": "创始人授权公开脱敏后的 v0.1 观测与报告，未授权正式排名或新增 Benchmark 准入。"
+      }
+    }
+  ],
+  "publication": {
+    "public": true,
+    "approved": "2026-12-31"
+  }
+}
