@@ -24,8 +24,8 @@
 // Nothing is uploaded.
 "use strict";
 /* global CAT:writable, DOS, M, WB_TOKEN, announce, catEntry, fetch, dossierLimits, dossierWarnings, el, fmtInt, goChapter, isEval, openRun,
-  plate, render, renderRunsOnly, saveFile, saveZip, st, t, wbOutOf, AbortController, structuredClone, gloss */
-/* exported caseToggle, contextPlate, evidencePlate, evState, isPicked, rcRevoke */
+  plate, render, renderRunsOnly, saveFile, saveZip, st, t, wbOutOf, AbortController, structuredClone, gloss, $, openRunId */
+/* exported PICKS_KEY, picksElsewhere, caseToggle, contextPlate, evidencePlate, evState, isPicked, rcRevoke */
 
 const EV = globalThis.ObservatoryEvidence;
 
@@ -33,7 +33,7 @@ const EV = globalThis.ObservatoryEvidence;
 // Kept in this browser (localStorage) by batch, each with when it was picked; nothing picks a conversation but a person.
 // A pick is not a confirmation: confirmations live only in this tab (evState) and only for the picks of the moment.
 const PICKS_KEY = "premium-dashboard-case-picks";
-let picksMem = null;
+let picksMem = null, picksSaved = true;
 function casePicks() {
   if (picksMem) return picksMem;
   picksMem = {};
@@ -49,16 +49,30 @@ function casePicks() {
   return picksMem;
 }
 function storePicks() {
-  try { localStorage.setItem(PICKS_KEY, JSON.stringify({ schema: 1, picks: casePicks() })); } catch { /* storage unavailable: picks last as long as the tab */ }
+  try { localStorage.setItem(PICKS_KEY, JSON.stringify({ schema: 1, picks: casePicks() })); picksSaved = true; } catch { picksSaved = false; /* storage unavailable: picks last as long as the tab */ }
+}
+// Picked or put back in another window of this browser: the pack on screen is of the picks before, so it is built again.
+function picksElsewhere() {
+  if (!picksSaved) return;
+  picksMem = null; evRevoke(); picksChanged();
+  const b = $("case-toggle"), r = b && st.dataset.runs.find(x => x.runId === openRunId);
+  if (r) b.replaceWith(caseToggle(r));
 }
 const picksOf = batchId => casePicks()[batchId] || [];
 const isPicked = (batchId, runId) => picksOf(batchId).some(p => p.runId === runId);
 function togglePick(batchId, runId) {
+  if (picksSaved) picksMem = null;     // as the browser keeps them now: another window may have changed them
   const all = casePicks(), list = picksOf(batchId);
   all[batchId] = isPicked(batchId, runId) ? list.filter(p => p.runId !== runId) : [...list, { runId, at: new Date().toISOString() }];
   if (!all[batchId].length) delete all[batchId];
   storePicks();
   evRevoke();
+}
+// The list behind the drawer marks the picked conversations; chapter VII behind it lists them and builds its pack
+// again, so what it would save is never the pack of the picks before.
+function picksChanged() {
+  if (st.view === "runs" || (st.view === "dossier" && st.dossier && st.dossier.ch === "evidence")) renderRunsOnly();
+  else if (st.view === "dossier" && st.dossier && st.dossier.ch === "export") render();
 }
 // The drawer's button: picks the conversation on screen for its batch's case pack, or puts it back.
 function caseToggle(r) {
@@ -70,10 +84,7 @@ function caseToggle(r) {
       ev.currentTarget.setAttribute("aria-pressed", on ? "true" : "false");
       ev.currentTarget.textContent = label(on);
       announce(t(on ? "casePickedSaid" : "caseUnpickedSaid", { n: picksOf(r.batchId).length }));
-      // The list behind the drawer marks the picked conversations; chapter VII behind it lists them and builds its pack
-      // again, so what it would save is never the pack of the picks before.
-      if (st.view === "runs" || (st.view === "dossier" && st.dossier && st.dossier.ch === "evidence")) renderRunsOnly();
-      else if (st.view === "dossier" && st.dossier && st.dossier.ch === "export") render();
+      picksChanged();
     } }, label(isPicked(r.batchId, r.runId)));
 }
 

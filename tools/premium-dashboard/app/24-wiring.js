@@ -3,7 +3,7 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, DEMO, M, MOTION, VIEWS, WB_TOKEN, closeDrawer, deskHour, entriesToFiles, initialHash, loadFiles, loadSample, neApplyHash, openRun, openRunId,
-  otherLanguagePath, readAddress, readOnAt, readingAt, render, slip, spDropFile, spOwnsDrop, st, syncHash, t, tip, workbenchConnect */
+  otherLanguagePath, readAddress, readOnAt, readingAt, render, slip, spDropFile, spOwnsDrop, st, syncHash, t, tip, workbenchConnect, GLASS, markSeen, NOTES_KEY, notesElsewhere, PICKS_KEY, picksElsewhere, SEEN */
 
 // ---------- wiring ----------
 $("pick-folder").addEventListener("change", e => {
@@ -81,6 +81,18 @@ document.addEventListener("drop", async e => {
     else if (files.length) await loadFiles(files, files[0].name);
   } finally { const at = await down; MOTION.clearDesk(at); }
 });
+
+// Two windows on the same data: what is written in one is read again in the other, so neither writes over it.
+window.addEventListener("storage", e => {
+  if (!st.dataset) return;
+  if (e.key === NOTES_KEY) notesElsewhere();
+  else if (e.key === PICKS_KEY) picksElsewhere();
+  else if (e.key === SEEN.KEY) { SEEN.again(); if (st.view === "desk") render(); else markSeen(); }
+});
+// A note still under the pen when the page is closed is kept with what is written so far.
+window.addEventListener("pagehide", () => { const n = document.activeElement; if (n && n.matches(".note-line")) n.blur(); });
+
+GLASS.onLost(() => { if (st.dataset) render(); });
 
 // Every copy of the page starts with nothing loaded, on the ways in (or, served by the local helper, on the workbench,
 // which then connects); the synthetic sample is one click away and is fetched only then. The website's copy draws

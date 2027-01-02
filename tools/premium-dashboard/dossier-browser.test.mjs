@@ -903,6 +903,39 @@ test("paper is used well: the overview on four sheets, a dozen and more conversa
   }
 });
 
+// The rows were once laid out for one width when the sheets were counted and for another when they were printed: with a case
+// open the last sheet, two cases on it, was left out.
+test("Compare on paper: a plate to a sheet, none left out, and an open case keeps its two conversations side by side", async () => {
+  for (const lang of ["en", "zh"]) {
+    await withPage({ lang }, async h => {
+      await h.sample();
+      await h.page.call(() => {
+        const rows = () => [...document.querySelectorAll("#compare .glass .field")].filter(f => f.clientWidth).map(f => f.style.getPropertyValue("--fh"));
+        window.addEventListener("beforeprint", () => { globalThis.counted = rows(); });
+        window.matchMedia("print").addEventListener("change", e => {
+          if (!e.matches) return;
+          globalThis.printed = rows();
+          const box = q => { const n = document.querySelector("#compare .lanes > " + q); return n ? n.getBoundingClientRect() : null; }, a = box(".lane.a.lane-line"), b = box(".lane.b.lane-line");
+          globalThis.beside = a && b ? a.right <= b.left + 1 && Math.abs(a.top - b.top) < 1 : null;
+        });
+        return true;
+      });
+      await h.eval("setView('compare'); true"); await h.page.drawn(); await sleep(400);
+      for (const open of [false, true]) {
+        if (open) { await h.eval("document.querySelectorAll('#compare .cell-pick')[1].click(); true"); await sleep(400); }
+        for (const [paper, paperWidth, paperHeight] of [["A4", 8.27, 11.69], ["Letter", 8.5, 11]]) {
+          const sheets = sheetText(Buffer.from((await h.page.send("Page.printToPDF", { paperWidth, paperHeight, printBackground: true })).data, "base64")), at = `${lang} ${paper}${open ? ", a case open" : ""}`;
+          const [counted, printed, beside] = await h.page.call(() => [globalThis.counted, globalThis.printed, globalThis.beside]);
+          assert.ok(counted.length > 8, at);
+          assert.deepEqual(printed, counted, `${at}: the rows printed are the rows the sheets were counted for`);
+          assert.ok(sheets.length <= (open ? 6 : 4) && sheets.every(n => n > 8), `${at}: text on each sheet ${sheets.join(", ")}`);
+          assert.equal(beside, open ? true : null, at);
+        }
+      }
+    });
+  }
+});
+
 test("the catalogue as a shelf: one back for each evaluation, a card for the one pointed at, the arrows go along it, a press opens it", async () => {
   await withPage({}, async h => {
     await h.sample();
