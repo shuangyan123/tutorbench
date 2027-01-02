@@ -837,7 +837,7 @@ function contentsPage() {
           <span class="jx-pic"><img data-cover src="../assets/journal/${c.img}" srcset="../assets/journal/${thumb(c.img)} 440w, ${coverSet("../", c.img)}" sizes="${sizes}" alt="" width="900" height="1100" style="object-position:50% ${FOCUS[c.img] ?? 50}%"${first ? ' fetchpriority="high"' : ' loading="lazy" decoding="async"'}></span>
           <span class="jx-copy">
             <span class="jx-when"><time datetime="${DATE_ISO[q.publishedDate]}">${biE(q.publishedDate)}</time>${bi(`, ${rt.en} min`, `，${rt.zh} 分钟`)}</span>
-            <span class="jx-title">${biE(q.title)}</span>
+            <span class="jx-title${q.title.startsWith("“") ? " in-quotes" : ""}">${biE(q.title)}</span>
             <span class="jx-ex">${biE(q.excerpt)}</span>${first ? opening(q) : ""}
           </span>
         </a>

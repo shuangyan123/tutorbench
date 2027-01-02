@@ -585,7 +585,7 @@ export function essayListData(html: string, head: string, zh: boolean): string |
   const canonical = /<link rel="canonical" href="([^"]+)">/u.exec(head)?.[1];
   if (canonical === undefined) return undefined;
   const entries = [...html.matchAll(/<li class="jx-entry[^>]*>\s*<a href="([^"]+)">([\s\S]*?)<\/li>/gu)].map((entry) => {
-    const title = /<span class="jx-title"><span class="en">([\s\S]*?)<\/span><span class="zh"[^>]*>([\s\S]*?)<\/span><\/span>/u.exec(entry[2] ?? "")?.[zh ? 2 : 1];
+    const title = /<span class="jx-title[^"]*"><span class="en">([\s\S]*?)<\/span><span class="zh"[^>]*>([\s\S]*?)<\/span><\/span>/u.exec(entry[2] ?? "")?.[zh ? 2 : 1];
     if (title === undefined) throw new Error(`The essays page lists ${entry[1]} without a title.`);
     return { name: plainText(title), url: new URL((entry[1] ?? "").replace(/index\.html$/u, ""), canonical).href };
   });
@@ -905,6 +905,59 @@ function closeOf(html: string, tag: string, from: number): number {
 export function closeChineseStops(html: string): string {
   return html.replace(/([。？！](?:<\/(?:span|em|b|strong|i|a)>)+)[ \t]+(?=<(?:span|em|b|strong|i|a)\b)/gu, "$1");
 }
+/** Where one part of a sentence ends inside a title, and another begins. */
+const ZH_PART_END = /(?<=[，；：。？！][”’」』）]?)(?![”’」』），；：。？！\s]|$)/u;
+/** The longest part that is held together, in Chinese characters: about a phone's line of title type. */
+const ZH_PART = 14;
+/** How long a text runs, in Chinese characters: a Latin letter is about half of one. */
+const zhLength = (text: string): number => [...text].reduce((sum, character) => sum + (/[\p{Script=Han}，；：。？！、]/u.test(character) ? 1 : 0.55), 0);
+/**
+ * A title of two or three parts breaks where the parts meet. Browsers even out a title's lines each in their own way, and
+ * Safari does it at the cost of the sentence: 「所有／档案，一页看完。」. Each part is therefore marked (<zh-part>), and
+ * spectrum.css makes it a box of its own there: it goes to the next line whole, and breaks inside only where it is longer
+ * than the line.
+ */
+export function partsOfTitle(html: string): string {
+  if (html.includes("<br") || html.includes("<zh-part>")) return html;
+  // the title's own text and the elements directly in it, each whole
+  const tokens: { readonly html: string; readonly text: boolean }[] = [];
+  for (let at = 0; at < html.length;) {
+    const tag = /^<([a-z][a-z0-9-]*)\b[^>]*>/iu.exec(html.slice(at));
+    let end: number;
+    if (tag === null) {
+      const next = html.indexOf("<", at + 1);
+      end = next === -1 ? html.length : next;
+    } else {
+      const open = tag[0], name = tag[1] ?? "";
+      const inner = VOID_ELEMENTS.has(name.toLowerCase()) || open.endsWith("/>") ? -1 : closeOf(html, name, at + open.length);
+      end = inner === -1 ? at + open.length : html.indexOf(">", inner) + 1;
+    }
+    tokens.push({ html: html.slice(at, end), text: tag === null });
+    at = end;
+  }
+  const parts: string[] = [""];
+  for (const token of tokens) {
+    // what follows a part's end in the next piece starts a part of its own
+    if (/[，；：。？！][”’」』）]?$/u.test(plain(parts.at(-1) ?? "")) && plain(token.html).trim() !== "") parts.push("");
+    const [first = "", ...more] = token.text ? token.html.split(ZH_PART_END) : [token.html];
+    parts[parts.length - 1] += first;
+    parts.push(...more);
+  }
+  if (parts.length === 1) {
+    // a title in an element of its own, alone or after its number
+    if (tokens.some((token) => token.text && token.html.trim() !== "")) return html;
+    return tokens.map((token) => token.html.replace(/^(<(?:span|em|a|strong)\b[^>]*>)([\s\S]*)(<\/[a-z]+>)$/iu, (_all, open: string, inner: string, close: string) => `${open}${partsOfTitle(inner)}${close}`)).join("");
+  }
+  const long = parts.map((part) => zhLength(plain(part).trim()));
+  if (parts.length > 3 || long.some((length) => length < 4)) return html;
+  // of three parts only the short ones are held: a long one in the middle fills the lines on both sides of it
+  const most = parts.length === 2 ? ZH_PART : ZH_PART - 4;
+  return parts.map((part, at) => (long[at] ?? 0) > most ? part : `<zh-part>${part.replace(/^(?:<wbr>)+|(?:<wbr>)+$/gu, "")}</zh-part>`).join("");
+}
+/** The words of a piece of markup. */
+function plain(html: string): string {
+  return html.split(/<[^>]*>/u).join("");
+}
 export function breakChineseTitles(html: string): string {
   let out = "";
   let kept = 0;
@@ -917,8 +970,9 @@ export function breakChineseTitles(html: string): string {
     // a title whose breaks were marked by hand keeps them
     if (end === -1 || html.slice(start, end).includes("<wbr>")) continue;
     out += html.slice(kept, start);
-    out += html.slice(start, end).replace(/(<(?:svg|code|script)\b[\s\S]*?<\/(?:svg|code|script)>)|(<[^>]*>)|([^<]+)/giu, (piece, _skip, _tag, text: string | undefined) =>
+    const phrased = html.slice(start, end).replace(/(<(?:svg|code|script)\b[\s\S]*?<\/(?:svg|code|script)>)|(<[^>]*>)|([^<]+)/giu, (piece, _skip, _tag, text: string | undefined) =>
       text === undefined ? piece : phrasesToTheEnd(text).join("<wbr>"));
+    out += /^h[1-4]$/iu.test(tag) || /[\s"](?:t|jx-title|essay-title)[\s"]/u.test(attributes) ? partsOfTitle(phrased) : phrased;
     kept = end;
   }
   return out + html.slice(kept);
