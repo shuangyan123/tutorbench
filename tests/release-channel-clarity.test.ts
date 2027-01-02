@@ -27,7 +27,7 @@ test("Chinese installation entry preserves the same release distinction", async 
   const artifacts = buildPublicBenchmarkArtifacts(await loadTutorEvalDataset(TUTOR_EVAL_DATASET_ID));
   for (const render of [renderRunPage, renderDocsPage]) {
     const html = renderPage(render(artifacts, "zh-CN"), { locale: "zh-CN" });
-    assert.match(html, /已发布 npm 0\.1\.0 要求 Node 22，包含 Quickstart，但没有 Tutor Health CLI 或 API/);
+    assert.match(html, /npm 上已发布的 0\.1\.0 要用 Node 22：有 Quickstart，没有 Tutor Health 的命令行和 API/);
     assert.match(html, /已发布 0\.1\.0 · Node 22/);
     assert.match(html, /仓库 main · Node 24/);
     assert.doesNotMatch(html, /Historical CLI with Quickstart|Check release channels and API boundaries/);

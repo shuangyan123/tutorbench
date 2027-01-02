@@ -77,7 +77,7 @@ function table() {
           <tbody role="rowgroup"><tr role="row">${[...lead, ...five, ...last].map(td).join("")}</tr></tbody>
         </table>
       </div>
-      <p class="rs-swipe"><span data-swipe-hint>${biE("Swipe sideways to see every column.", "可横向滑动查看全部列。")}</span></p>
+      <p class="rs-swipe"><span data-swipe-hint>${biE("Swipe sideways to see every column.", "左右滑动，可以看到全部几列。")}</span></p>
       <dl class="rs-more">${more.map(([k, list, tail]) => `<div><dt>${k}</dt><dd>${joined(list, tail)}</dd></div>`).join("")}<div><dt>${bi("On which cases", "用的哪些案例")}</dt><dd><code>${esc(COHORT)}</code>${bi(`, benchmark version ${esc(benchmark.benchmarkVersion)}.`, `，基准版本 ${esc(benchmark.benchmarkVersion)}。`)}</dd></div></dl>`;
 }
 
@@ -105,7 +105,7 @@ function road() {
 
 /** the slip under the envelope: only what is still missing */
 function slip() {
-  const say = { "Community Review infrastructure": ["Open the review to outside reviewers.", "向外部评审开放评审。"], "Human calibration": ["Have people judge the same replies.", "请真人来评同样的回复。"],
+  const say = { "Community Review infrastructure": ["Open the review to outside reviewers.", "把评审开放给外面的人。"], "Human calibration": ["Have people judge the same replies.", "请真人来评同样的回复。"],
     "Judge-vs-human validation": ["Check the model judge against those people.", "拿模型评审和真人的判断对一遍。"], "Statistical validation": ["Work out how far the numbers can be trusted.", "算清楚这些数字可信到什么程度。"] };
   return `<ol>${OPEN.map(([t]) => { if (!say[t]) throw new Error(`results: the slip has no words for ${t}`); return `<li>${bi(...say[t])}</li>`; }).join("")}</ol>`;
 }

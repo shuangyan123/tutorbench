@@ -80,11 +80,11 @@ test("LC-37–41: complete natural copy preserves fail-closed, human availabilit
     const run = await read("/run/");
     assert.ok(run.includes("证据不可用时，系统应停止评分并明确报告证据缺失（fail closed），而不是静默生成一个看似有效的分数。"));
     assert.ok((await read("/run/", "en")).includes("When evidence is unavailable, the system should fail closed rather than silently invent a valid score."));
-    assert.ok(run.includes("所需证据不可用时不报告分数"));
+    assert.ok(run.includes("该有的证据缺了，就不给分数"));
     const community = await read("/community/");
-    assert.ok(community.includes("以及大致可参与的时间范围。"));
+    assert.ok(community.includes("大概什么时候有空。"));
     assert.ok(community.includes(">可参与时间档位</span>"));
-    assert.ok(community.includes("当前尚未开放申请。本节说明未来的申请数据约定，不是申请表。"));
+    assert.ok(community.includes("现在还没有开放申请。这里写的是将来会问什么，不是申请表。"));
     assert.doesNotMatch(community, /<(?:form|input|textarea)\b/u);
     const methodology = await read("/methodology/");
     assert.ok(methodology.includes("结构清晰，便于复现。"));
@@ -101,7 +101,7 @@ test("LC-42: public terminology is normalized while formal names, CLI and raw fi
     "/models/": ["数据集案例组", "模型登记目录", "服务提供方", "校准后的公开模型运行记录"],
     "/models/[modelId]/": ["证据档案", "模型评测记录", "案例组", "目前尚无校准后的公开模型运行记录。"],
     "/run/": ["以发现项为先", "Release Gate、发现项与回归目标", "服务提供方", "透明评测", "Tutor Health", "TutorTurnInput"],
-    "/community/": ["Community Review", "参考真值", "评分标准", "Human Reference"],
+    "/community/": ["Community Review", "标准答案", "评分标准", "Human Reference"],
     "/methodology/": ["Semantic Judge", "评分标准", "参考真值"],
     "/data/cases/": ["案例"],
     "/data/trials/": ["评测记录", "id、modelId、caseId 和 runIndex"],
