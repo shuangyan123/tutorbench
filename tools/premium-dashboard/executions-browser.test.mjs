@@ -130,7 +130,9 @@ async function wbStart(h, saved, { out, batch, repeats }) {
   await h.click("#wb-4 .wb-confirm");
   await h.click("#wb-4 .wb-start");
 }
-const wbEnd = h => h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 800);
+// The end as the page shows it: it learns that the run has ended, reads the rest of the progress file and the stop marker, and
+// only then draws its table anew. On a slow machine there is time to read the table in between, with the run still going in it.
+const wbEnd = h => h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete' && !document.querySelector('#wb-4 .wb-attr-running')", "the run's end, as the page shows it", 800);
 async function wbStopAt(h, k) {
   await h.until(n => st.wb.run && st.wb.run.state === "running" && !!(st.wb.live.state && st.wb.live.state.latest && st.wb.live.state.latest.jobsDone >= n), "a few jobs done", 400, [k]);
   await h.click("#wb-4 .wb-stop");
