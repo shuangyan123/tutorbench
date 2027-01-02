@@ -49,7 +49,7 @@
 .stop:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 2px; }
 .who-lead { margin: clamp(26px, 3vw, 48px) 0 clamp(16px, 1.6vw, 26px); font: 400 var(--d1)/1.5 var(--f-text); color: var(--ink); max-width: 44em; text-wrap: pretty; }
 .who { grid-template-rows: auto 1fr; }
-.who-col { grid-row: span 2; display: grid; grid-template-rows: subgrid; border-top: var(--rule-3); padding-top: 14px; }
+.who-col { grid-row: span 2; display: grid; grid-template-rows: subgrid; align-content: start; border-top: var(--rule-3); padding-top: 14px; }   /* start: a browser without subgrid keeps the list under its heading */
 .who-col[data-on] { border-top-color: var(--ink); }
 .who-col h3 { font: 400 15px/1.45 var(--f-ui); color: var(--ink-3); padding-bottom: 12px; }
 .who-col h3 b { font: 400 34px/1 "Instrument Serif", "Instrument Serif Fallback", serif; margin-right: .15em; color: var(--ink-2); }

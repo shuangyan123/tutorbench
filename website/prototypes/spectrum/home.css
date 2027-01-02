@@ -256,8 +256,9 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
   .pick:hover > span { text-decoration-color: currentColor; }
 }
 .duo-tutor:has(input:checked) .says .pick:not(:has(:checked)) > span { color: rgba(14, 15, 20, .55); text-decoration-color: transparent; }
-.pick:has(:checked) > span { background-size: 100% .42em; text-decoration-color: transparent; }
+.pick > :checked ~ span { background-size: 100% .42em; text-decoration-color: transparent; }
 .pick:has(:focus-visible) { outline: 2px solid var(--c3); outline-offset: 4px; }
+@supports not selector(:has(*)) { .pick:focus-within { outline: 2px solid var(--c3); outline-offset: 4px; } }
 .ask { display: grid; gap: 10px; padding-top: 16px; border-top: var(--rule-3); font: 400 18px/1.5 var(--f-text); color: var(--ink-2); }
 :root[data-lang="zh"] .ask { font-size: 16px; line-height: 1.8; }
 .ask-q { color: var(--ink); font-style: italic; }
@@ -313,8 +314,8 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
 .proof-tutor .proof-text { font-size: var(--d1); }
 .proof-tutor .proof-text.zh { font-size: clamp(18px, 1.45vw, 21px); }
 .proof-tutor { padding-left: 18px; border-left: 2px solid var(--ink); }
-/* what is not being read steps back, but can still be read (3:1 or more on the card) */
-[data-fig2][data-active] .proof-text { color: rgba(14, 15, 20, .56); }
+/* what is not being read steps back, but can still be read (4.5:1 or more on the card) */
+[data-fig2][data-active] .proof-text { color: rgba(14, 15, 20, .6); }
 .m { background: linear-gradient(transparent 64%, color-mix(in srgb, var(--c) 26%, transparent) 64%, color-mix(in srgb, var(--c) 26%, transparent) 92%, transparent 92%) no-repeat 0 0 / 0% 100%; transition: background-size .6s cubic-bezier(.2, .7, .2, 1), color .45s; padding: 0 1px; }
 .strike { text-decoration: line-through 2px transparent; transition: text-decoration-color .45s; }
 [data-fig2][data-active="0"] .strike { text-decoration-color: var(--c0); }
@@ -627,6 +628,7 @@ body[data-hour="7"]::after { --sun: rgba(255, 206, 196, .6); --sky: rgba(110, 11
   .tbl-results :is(thead tr, .empty-row) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .tbl-results thead { border-block: 1px solid var(--ink); display: block; }
   .tbl-results thead th, .tbl-results thead th.num { border: 0; padding: 14px 0 12px; font-size: 12px; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+  :root[data-lang="en"] .tbl-results thead th.num { font-size: clamp(9.2px, 2.95vw, 12px); letter-spacing: -.015em; }   /* "Actionability" in a fifth of a phone's width, whole */
   :root[data-lang="zh"] .tbl-results thead th { font-size: 12px; }
   .tbl-results thead th i { margin: 0 auto 10px; }
   .tbl-results thead th:first-child, .tbl-results tr:not(.empty-note) > :last-child { display: none; }
