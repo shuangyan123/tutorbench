@@ -899,6 +899,17 @@ test("paper is used well: the overview on four sheets, a dozen and more conversa
       assert.ok(rows / list.length >= 12, `${lang}: ${rows} conversations on ${list.length} sheets`);
       await h.eval("setView('calibration'); true"); await h.page.drawn(); await sleep(400);
       assert.ok((await sheets()).length <= 6, "a calibration's seven plates run on");
+      // The workbench: short plates follow one another, and the bed takes the sheet's width with every plant inside it.
+      await h.eval("setView('workbench'); true"); await h.page.drawn(); await sleep(400);
+      await h.page.call(() => {
+        const bed = () => { const box = document.querySelector(".wb-progress-bed .nursery, .wb-matrix-box.nursery"), rows = [...box.querySelectorAll("tbody tr")].at(-1).getBoundingClientRect(); return [box.style.getPropertyValue("--bh"), [...box.querySelectorAll(".bp")].every(n => n.getBoundingClientRect().height > 4 && n.getBoundingClientRect().bottom <= rows.bottom + 1)]; };
+        window.addEventListener("beforeprint", () => { globalThis.counted = bed(); });
+        window.matchMedia("print").addEventListener("change", e => { if (e.matches) globalThis.printed = bed(); });
+        return true;
+      });
+      const bench = await sheets(), [counted, printed] = await h.page.call(() => [globalThis.counted, globalThis.printed]);
+      assert.equal(bench.length, 3, `${lang}: ${bench.join(", ")}`); assert.ok(bench.every(n => n > 8), `${lang}: every sheet of the workbench says something, ${bench.join(", ")}`);
+      assert.deepEqual(printed, counted, `${lang}: the bed printed is the bed the sheets were counted for`); assert.equal(printed[1], true, `${lang}: every plant stands in its bed`);
     });
   }
 });

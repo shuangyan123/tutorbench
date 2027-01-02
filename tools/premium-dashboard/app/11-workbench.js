@@ -3,10 +3,10 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global T, plateNo, $, CODES, GLASS, M, NURSERY, catEntry, clear, code, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, ident, langShort,
-  leadTitle, mark, neRefresh, openDossier, openRun, openSettings, pip, preOfAnswer, rcRevoke, render, renderNewLive,
-  renderRailFoot, renderStatus, roman, rrRevoke, rrWatch, spGate, st, t, teActive, techDetails, verAfterHello, verSync,
-  whenShort, colon, judgeName, judgeShort, langsOf, listText */
+/* global $, catEntry, clear, code, CODES, colon, crypto, el, envIssues, fetch, fig, fmtInt, folderWord, GLASS, ident,
+  judgeName, judgeShort, langShort, langsOf, leadTitle, listText, M, mark, neRefresh, NURSERY, openDossier, openRun,
+  openSettings, pip, plateNo, preOfAnswer, rcRevoke, render, renderNewLive, renderRailFoot, renderStatus, roman, rrRevoke,
+  rrWatch, smooth, spGate, st, steady, T, t, teActive, techDetails, verAfterHello, verSync, whenShort */
 /* exported WB_TOKEN, WB_VIEWS, readWorkbenchFile, renderWorkbench, wbAfterLoad, wbConfirm, wbConfirmed, wbCopy, wbErrorWord, wbClockOf, wbExecAttr, wbExecSaid, wbExecTip, wbFollow, wbGate, wbGateWord, wbRequestPlan, wbSha, wbSnap, wbTakePlan, wbTouch, workbenchAvailable, workbenchConnect, workbenchFromFiles, workbenchFromSample */
 
 // ---------- Workbench ----------
@@ -22,14 +22,39 @@ const WB_VIEWS = new Set(["workbench", "new"]);
 // The live plates of whichever of those views is on screen.
 // all: the new evaluation's summary too (its plan button follows the helper being busy).
 const wbLiveRedraw = all => (st.view === "new" ? (all ? neRefresh() : renderNewLive()) : renderWorkbenchLive());
-// The same redraw when it was the run that moved, not the person: a line that appears above the run's controls (progress
-// since the plan, a figure's second line) would push Stop away from the pointer, so the page is scrolled by as much.
-function wbRedrawInPlace() {
-  const top = () => { const row = document.querySelector(".wb-controls .wb-actions"); return row ? row.getBoundingClientRect().top : null; };
-  const before = top();
-  wbLiveRedraw();
-  const after = top();
-  if (before != null && after != null && before > 0 && before < window.innerHeight && Math.abs(after - before) >= 1) window.scrollBy({ top: after - before, behavior: "instant" });
+// A redraw of the live plates leaves what is being read where it is on the screen, and the keyboard where it was. While the plates
+// are made anew the page is short for a moment and the browser moves it up, and a line that appears two plates further up pushes
+// everything down: after Confirm and after Start the next button was screens away. What stays: the plate that was pressed in, or
+// the run's buttons, or the plate under the eyes.
+function wbKeep(live, draw) {
+  const a = document.activeElement, held = a && a !== live && live.contains(a) ? a : null;
+  const seen = n => { const r = n ? n.getBoundingClientRect() : null; return !!r && r.bottom > 0 && r.top < window.innerHeight; };
+  const buttons = () => live.querySelector(".wb-controls .wb-actions"), plateOf = n => { const p = n && n.closest(".wb-plate"); return p ? p.id : null; };
+  const pressed = seen(held) ? plateOf(held) : null, row = !pressed || (buttons() && plateOf(buttons()) === pressed) ? seen(buttons()) : false;
+  const under = pressed || [...live.children].filter(n => n.id && n.getBoundingClientRect().top < window.innerHeight / 2).map(n => n.id).pop();
+  const like = held && !held.id ? [plateOf(held), held.tagName, held.className] : null;
+  // The heading over the run's buttons, while it is in sight: what came of the run is put between the two.
+  const over = row ? $(plateOf(buttons()) + "-title") : null, top = over ? over.getBoundingClientRect().top : -1, headed = top >= $("bar").offsetHeight && top < window.innerHeight;
+  steady(draw, () => (row && buttons() ? (headed ? $(plateOf(buttons()) + "-title") : buttons()) : null) || (under ? $(under) : null));
+  if (held && !live.contains(document.activeElement)) {
+    const again = held.id ? $(held.id) : like[0] && $(like[0]) ? [...$(like[0]).querySelectorAll(like[1])].find(n => n.className === like[2]) : null;
+    const to = again && !again.disabled ? again : $((plateOf(again) || (like && like[0]) || under || "") + "-title");
+    if (to) to.focus({ preventScroll: true });
+  }
+  // The page was on its way to a plate: a redraw holds it still where it was just passing, so it sets out again.
+  if (WB_WAY.id && window.performance.now() < WB_WAY.until) wbGoOn(WB_WAY.id, true);
+}
+// The plate the person goes on to, with its heading at the top of the page, unless it is well in sight already. The reader's
+// own hand on the page (wheel, finger, key) ends the way there.
+const WB_WAY = { id: null, until: 0 };
+for (const type of ["wheel", "pointerdown", "touchstart", "keydown"]) window.addEventListener(type, () => { WB_WAY.id = null; }, { passive: true, capture: true });
+// jump: at once, for a page that is there anew and has no way to go.
+function wbGoOn(id, again, jump) {
+  const sec = $(id), h = $(id + "-title"), top = h && h.getBoundingClientRect().top;
+  if (!sec || !h) return;
+  if (!again && !jump) { WB_WAY.id = id; WB_WAY.until = window.performance.now() + 900; }
+  if (top < $("bar").offsetHeight || top > window.innerHeight * .4) window.scrollTo({ top: window.scrollY + sec.getBoundingClientRect().top - $("bar").offsetHeight, behavior: jump ? "instant" : smooth() ? "smooth" : "auto" });
+  h.focus({ preventScroll: true });
 }
 const WB_TOKEN = (() => {
   try {
@@ -188,7 +213,7 @@ async function wbTick(w) {
       L.state = L.reader.state();
       w.helper.error = null;
     } catch (e) { w.helper.error = e.code || "helper_unreachable"; }
-    if (wbSignature() !== before) wbWhenFree("live", wbRedrawInPlace);
+    if (wbSignature() !== before) wbWhenFree("live", wbLiveRedraw);
   }
 }
 // The attribution as the page reads it (R02): an answer whose records change from valid to invalid at the same length
@@ -384,7 +409,9 @@ function renderWorkbenchLive() {
   wbFollow(plan);
   const lead = wbLead(), name = $("wb-batch");
   if (name) { name.textContent = lead || ""; name.hidden = !lead; for (const n of document.querySelectorAll("#wb-1 .plate-id")) n.hidden = n.textContent === lead; }
-  clear(live).append(...[wbPlanPlate(entry), wbMoneyPlate(plan), wbProgressPlate(plan), wbByHand(entry)].filter(Boolean));
+  // Nothing planned and nothing running: one sheet says what comes next, instead of three that are empty.
+  const bare = !plan && !wbStream(null);
+  wbKeep(live, () => clear(live).append(...[wbPlanPlate(entry), bare ? null : wbMoneyPlate(plan), bare ? null : wbProgressPlate(plan), wbByHand(entry)].filter(Boolean)));
   wbAlert();
 }
 // What stops work here (the helper lost, a Core without the plan or progress contract), above the plates, with the way
@@ -542,7 +569,7 @@ function wbSetupActions() {
   clear(box);
   if (changed.length) box.append(el("p", { class: "wb-changed small" }, el("span", { class: "faint", text: t("wbChanged") }), " ", listText(changed.map(k => t("wbField_" + k))),
     w.saved ? el("span", { class: "faint", text: wbDot + w.saved.path }) : null));
-  box.append(wbCmd(t("wbPlanCmd"), ps ? "New-Item -ItemType Directory -Force -Path 'runs/workbench/plans' | Out-Null; " + ps : null, { tip: t("wbPlanCmdTip") }));
+  const cmd = wbCmd(t("wbPlanCmd"), ps ? "New-Item -ItemType Directory -Force -Path 'runs/workbench/plans' | Out-Null; " + ps : null, { tip: t("wbPlanCmdTip") });
   const row = el("div", { class: "wb-actions" });
   if (w.helper) {
     row.append(el("button", { type: "button", class: "btn-primary", disabled: !!w.busy || !!w.loading || !s.config || !s.cards || !s.tape || !(w.helper && w.helper.hello && w.helper.hello.plan),
@@ -552,7 +579,10 @@ function wbSetupActions() {
   }
   if (w.error && w.errorFrom !== "ne") row.append(el("span", { class: "wb-err small", text: wbErrorWord(w.error) + (w.errorDetail ? wbDot + w.errorDetail : "") }));
   if (w.dropped && !w.busy) row.append(el("span", { class: "small faint wb-dropped", text: t("wbLateDropped") }));
-  if (row.childNodes.length) box.append(row);
+  // Where a button does it, the button comes first, and the same step as a line to copy is folded under it.
+  const fold = w.helper ? techDetails("wb-plan-cmd", cmd) : null;
+  if (fold) fold.querySelector("summary").textContent = t("neCmdShow");
+  box.append(...[fold ? null : cmd, row.childNodes.length ? row : null, fold].filter(Boolean));
 }
 const wbEditsFor = w => { const e = { ...w.edits }; if (e.batchId === "") delete e.batchId; return e; };
 function wbOptions(configPath) {
@@ -790,7 +820,9 @@ function wbRunLine(plan, entry) {
     const res = runOf.result, reason = res && res.stopReason;
     const said = !res ? t("wbChildExit0") : reason === "operator_stop" ? t("wbChildStopped", { r: reason })
       : reason || res.status !== "complete" ? t("wbChildIncomplete", { s: reason || res.status || "—" }) : t("wbChildComplete");
-    return el("div", { class: "wb-run-line small ok", role: "status" }, el("span", { text: earlier + said }), wbRunExec(runOf), wbDossierAction(runOf));
+    // A run that finished its batch is read first; one that stopped short goes on first, and what it has is offered below.
+    const whole = !res || (!reason && res.status === "complete"), parts = [wbDossierAction(runOf, whole), el("div", { class: "wb-run-said" }, el("span", { text: earlier + said }), " ", wbRunExec(runOf))];
+    return el("div", { class: "wb-run-line small ok" + (whole ? "" : " part"), role: "status" }, ...(whole ? parts : parts.reverse()));
   }
   return el("div", { class: "wb-run-line small", role: "status" },
     el("span", { class: "wb-err", "data-tip": runOf.stderr || null, text: earlier + (drift ? t("wbChildDrift") : t("wbChildFailed", { c: runOf.exitCode == null ? (runOf.signal || "—") : runOf.exitCode })) }),
@@ -835,7 +867,8 @@ function wbRunProof(out, batchId, invocationId) {
 // result of this execution, whose own records are listed only in the execution history (N9-B). So the run line says
 // what the batch dossier is, says when the page's files of the batch are not from the run's output folder or come from
 // more than one folder, and offers the folder to read; it never opens the dossier by itself.
-function wbDossierAction(run) {
+function wbDossierAction(run, whole = true) {
+  const lead = whole ? "btn-primary" : "btn-quiet";
   const w = wbState(), id = "premium/" + run.batchId, e = typeof catEntry === "function" ? catEntry(id) : null;
   const inv = typeof run.invocationId === "string" ? run.invocationId : null;
   const loaded = !!(e && e.has.records), proof = loaded ? wbRunProof(run.out, run.batchId, inv) : null;
@@ -844,11 +877,14 @@ function wbDossierAction(run) {
   const whereWord = !where ? null : where.why === "mixed" ? t("wbLoadMixed", { o: run.out, f: where.folders.map(folderWord).join(st.lang === "zh" ? "、" : ", ") })
     : where.why === "noreceipt" ? t("wbLoadNoReceipt") : t("wbLoadMiss", { o: run.out });
   return el("span", { class: "wb-dossier-box" },
-    loaded ? el("span", { class: "wb-batch-note", text: t("wbBatchNote", { b: run.batchId }) + " " }) : null,
-    where ? el("span", { class: "wb-err wb-load-miss", text: whereWord + " " }) : null,
-    loaded ? el("button", { type: "button", class: "btn-quiet wb-batch-dossier", onclick: () => openDossier(id, null, { from: "run", out: run.out, batchId: run.batchId }) }, t("wbBatchDossier")) : null,
-    proof && proof.ok ? null : el("button", { type: "button", class: "btn-quiet wb-dossier", "data-open-folder": "", "data-tip": t("wbLoadOutTip", { o: run.out }),
-      onclick: () => { w.afterLoad = { id, out: run.out, batchId: run.batchId, inv }; w.loadMiss = null; } }, t("wbLoadOut", { o: run.out })));
+    // One button is the way on: to the folder while the page has not read it, to the dossier once it has.
+    el("span", { class: "wb-dossier-row" },
+      loaded ? el("button", { type: "button", class: (proof.ok ? lead : "btn-quiet") + " wb-batch-dossier", onclick: () => openDossier(id, null, { from: "run", out: run.out, batchId: run.batchId }) }, t("wbBatchDossier")) : null,
+      proof && proof.ok ? null : el("button", { type: "button", class: lead + " wb-dossier", "data-open-folder": "", "data-tip": t("wbLoadOutTip", { o: run.out }),
+        onclick: () => { w.afterLoad = { id, out: run.out, batchId: run.batchId, inv }; w.loadMiss = null; } }, t("wbLoadOut")),
+      proof && proof.ok ? null : el("span", { class: "wb-dossier-where" }, t("wbLoadOutWhere") + " ", el("span", { class: "mono", text: run.out }))),
+    where ? el("span", { class: "wb-err wb-load-miss", text: whereWord }) : null,
+    loaded ? el("span", { class: "wb-batch-note faint", text: t("wbBatchNote", { b: run.batchId }) }) : null);
 }
 // Called once a folder asked for on the run line or an execution is read (app/02). Nothing opens: the plates are drawn
 // again and say what the folder holds for the run.
@@ -914,9 +950,11 @@ function wbPlanPlate(entry, opts) {
   // conditions, the plan being out of date.
   const issues = wbIssues(plan);
   if (issues) sec.append(issues);
+  // A plan that runs all of it says one number; what is nought says nothing.
+  const whole = n.new === n.jobs;
   sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("wbPositions"), String(n.jobs), null, { tip: t("wbPositionsTip") }), fig(t("wbCount_new"), String(n.new)), fig(t("wbCount_complete"), String(n.complete), n.complete ? t("wbCountSkipped") : null),
-    fig(t("wbCount_restart"), String(n.restart)), n.unknown ? fig(t("wbCount_unknown"), String(n.unknown)) : null));
+    whole ? null : fig(t("wbPositions"), String(n.jobs), null, { tip: t("wbPositionsTip") }), fig(t("wbCount_new"), String(n.new), null, whole ? { tip: t("wbPositionsTip") } : null),
+    n.complete ? fig(t("wbCount_complete"), String(n.complete), t("wbCountSkipped")) : null, n.restart ? fig(t("wbCount_restart"), String(n.restart)) : null, n.unknown ? fig(t("wbCount_unknown"), String(n.unknown)) : null));
   const ledgerText = t("wbLedger_" + plan.ledger.status) + (plan.ledger.batchStatus ? wbDot + plan.ledger.batchStatus : "");
   const ledgerOff = plan.ledger.status === "unavailable";
   const refused = entry.source === "helper" && !entry.coreVerified;
@@ -934,7 +972,8 @@ function wbPlanPlate(entry, opts) {
     ledgerOff ? [t("wbLedger"), ledgerText, "warn-v", plan.ledger.snapshotIdentity] : null])));
   // A plan is a snapshot: once the run has moved past it, say so, so its states and spend are not read as current.
   const st0 = wbStream(plan), done = st0 && st0.state && st0.state.latest ? st0.state.latest : null;
-  if (done && done.jobsDone > n.complete) {
+  // A batch that has run to its end says so on its own plate; there is nothing to go on with.
+  if (done && done.jobsDone > n.complete && st0.state.phase !== "complete") {
     // After a stop, the way on is Continue the run (UX-02), the same press as on the run's plate.
     const idle = w.helper && entry.source === "helper" && !(w.run && w.run.state === "running");
     const stopped = idle && (st0.state.phase === "stopped" || st0.state.phase === "open") && wbSameRun(w.live, plan);
@@ -959,9 +998,10 @@ function wbPlanPlate(entry, opts) {
       w.helper ? el("button", { type: "button", class: "btn-quiet wb-reread", disabled: !!w.busy, onclick: () => (o.reread || wbReread)() }, t("wbReread")) : null));
   }
   // The bed of the plan's conversations stands once on the page: here until the run has begun, then with its progress.
-  if (plan.jobs.length) sec.append(done && wbBedFits(plan, st0.state) ? el("p", { class: "wb-see small" }, el("button", { type: "button", class: "btn-quiet", onclick: () => { const b = document.querySelector(".wb-progress-bed"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); } }, t("wbSeeBed", { n: plan.jobs.length }))) : wbMatrix(plan));
+  if (plan.jobs.length) sec.append(done && wbBedFits(plan, st0.state) ? el("p", { class: "wb-see small" }, el("button", { type: "button", class: "btn-quiet", onclick: () => { const b = document.querySelector(".wb-progress-bed"); if (b) b.scrollIntoView({ behavior: "smooth", block: "center" }); } }, t(plan.jobs.length === 1 ? "wbSeeBed1" : "wbSeeBed", { n: plan.jobs.length }))) : wbMatrix(plan));
   const cmd = WB.runCommand(plan);
-  sec.append(el("div", { class: "wb-cmds" },
+  // Where the run is started with a button, the same run as a line to copy is at the foot of the last plate, or of the page.
+  if (!(w.helper && entry.source === "helper" && plan.mode === "offline_replay")) sec.append(el("div", { class: "wb-cmds" },
     wbCmd(t("wbRunCmd"), o.hold ? null : cmd.powershell, { tip: t("wbRunCmdTip"),
       none: plan.command.executionRequiresAuthorization ? t("wbRunAuth") : plan.status === "blocked" ? t("wbRunBlocked") : o.hold || t("wbArgvOnly") })));
   if (opts) sec.append(techDetails("wb-plan", ident(wbPlanFacts(entry)), cmd.powershell || plan.status === "blocked" ? null : wbCmd("argv", JSON.stringify(cmd.argv))));
@@ -1052,13 +1092,18 @@ function wbReadFromBed(box) {
 const wbSimSub = (sub, simulated) => (simulated ? [sub, t("wbSimNote")] : sub);
 function wbMoneyPlate(plan) {
   const sec = wbSection(3);
-  sec.append(wbHead(3, "wbKindMoney", plan ? t("wbQ_money") : t("wbPlanNone"), null, plan ? plan.batchId || null : null));
+  const b = plan ? WB.budgetLine(plan) : null;
+  sec.append(wbHead(3, "wbKindMoney", plan ? t(b.simulated ? "wbQ_free" : "wbQ_money") : t("wbPlanNone"), null, plan ? plan.batchId || null : null));
   if (!plan) return sec;
-  const b = WB.budgetLine(plan), env = plan.costEnvelopeUsd;
-  const within = b.within === true ? "yes" : b.within === false ? "no" : "unknown";
+  const env = plan.costEnvelopeUsd, within = b.within === true ? "yes" : b.within === false ? "no" : "unknown";
+  // A replay pays nobody: that is the answer. What the same calls would cost by the price table is folded under it, except
+  // where Core says that it would not fit the budget.
+  const rest = b.simulated && within !== "no" ? techDetails("wb-money", el("div", { class: "wb-money-all" })) : null, into = rest ? rest.lastChild : sec;
+  if (b.simulated) sec.append(el("p", { class: "wb-free", text: t("wbFree", { e: wbUsd(b.envelope), b: wbUsd(b.budget) }) }));
+  if (rest) { rest.querySelector("summary").textContent = t("wbFreeMore"); sec.append(rest); }
   // Every amount stands on the ruler, at its place; beside it only what the amounts say together.
-  sec.append(el("div", { class: "wb-money" }, wbRuler(b, env),
-    fig(t("wbWithin"), t("wbWithin_" + within), b.simulated ? t("wbSimulated") : null, { cls: "word wb-within-" + within, tip: t("wbWithinTip_" + within) })));
+  into.append(el("div", { class: "wb-money" }, wbRuler(b, env),
+    fig(t(b.simulated ? "wbWithinIf" : "wbWithin"), t("wbWithin_" + within), null, { cls: "word wb-within-" + within, tip: t("wbWithinTip_" + within) })));
   const rows = WB.callRows(plan);
   if (rows.length) {
     // What each model may cost at most stands on one thin ruler, one after another: the last one ends where the worst case ends.
@@ -1081,7 +1126,7 @@ function wbMoneyPlate(plan) {
         el("td", { class: "num", text: wbUsd(r.perAttemptUsd) }),
         el("td", { class: "num faint", text: String(r.outputTokens) }), share(r)));
     }
-    sec.append(el("div", { class: "wb-calls-box" }, el("table", { class: "wb-calls" },
+    into.append(el("div", { class: "wb-calls-box" }, el("table", { class: "wb-calls" },
       el("thead", null, el("tr", null, el("th", { scope: "col", text: t("wbModel") }),
         el("th", { scope: "col", class: "num", "data-tip": t("wbLogicalTip") }, el("span", { class: "hint", text: t("wbLogical") })),
         el("th", { scope: "col", class: "num", "data-tip": t("wbTransportTip") }, el("span", { class: "hint", text: t("wbTransport") })),
@@ -1133,16 +1178,24 @@ function wbProgressPlate(plan, opts) {
   const pickFile = same.length > 1 ? el("label", { class: "wb-pick small", for: "wb-stream-pick" }, t("wbStreamPick"),
     el("select", { id: "wb-stream-pick", onchange: e => { w.streamSel = Number(e.target.value); renderWorkbenchLive(); } },
       ...same.map(([x, i]) => el("option", { value: String(i), text: x.path, selected: x.path === stream.path })))) : null;
-  sec.append(wbHead(n0, "wbKindProgress", !plan && !stream ? t("wbPlanNone") : t(phase === "stopped" ? "wbQ_stopped" : phase === "complete" ? "wbQ_done" : phase === "none" ? "wbQ_notYet" : "wbQ_progress"), pickFile,
+  sec.append(wbHead(n0, "wbKindProgress", !plan && !stream ? t("wbPlanNone") : phase === "complete" ? wbDoneTitle(plan, s) : t(phase === "stopped" ? "wbQ_stopped" : phase === "none" ? "wbQ_notYet" : "wbQ_progress"), pickFile,
     plan ? plan.batchId || "—" : stream ? stream.state.batchId : null));
   if (!plan && !stream) { sec.append(el("p", { class: "small faint", text: t("wbProgressEmpty") })); return sec; }
   const reason = s && s.stopReason;
-  sec.append(el("div", { class: "rates inst-rates" },
-    fig(t("wbPhase"), [wbPhasePip(phase), " " + t("wbPhase_" + phase)], reason ? code(reason) : null, { cls: "word wb-ph-" + phase, tip: t("wbPhaseTip_" + phase) }),
-    fig(t("wbDone"), latest ? [String(latest.jobsDone), el("small", { text: "/" + latest.jobsTotal })] : "—", t("wbDoneSub"), { tip: t("wbDoneTip"), cls: latest ? null : "na" }),
-    fig(latest && latest.sharedSpentUsd != null ? t("wbSpentSharedNow") : t("wbSpentNow"), latest ? wbUsd(latest.sharedSpentUsd != null ? latest.sharedSpentUsd : latest.spentUsd) : "—",
+  const ways = o.entry !== undefined ? o : { ...o, entry: wbCurrent(), form: wbFormNow, replan: wbMakePlan, confirmHere: true, byHand: true };
+  // First what can be done now: start, stop, go on, or read what came of it. It stays at this place while the run goes through them.
+  sec.append(wbControls(plan, stream, s, running, ways));
+  // The plate the person has come to, to start and to watch it, has the page to itself while it is still short.
+  if (running || (phase === "none" && ways.entry && wbConfirmed(ways.entry))) sec.classList.add("wb-now");
+  // Before the first event every figure would be a dash.
+  // What the title says already is not said again, and how often it was started only when it was more than once.
+  const over = phase === "complete", once = !!s && s.invocations.length === 1, missed = s ? [...s.positions.values()].some(x => x.status && x.status !== "scored") : false;
+  if (latest || phase !== "none") sec.append(el("div", { class: "rates inst-rates" },
+    over ? null : fig(t("wbPhase"), [wbPhasePip(phase), " " + t("wbPhase_" + phase)], reason ? code(reason) : null, { cls: "word wb-ph-" + phase, tip: t("wbPhaseTip_" + phase) }),
+    fig(t("wbDone"), latest ? [String(latest.jobsDone), el("small", { text: "/" + latest.jobsTotal })] : "—", missed ? t("wbDoneSub") : null, { tip: t("wbDoneTip"), cls: latest ? null : "na" }),
+    fig(latest && latest.sharedSpentUsd != null ? t("wbSpentSharedNow") : t(plan && WB.budgetLine(plan).simulated ? "wbBooked" : "wbSpentNow"), latest ? wbUsd(latest.sharedSpentUsd != null ? latest.sharedSpentUsd : latest.spentUsd) : "—",
       latest ? wbSimSub(t("wbAt", { t: whenShort(latest.at) }), !!plan && WB.budgetLine(plan).simulated) : null, { cls: "small-num" + (latest ? "" : " na"), tip: t("wbSpentTip") }),
-    fig(t("wbInvocations"), s ? String(s.invocations.length) : "0", s && s.invocations.length ? t("wbEvents", { n: s.events.length }) : null, { tip: t("wbInvocationsTip") }),
+    over && once ? null : fig(t("wbInvocations"), s ? String(s.invocations.length) : "0", s && s.invocations.length ? t("wbEvents", { n: s.events.length }) : null, { tip: t("wbInvocationsTip") }),
     wbActiveFig(s)));
   sec.append(wbStrip(plan, s));
   if (s && (s.issues.length || s.invocations.some(i => i.issues.length))) {
@@ -1154,9 +1207,15 @@ function wbProgressPlate(plan, opts) {
   const ctx = { batchId: batch, out: stream && stream.live ? w.live.out : null, plan, n0, latest };
   const rows = wbExecRows(s, ctx);
   if (rows.length) sec.append(wbInvocations(s, rows, ctx), wbExecPanel(rows, s, ctx));
-  sec.append(wbControls(plan, stream, s, running, o.entry !== undefined ? o : { ...o, entry: wbCurrent(), form: wbFormNow, replan: wbMakePlan, confirmHere: true, byHand: true }));
+  sec.append(...wbControlsFoot(plan, s, running, ways));
   sec.append(el("p", { class: "plate-foot", text: [t("wbFile"), stream ? stream.path : wbOutOf(plan) + "/progress/" + plan.batchId + ".jsonl"].join(" ") }));
   return sec;
+}
+// A batch that ran to its end says how many of its conversations have a score. Nothing about how good they are: that is the dossier's.
+function wbDoneTitle(plan, s) {
+  const all = s.latest ? s.latest.jobsTotal : 0, seen = [...s.positions.values()].filter(x => !x.running && x.status), scored = seen.filter(x => x.status === "scored").length;
+  if (!all || seen.length !== all) return t("wbQ_done");
+  return scored === all ? t(all === 1 ? "wbDoneOne" : "wbDoneAll", { n: fmtInt(all) }) : t("wbDoneSome", { s: fmtInt(scored), k: fmtInt(all - scored) });
 }
 const wbPhasePip = p => pip(p === "complete" ? "good" : p === "running" ? "flawed" : p === "stopped" ? "needs_review" : p === "none" ? "none" : "fail");
 // The bed as the progress file has it: every position of the plan in its place. Without a plan for the same batch, or with
@@ -1182,7 +1241,8 @@ function wbStrip(plan, s) {
 // A duration to the second: 42 s, 3 min 05 s, 1 h 02 min.
 function wbClock(ms) {
   if (ms == null) return "—";
-  // Under ten seconds to a tenth, so a fast offline replay never reads as 0 s.
+  // Under ten seconds to a tenth, and less than that in words, so a fast offline replay never reads as 0 s.
+  if (ms < 50) return t("clockLess");
   if (ms < 9950) return t("clockS", { s: (ms / 1000).toFixed(1) });
   const s = Math.round(ms / 1000);
   if (s < 60) return t("clockS", { s });
@@ -1193,7 +1253,7 @@ function wbClock(ms) {
 function wbActiveFig(s) {
   const a = s ? WB.activeTime(s) : null;
   if (!a || !a.runs.length) return fig(t("wbActive"), "—", null, { cls: "small-num na", tip: t("wbActiveTip") });
-  return fig(t("wbActive"), (a.open ? "≥ " : "") + wbClock(a.totalMs), a.open ? t("wbActiveSubOpen", { n: a.open }) : t("wbActiveSub"), { cls: "small-num", tip: t("wbActiveTip") });
+  return fig(t("wbActive"), (a.open ? "≥ " : "") + wbClock(a.totalMs), a.open ? t("wbActiveSubOpen", { n: a.open }) : a.runs.length > 1 ? t("wbActiveSub") : null, { cls: "small-num", tip: t("wbActiveTip") });
 }
 // ---------- executions and their records (OBS-002 N9-B, on Codex's N9-A contract) ----------
 // Three levels, never folded into one another:
@@ -1471,7 +1531,6 @@ function wbControls(plan, stream, s, running, opts) {
   if (!plan) return box;
   const cmd = WB.runCommand(plan);
   const out = wbOutOf(plan);
-  const marks = WB.stopCommands(out, plan.batchId || "");
   const L = wbSameRun(w.live, plan) ? w.live : null;
   const stopOn = !!(L && L.stop);
   const phase = s ? s.phase : "none";
@@ -1527,7 +1586,7 @@ function wbControls(plan, stream, s, running, opts) {
       row.append(el("span", { class: "small faint wb-hold", text: hold }));
     } else if (wbConfirmed(entry)) {
       const label = phase === "stopped" || phase === "open" ? t("wbResume") : phase === "complete" ? t("wbRunAgain") : t("wbStart");
-      row.append(el("button", { type: "button", class: "btn-primary wb-start", disabled: busy, onclick: e => { e.currentTarget.disabled = true; wbBusy("run", () => wbLaunch(entry, o.form ? o.form() : null)); } }, label));
+      row.append(el("button", { type: "button", class: "btn-primary wb-start", disabled: busy, onclick: e => { e.currentTarget.disabled = true; wbBusy("run", () => wbLaunch(entry, o.form ? o.form() : null)); wbGoOn("wb-" + (o.n || 4)); } }, label));
       if (o.confirmHere) row.append(el("button", { type: "button", class: "btn-quiet", disabled: busy, onclick: () => { entry.confirm = null; wbLiveRedraw(); } }, t("neUnconfirm")));
     } else if (o.confirmHere) {
       row.append(el("button", { type: "button", class: "btn-primary wb-confirm", disabled: busy, onclick: () => { wbConfirm(entry); wbLiveRedraw(); } }, t("wbConfirmRun")),
@@ -1535,16 +1594,23 @@ function wbControls(plan, stream, s, running, opts) {
     } else row.append(el("span", { class: "small faint wb-hold", text: t("neHoldConfirm") }));
     const tried = w.resumeTry && w.resumeTry.error && w.resumeTry.batchId === plan.batchId && w.resumeTry.out === out ? w.resumeTry : null;
     if (tried && !resume) row.append(el("span", { class: "small wb-err wb-resume-failed", role: "status", text: t("wbResumeFailed", { w: wbResumeError(tried) }) }));
-    box.append(row);
-    const line = wbRunLine(plan, entry);
-    if (line) box.append(line);
-    box.append(el("p", { class: "small faint wb-marker" }, t("wbMarker"), " ", el("span", { class: "mono", text: marks ? marks.path : "—" }), wbDot, stopOn ? t("wbMarkerOn") : t("wbMarkerOff")));
+    // After a run that ended, what came of it goes before the way to run again.
+    const line = wbRunLine(plan, entry), ended = line && line.matches(".ok:not(.part)") && gate === "used";
+    box.append(...(ended ? [line, row] : [row, line]).filter(Boolean));
   }
-  // The same steps by hand, for a run started from the launcher or a page opened as a file. A command line has no
-  // confirmation of the helper's (B4-CORE): it is the person's own.
-  // On the workbench they stand once, at the foot of the page (wbByHand).
-  if (!o.byHand) box.append(el("details", { class: "wb-manual", open: !w.helper ? true : null }, el("summary", { text: t("wbManual") }), ...wbLines(plan, phase, hold)));
   return box;
+}
+// What stands under the run: its stop marker, while there is one to speak of, and the same steps by hand.
+function wbControlsFoot(plan, s, running, o) {
+  if (!plan) return [];
+  const w = wbState(), L = wbSameRun(w.live, plan) ? w.live : null, phase = s ? s.phase : "none", marks = WB.stopCommands(wbOutOf(plan), plan.batchId || ""), on = !!(L && L.stop), hold = o.hold || null;
+  return [
+    w.helper && L && marks && (on || running || phase === "stopped") ? el("p", { class: "small faint wb-marker" }, t("wbMarker"), " ", el("span", { class: "mono", text: marks.path }), wbDot, t(on ? "wbMarkerOn" : "wbMarkerOff")) : null,
+    // The same steps by hand, for a run started from the launcher or a page opened as a file. A command line has no
+    // confirmation of the helper's (B4-CORE): it is the person's own.
+    // On the workbench they stand once, at the foot of the page (wbByHand).
+    o.byHand ? null : el("details", { class: "wb-manual", open: !w.helper ? true : null }, el("summary", { text: t("wbManual") }), ...wbLines(plan, phase, hold)),
+  ].filter(Boolean);
 }
 // ---------- continuing after a stop (UX-02, the founder's Windows hands-on) ----------
 // One press instead of planning again and finding the confirmation: the page asks Core for the plan of the same form

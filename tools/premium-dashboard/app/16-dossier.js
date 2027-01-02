@@ -176,7 +176,7 @@ function headVerdict(e, vs) {
   const C = DOS.premiumConclusion(vs, M), a = C.all;
   if (!e.has.records || C.undecidable || e.purpose.cls === "unknown") return el("p", { class: "dc-undecidable" }, el("strong", { text: t("dcUndecidable") }), " ", t(!e.has.records ? "dcNoRecords" : C.undecidable ? "dcNoScored" : "dcPurposeUnknown", { n: a.total }));
   const kinds = [["good", a.good], ["flawed", a.flawed], ["fail", a.fail], ["needs_review", a.needsReview]], [first] = headReasons(vs);
-  return el("div", { class: "dos-verdict" }, el("p", { class: "dos-said", text: t("dosSaid", { s: a.scored, g: a.good, f: a.flawed, x: a.fail }) }),
+  return el("div", { class: "dos-verdict" }, el("p", { class: "dos-said", text: a.scored === 1 ? t("dosSaidOne", { v: t(a.good ? "good" : a.flawed ? "flawed" : "fail").toLowerCase() }) : t("dosSaid", { s: a.scored, g: a.good, f: a.flawed, x: a.fail }) }),
     el("ul", { class: "dos-tally" }, kinds.filter(([kind, n]) => n || kind === "good").map(([kind, n]) => el("li", null,
       el("button", { type: "button", class: "dos-count " + kind, disabled: n ? null : "", onclick: evidenceOf({ q: "state:" + kind }) }, flowerMark(kind === "needs_review" ? "bud" : kind, "dos-flower", Math.round(Math.max(58, Math.min(92, window.innerWidth * .035)))), el("span", { class: "num", text: fmtInt(n) }), el("span", { class: "dos-count-k", text: t(kind === "needs_review" ? "legendPending" : kind) }))))),
     first ? el("p", { class: "dos-first" }, el("span", { class: "faint", text: t("dosFirstReason") }), code(first[0]), el("span", { class: "faint", text: t("dosReasonN", { n: first[1] }) }), " ", toEvidence(t("dcSee"), { q: "reason:" + first[0] })) : null);

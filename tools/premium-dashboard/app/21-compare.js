@@ -41,7 +41,7 @@ const signed = d => (d > 0 ? "+" : d < 0 ? "−" : "±") + Math.abs(Math.round(d
 // A contract dimension by the page's word for it, else its id as the contract writes it.
 const dimName = id => tOr("cmpDim_" + id, tOr("part_" + id, id));
 const dayOf = iso => { try { return new Date(iso).toLocaleDateString(st.lang === "zh" ? "zh-CN" : "en-GB", { year: yearIn(iso), month: "short", day: "numeric" }); } catch { return String(iso).slice(0, 10); } };
-const daySpan = g => dayOf(g.firstAt) + (g.firstAt.slice(0, 10) !== g.lastAt.slice(0, 10) ? "–" + dayOf(g.lastAt) : "");
+const daySpan = g => [...new Set([dayOf(g.firstAt), dayOf(g.lastAt)])].join("–");
 // A run id short enough for a list: "run-" and its first 12 characters after it.
 const cmpRunId = id => String(id).replace(/^(run-)?(.{12}).*$/u, "$1$2");
 const cmpIsDemo = () => !!st.source && st.source.demo === "compare";

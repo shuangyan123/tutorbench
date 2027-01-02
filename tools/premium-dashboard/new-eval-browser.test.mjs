@@ -413,7 +413,7 @@ test("with the helper: Core's materials, a quick test planned, confirmed and sta
       const sent = await h.eval("neNow().plan.form");
       assert.deepEqual(runs[0][1], { planId: runs[0][1].planId, target: sent.target, options: sent.options }, "the start names the plan, the target and the options of the form");
       assert.deepEqual(await h.eval("[st.wb.run.exitCode, st.wb.live.state.latest.jobsDone, st.wb.live.state.latest.jobsTotal]"), [0, 1, 1]);
-      assert.match(await h.text("#wb-5 .wb-run-line"), /^The child exited normally \(exit code 0\) and Core reports the batch complete\. .*not that the evaluation passed/u);
+      assert.match(await h.text("#wb-5 .wb-run-said"), /^The run ended normally \(exit code 0\) and Core reports the batch complete\. .*not that the evaluation passed/u);
       // Used: said, with the way to plan again; never a second start of the same plan.
       assert.equal((await h.eval(entryOf("neNow().plan"))).gate, "used");
       assert.match(await h.text("#wb-5 .wb-hold"), /started once/u);
@@ -429,7 +429,7 @@ test("with the helper: Core's materials, a quick test planned, confirmed and sta
       // The batch's dossier: its output folder is read (as the folder picker would hand it); nothing opens by itself, and
       // the dossier of the batch is opened by hand (final attribution check: it is the batch's, not proof of this run).
       const batch = e.batch;
-      assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + rel + " for the batch dossier$", "u"));
+      assert.deepEqual([await h.text("#wb-5 .wb-dossier"), await h.text("#wb-5 .wb-dossier-where")], ["Open the results folder", "In the window that opens, pick " + rel]);
       await h.call(() => { document.querySelector("#wb-5 .wb-dossier").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       // N9-B: the folder check also carries the execution id from the helper's receipt (N9-A), so the proof after loading
       // looks for that execution's progress, never for the newest one.
@@ -603,7 +603,7 @@ test("with the helper: paths typed by hand, materials or ledger changed after th
       await h.eval(SPY);
       // This plan's run has ended, and the page has drawn it: until the helper answers a second start the page still holds
       // the first run, which was refused too, and a run's end is drawn only after its progress has been read.
-      const REFUSED = "st.wb.run && st.wb.run.state === 'exited' && st.wb.run.planId === neNow().plan.planId && !/^Child process started/u.test(document.querySelector('#wb-5 .wb-run-line').textContent)";
+      const REFUSED = "st.wb.run && st.wb.run.state === 'exited' && st.wb.run.planId === neNow().plan.planId && !/^The run has started/u.test(document.querySelector('#wb-5 .wb-run-line').textContent)";
       // The tape changes after the plan: the helper starts the child, Core refuses to run, nothing is written.
       await h.click("#ne-confirm");
       writeFileSync(join(repo, m.tape), readFileSync(join(repo, m.tape), "utf8") + " ");
@@ -873,7 +873,7 @@ test("with the helper (R03): a dossier of the same batch id from another folder 
       assert.equal(await h.call(id => !!catEntry(id) && catEntry(id).has.records, "premium/" + batch), true);
       assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier:not([data-open-folder])')"), false, "no direct dossier of another folder");
       assert.match(await h.text("#wb-5 .wb-load-miss"), /does not hold this run's progress/u);
-      assert.match(await h.text("#wb-5 .wb-dossier"), new RegExp("^Open " + two + " for the batch dossier$", "u"));
+      assert.deepEqual([await h.text("#wb-5 .wb-dossier"), await h.text("#wb-5 .wb-dossier-where")], ["Open the results folder", "In the window that opens, pick " + two]);
       // Folder one read again by mistake: no dossier opens, and the page says why.
       await h.call(() => { document.querySelector("#wb-5 button.wb-dossier[data-open-folder]").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
       await loadFolder(h, folderFiles(one));
@@ -1042,7 +1042,7 @@ test("with the helper: a start whose answer is lost after the child started is t
       await h.click("#wb-5 .wb-start");
       await h.until("!!st.wb.launch && !!st.wb.launch.error", "the lost answer");
       await h.until("st.wb.run && st.wb.run.planId === neNow().plan.planId && st.wb.run.state === 'exited' && st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 300);
-      assert.match(await h.text("#wb-5 .wb-run-line"), /^The child exited normally \(exit code 0\) and Core reports the batch complete\. .*not that the evaluation passed/u);
+      assert.match(await h.text("#wb-5 .wb-run-said"), /^The run ended normally \(exit code 0\) and Core reports the batch complete\. .*not that the evaluation passed/u);
       assert.equal(await h.eval("wbGate(neNow().plan)"), "used");
       assert.equal((await calls(h, "POST /api/run")).length, 1);
     });
@@ -1215,14 +1215,57 @@ test("with the helper (R07): leaving the view during a run and coming back to th
       await h.until("st.view === 'new' && !!document.getElementById('wb-5')", "the new evaluation again");
       assert.ok(await polls() <= 5, "one polling chain after coming back");
       await h.until("st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run followed to its end", 300);
-      await h.until("!/^Child process started/u.test(document.querySelector('#wb-5 .wb-run-line').textContent)", "the line drawn again");
-      assert.match(await h.text("#wb-5 .wb-run-line"), /^The child exited normally \(exit code 0\) and Core reports the batch complete\./u);
+      await h.until("!/^The run has started/u.test(document.querySelector('#wb-5 .wb-run-line').textContent)", "the line drawn again");
+      assert.match(await h.text("#wb-5 .wb-run-said"), /^The run ended normally \(exit code 0\) and Core reports the batch complete\./u);
       // The workbench view, the same way.
       await h.eval("location.hash = '#overview'; true");
       await h.until("st.view === 'overview'", "another view");
       await sleep(1000);
       await h.eval("location.hash = '#workbench'; true");
       await h.until("st.view === 'workbench' && !!st.wb.timer", "the workbench following again");
+    });
+  });
+});
+
+// The first run of one's own (cycle 6): where the page opens, what stands where nothing is planned yet, and the place
+// under the reader's eyes through Confirm, Start and the run's own redraws.
+test("with the helper (first run): the page opens on Start, an empty workbench has one empty plate, Confirm and Start keep the reader at the run, and its end leads with the results", { timeout: 300000 }, async t => {
+  await withHelper(t, "first", async ({ url, origin, rel, saved }) => {
+    await withPage({ url, origin, width: 1366, height: 768 }, async h => {
+      await h.until("st.view === 'desk' && !!(st.wb && st.wb.helper)", "Start, with the helper", 200);
+      // The third way in leads to a new evaluation; the steps for getting the helper are not shown to who has it.
+      const card = await h.eval("(() => { const b = [...document.querySelectorAll('#start button')].find(n => n.textContent.trim() === 'Set up a new evaluation'); if (!b) return false; b.click(); return true; })()");
+      assert.ok(card, "the way to a new evaluation");
+      await h.until("st.view === 'new'", "the new evaluation");
+      await h.eval("setView('workbench'); true");
+      await h.until("!!document.getElementById('wb-2')", "the workbench");
+      assert.deepEqual(await h.eval("[...document.querySelectorAll('.wb-plate')].filter(n => n.offsetHeight > 0).map(n => n.id)"), ["wb-1", "wb-2"], "nothing planned: the setup and one empty plate");
+      assert.equal(await h.text("#wb-2-title"), "No plan yet");
+      await h.eval("setView('new'); true");
+      await quickReady(h, rel);
+      await h.fill("#ne-repeats", "40");
+      await nePlan(h, saved);
+      // Where a plate's title stands in the window, and what holds the keyboard.
+      const at = () => h.eval("(() => { const n = document.getElementById('wb-5-title'), r = n.getBoundingClientRect(); return { top: Math.round(r.top), view: innerHeight, focus: document.activeElement && document.activeElement.id }; })()");
+      const seen = (a, when) => assert.ok(a.top > 40 && a.top < a.view * .8, when + ": the run's title stands at " + a.top + " of " + a.view);
+      await h.click("#ne-confirm");
+      await sleep(900);
+      const confirmed = await at();
+      seen(confirmed, "after Confirm");
+      assert.equal(confirmed.focus, "wb-5-title");
+      await h.click("#wb-5 .wb-start");
+      for (let i = 0; i < 6; i++) { await sleep(150); seen(await at(), "while it starts"); }
+      await h.until("st.wb.run && st.wb.run.state === 'exited' && !!st.wb.live.state && st.wb.live.state.phase === 'complete'", "the run's end", 300);
+      await h.until(() => !!document.querySelector("#wb-5 .wb-run-line.ok"), "the line of its end");
+      await sleep(300);
+      seen(await at(), "at its end");
+      // The title says it is done; then the one leading button, before every figure.
+      assert.equal(await h.text("#wb-5-title"), "Done: all 40 conversations have a score");
+      assert.deepEqual(await h.eval("(() => { const p = document.getElementById('wb-5'), b = p.querySelector('.wb-dossier'), f = p.querySelector('.rates'); return [b.classList.contains('btn-primary'), p.querySelectorAll('.btn-primary').length, !!(b.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING), b.getBoundingClientRect().bottom < innerHeight]; })()"), [true, 1, true, true]);
+      // A replay costs nothing: said as such, with what Core works out for a live run folded below it, not hidden.
+      assert.equal(await h.text("#wb-3-title"), "This run costs nothing");
+      assert.match(await h.text("#wb-3 .wb-free"), /^All of it is replay: no paid service is called\. Run live, the same calls would cost \$[\d.,]+ at most by the price table; the budget is \$[\d.,]+\.$/u);
+      assert.ok(await h.eval("!!document.querySelector('#wb-3 details.techd table.wb-calls')"), "Core's calls and prices stay on the plate");
     });
   });
 });
@@ -1236,21 +1279,24 @@ test("with the helper (attribution 1): even the folder holding the run's own pro
       await quickReady(h, one);
       await quickRun(h, saved, one, batch);
       // The run's own output folder is read: the folder holds the progress the helper read for this run ...
-      await h.call(() => { document.querySelector("#wb-5 button.wb-dossier[data-open-folder]").dispatchEvent(new MouseEvent("click", { bubbles: false })); return true; });
+      // (pressed as a person does, with the browser's own folder window left out)
+      await h.call(() => { document.getElementById("pick-folder").click = () => {}; document.querySelector("#wb-5 button.wb-dossier[data-open-folder]").click(); return true; });
       await loadFolder(h, folderFiles(one));
       await sleep(400);
+      const stands = await h.eval("[Math.round(document.getElementById('wb-5-title').getBoundingClientRect().top), innerHeight]");
+      assert.ok(stands[0] > 40 && stands[0] < stands[1] * .5, "the page stays at the run its folder was asked for from: " + stands);
       // The folder is found by the execution the helper's receipt names (N9-A), not by the newest one in the progress file.
       assert.equal(await h.call((o, b) => wbRunProof(o, b, st.wb.run.invocationId).ok, one, batch), true, "the folder holds the progress of the helper's execution");
       assert.equal(await h.call((o, b) => wbRunProof(o, b, null).why, one, batch), "noreceipt", "no receipt, no folder");
       // ... and still nothing opens, and nothing is offered as this run's result: the batch dossier, said for what it is.
       assert.equal(await h.eval("st.view"), "new", "no dossier opens by itself");
       // The run line says how the child ran and stops there: it sends no one to a dossier for this run's results.
-      assert.match(await h.text("#wb-5 .wb-run-line > span"), /not that the evaluation passed\.$/u);
+      assert.match(await h.text("#wb-5 .wb-run-said > span"), /not that the evaluation passed\.$/u);
       assert.doesNotMatch(await h.text("#wb-5 .wb-run-line"), /research dossier/u);
       assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier:not([data-open-folder])')"), false, "nothing offered as this run's dossier");
       assert.equal(await h.eval("!!document.querySelector('#wb-5 .wb-load-miss')"), false);
       assert.equal(await h.eval("!!document.querySelector('#wb-5 button.wb-dossier[data-open-folder]')"), false, "the folder is read: not asked for again");
-      assert.equal(await h.text("#wb-5 button.wb-batch-dossier"), "View the batch dossier");
+      assert.equal(await h.text("#wb-5 button.wb-batch-dossier"), "See this batch's results");
       // Since N9-B the batch dossier is said to be the batch's, cumulative; this execution's own records are in the history.
       assert.match(await h.text("#wb-5 .wb-batch-note"), new RegExp("^The batch dossier is batch " + batch + " in all: every file of it the page has read, earlier and other executions included; the records this execution clearly committed are listed only in the execution history\\.$", "u"));
     });
@@ -1270,9 +1316,9 @@ test("with the helper (attribution 2): the batch dossier is opened by hand, even
       await quickRun(h, saved, two, null);
       assert.deepEqual(await h.eval("[st.wb.run.batchId, st.wb.run.out]"), [batch, two]);
       // Offered by hand as the batch's dossier, beside why it is not from this run's output folder and the folder to read.
-      assert.equal(await h.text("#wb-5 button.wb-batch-dossier"), "View the batch dossier");
+      assert.equal(await h.text("#wb-5 button.wb-batch-dossier"), "See this batch's results");
       assert.match(await h.text("#wb-5 .wb-load-miss"), /does not hold this run's progress .*the batch dossier is not from this run's output folder/u);
-      assert.match(await h.text("#wb-5 button.wb-dossier[data-open-folder]"), new RegExp("^Open " + two + " for the batch dossier$", "u"));
+      assert.deepEqual([await h.text("#wb-5 .wb-dossier"), await h.text("#wb-5 .wb-dossier-where")], ["Open the results folder", "In the window that opens, pick " + two]);
       assert.equal(await h.eval("st.view"), "new");
       // Opened by hand: the head says first that this is the batch's dossier, not the run's result.
       await h.click("#wb-5 button.wb-batch-dossier");

@@ -16,8 +16,9 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global $, DEMO, T, oneOf, TextDecoder, clear, el, getComputedStyle, neConfirmPlate, neModes, neProto, neStage, neTouch, pip, render, st, svg, t, wbApi, wbBusy, wbConfirmed, wbErrorWord,
-  wbFollow, wbGate, wbGateWord, wbHead, wbHoldRedraws, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbState, wbTakePlan, wbUsd */
+/* global $, clear, DEMO, el, getComputedStyle, neConfirmPlate, neModes, neProto, neStage, neTouch, oneOf, pip, render, st,
+  svg, T, t, TextDecoder, wbApi, wbBusy, wbConfirmed, wbErrorWord, wbFollow, wbGate, wbGateWord, wbGoOn, wbHead,
+  wbHoldRedraws, wbKeep, wbMoneyPlate, wbPlanPlate, wbProgressPlate, wbRequestPlan, wbSha, wbState, wbTakePlan, wbUsd */
 /* exported renderSpec, renderSpecLive, spDropFile, spGate, spOwnsDrop, spRefresh */
 
 // The largest spec Core takes (B5-A: UTF-8, at most 256 KiB); the page reads no larger file.
@@ -139,8 +140,11 @@ function spSetText(text, how, name) {
   neTouch();
 }
 function spTyped(e) {
-  const sp = spState();
+  const sp = spState(), had = !!sp.text.trim();
   spSetText(e.target.value, "typed");
+  // The first text in, or the last out, changes what stands over it: the preview, the example and Clear.
+  const bar = document.querySelector(".sp-bar");
+  if (bar && had !== !!sp.text.trim()) bar.replaceWith(spSourceBar(sp));
   spGutter();
   // The title, the aside and the plates follow at once; the preview, which is longer, once typing pauses.
   spTitleNow();
@@ -293,7 +297,7 @@ async function spPlan(opts) {
   w.planSel = w.plans.length - 1;
   w.streamSel = null;
   sp.plan = entry;
-  if (!(opts && opts.stay)) setTimeout(() => { const h = $("wb-2-title"); if (h && st.view === "new") { h.scrollIntoView({ block: "start" }); h.focus({ preventScroll: true }); } }, 0);
+  if (!(opts && opts.stay)) setTimeout(() => { if (st.view === "new") wbGoOn("wb-2"); }, 0);
 }
 // The gate of the workbench's rule for a plan made from an imported spec (app/11, wbGate): a plan of an earlier text
 // stands for that text, not this one; a plan of another batch than the spec's is not the spec's plan.
@@ -376,6 +380,50 @@ function spPlateOne(sp) {
   sec.append(main, el("div", { id: "sp-build", class: "sp-build" }));
   return sec;
 }
+// Codex's formal synthetic example (examples/premium/evaluation-spec.v0.1.json, held equal by a test): for who has no spec
+// yet and wants to see what one says. It is put into the text like anything pasted; nothing is checked or compiled by it.
+const SP_EXAMPLE = `{
+  "schema": "tutorbench.evaluation-spec",
+  "schemaVersion": "0.1",
+  "protocol": "premium.offline-replay",
+  "batchId": "spec-tiles",
+  "question": "How does the synthetic tutor respond on the tiles card?",
+  "materials": {
+    "profile": "synthetic-tiles",
+    "configSha256": "sha256:3750270b5bb4b192ff0c0b976c821d7139743f0b23bec70b7639f25b76ec594c",
+    "tapeSha256": "sha256:23db928fde496ba23efe4ec0d2d4ba3191546dcd50b9ea6c2050259d9c204f7a",
+    "lockSha256": "sha256:eab4e6e77278343065acefe24b3e35bffaca4db39cbba8973952043a5559eb5f",
+    "judgePrompts": "fixture"
+  },
+  "cases": [
+    {
+      "id": "synthetic-tiles",
+      "version": "1.0.0",
+      "contentHash": "sha256:83fab76b0c6066ede3882305c054c2160e6bbe2f6ed0716376cca99a37a56032"
+    }
+  ],
+  "languages": [
+    "en"
+  ],
+  "repeats": 1,
+  "subjects": [
+    {
+      "id": "tiles",
+      "version": "tiles-v1"
+    }
+  ],
+  "scoring": {
+    "criteria": "premium.default",
+    "judgeConfig": "synthetic-panel-v1",
+    "rulesVersion": "1.0.0"
+  },
+  "budget": {
+    "usd": 1,
+    "reserveUsd": 0.01,
+    "hardCapUsd": 1.25
+  }
+}
+`;
 // Where the spec comes from (a file, pasted or typed), and the switch between its preview and its text.
 function spSourceBar(sp) {
   const input = el("input", { type: "file", id: "sp-file", accept: ".json,application/json", class: "sr-only", tabindex: "-1",
@@ -384,8 +432,9 @@ function spSourceBar(sp) {
   const tabs = el("div", { class: "sp-tabs", role: "group", "aria-label": t("spViews") }, ...["preview", "source"].map(v => el("button", {
     type: "button", class: "sp-tab", "data-view": v, "aria-pressed": sp.view === v ? "true" : "false", disabled: v === "preview" && !sp.text.trim(),
     onclick: () => spShow(v) }, t("spView_" + v))));
+  const example = sp.text ? null : el("button", { type: "button", class: "btn-quiet sp-example", onclick: () => { spSetText(SP_EXAMPLE, "typed"); spState().view = "preview"; spRedraw(); } }, t("spExample"));
   const clearBtn = sp.text ? el("button", { type: "button", class: "btn-quiet sp-clear", onclick: () => { spSetText("", "clear"); sp.view = "source"; spRedraw(); } }, t("spClear")) : null;
-  return el("div", { class: "sp-bar" }, el("div", { class: "sp-from" }, pick, input, el("span", { class: "sp-meta", id: "sp-meta" }, ...spMetaKids(sp)), clearBtn), tabs,
+  return el("div", { class: "sp-bar" }, el("div", { class: "sp-from" }, pick, example, input, el("span", { class: "sp-meta", id: "sp-meta" }, ...spMetaKids(sp)), clearBtn), tabs,
     sp.fileError ? el("p", { class: "small wb-err sp-file-err", role: "status", text: sp.fileError }) : null);
 }
 // The file's name (or pasted), its size in bytes, and whether it was changed by hand since it was read.
@@ -413,8 +462,10 @@ function spEditor(sp) {
     onscroll: e => { const g = $("sp-gutter"); if (g) g.scrollTop = e.target.scrollTop; },
     onkeydown: e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); const b = $("sp-check"); if (b && !b.disabled) b.click(); } } });
   ta.value = sp.text;
-  return el("div", { class: "sp-editor" }, el("pre", { id: "sp-gutter", class: "sp-gutter mono", "aria-hidden": "true" }), ta);
+  return el("div", { class: "sp-editor" }, el("pre", { id: "sp-gutter", class: "sp-gutter mono", "aria-hidden": "true" }), ta, el("ol", { id: "sp-sheet", class: "sp-sheet mono", "aria-hidden": "true" }));
 }
+// A box one writes in is not cut over two sheets, its first lines are simply left out: on paper the text stands as lines of its own.
+window.addEventListener("beforeprint", () => { if ($("sp-sheet")) clear($("sp-sheet")).append(...$("sp-text").value.split(/\r?\n/u).map(line => el("li", { text: line || " " }))); });
 // A check's status as the page marks it: ok as passed, warn and block as they are.
 const spSev = c => (c.status === "ok" ? "pass" : c.status);
 // Line numbers, with the lines Core's checks name marked (marks of an earlier text greyed).
@@ -783,7 +834,7 @@ function renderSpecLive() {
     kids.push(money, neConfirmPlate({ mode: "import", config: null }, found, { cfg: null, items: [spLineage(entry)], stale: t("spHoldStale") }),
       wbProgressPlate(plan, { n: 5, hold, entry, form: spFormNow, replan, resumePlan, confirmHere: false }));
   }
-  clear(live).append(...kids);
+  wbKeep(live, () => clear(live).append(...kids));
   if (!found || !found.current) { const p2 = $("wb-2"); if (p2 && plan) p2.classList.add("ne-old"); }
   if (sp.plan && !found) sp.plan = null;
 }

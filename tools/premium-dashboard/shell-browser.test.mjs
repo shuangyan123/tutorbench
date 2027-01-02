@@ -19,7 +19,7 @@
 //   no sideways scroll from 1920 to 960 px), and a batch's calls opened by mouse, keyboard and link.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global allNotes, casePicks, document, Event, File, getComputedStyle, GLASS, HEADS, kindOf, loadFiles, loadSampleScripts, openRun, paintPlant, render, ROOM, SEEN, setTimeout, setView, st, Storage, textBox, views, window */
+/* global allNotes, CanvasRenderingContext2D, casePicks, ClipboardEvent, DataTransfer, document, drawKeep, Event, File, getComputedStyle, GLASS, HEADS, kindOf, leakSpots, loadFiles, loadSampleScripts, navigator, openRun, paintPlant, render, ROOM, SEEN, setTimeout, setView, st, Storage, structuredClone, textBox, views, window */
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -1621,6 +1621,8 @@ test("one's own folder with one tutor: the overview counts its plates without a 
     await go(h, "runs");
     assert.ok(await h.eval(`document.querySelector("#runs .answer-line").textContent.startsWith("Birch") && [...document.querySelectorAll("#runs td.who")].every(n => !n.offsetWidth)`), "the name once");
     await go(h, "checks");
+    // A sum too small for four places is not written as nothing.
+    assert.deepEqual(await h.eval("[0, .00004, .00034, .0012, .5, 2].map(usd)"), ["$0", "$0.00004", "$0.00034", "$0.0012", "$0.5000", "$2.00"]);
     const said = await h.eval(`({ say: document.querySelector(".batches-block .answer-line").textContent, spent: usd(M.batchInfo(st.dataset.batches[0]).spentUsd) })`);
     assert.ok(said.say.includes(said.spent), "it finished, and at what its own line says: " + JSON.stringify(said));
   });
@@ -1669,10 +1671,10 @@ test("a tutor's Markdown and formulas are set as they were meant; one press show
     })()`);
     assert.deepEqual(set, { set: [true, true], head: ["Step 1: Look"], bold: ["low"], soft: ["small"], items: 2, words: true, says: ["θ", "h", "L = h/√θ"], tall: true, root: 1, cells: ["Time", "Shadow", "noon", "5.8 cm"], code: ["for a in x:\n    print(a ** 2)"], small: ["a_b_c"], left: false, unknown: SAID[2], wide: false, page: false });
     // As recorded: the same words with their marks, and back.
-    await pressOn(h.page, ".as-said button");
-    const raw = await h.eval(`({ on: document.querySelector(".as-said button").getAttribute("aria-pressed"), texts: [1, 2, 3].map(n => document.querySelector("#turn-" + n + " .text").textContent), set: document.querySelectorAll(".msg .text.set").length })`);
+    await pressOn(h.page, ".as-said [aria-pressed]");
+    const raw = await h.eval(`({ on: document.querySelector(".as-said [aria-pressed]").getAttribute("aria-pressed"), texts: [1, 2, 3].map(n => document.querySelector("#turn-" + n + " .text").textContent), set: document.querySelectorAll(".msg .text.set").length })`);
     assert.deepEqual(raw, { on: "true", texts: SAID, set: 0 });
-    await pressOn(h.page, ".as-said button");
+    await pressOn(h.page, ".as-said [aria-pressed]");
     assert.equal(await h.eval(`document.querySelectorAll("#turn-1 .text.set").length`), 1);
   });
 });
@@ -1699,7 +1701,7 @@ test("the marks do not get into slips and lists, nor in the way of a search; a t
     await h.sample();
     await h.eval(`openRun(globalThis.PREMIUM_SAMPLE.records.find(r => r.attempts.every(a => a.transcript.every(l => !/[*\x60$]/u.test(l.text || "")))).runId); true`);
     await h.until("!!document.querySelector('#turn-1 .text')", "a conversation of the sample");
-    assert.equal(await h.eval(`document.querySelectorAll(".as-said").length`), 0);
+    assert.equal(await h.eval(`document.querySelectorAll(".as-said [aria-pressed]").length`), 0);
   });
 });
 
@@ -1996,12 +1998,25 @@ test("a link to what the open data does not hold says so and offers its folder; 
 
 test("two windows on the same data keep each other's notes, picks and marks, and a note under the pen outlives its window", async () => {
   await withPage({ url: PAGE + "#runs" }, async h => {
-    await h.sample();
     const other = await openPage(h.browser);
     await other.viewport(1280, 900);
-    await other.send("Page.navigate", { url: PAGE + "#runs" });
     const until = async (page, expr, label) => { for (let i = 0; i < 100; i++) { if (await page.evaluate(expr).catch(() => false)) return; await sleep(100); } assert.fail("waited for " + label); };
-    await until(other, "document.readyState === 'complete' && typeof st === 'object'", "the second window");
+    // On a profile made a moment ago Chromium now and then leaves the first window with a store of its own, cut off from every
+    // other window's until it is loaded again. That is the browser's, not the page's: a key of the test's own, written and
+    // read past the page's code, says whether the two are joined.
+    let joined = false;
+    for (let go = 1; go <= 5 && !joined; go++) {
+      for (const page of [h.page, other]) {
+        await page.send("Page.navigate", { url: "about:blank" }); await page.send("Page.navigate", { url: PAGE + "#runs" });
+        await until(page, "document.readyState === 'complete' && typeof st === 'object'", "the window to load");
+        await page.evaluate("localStorage.getItem('joined')");
+      }
+      await h.page.call(n => { localStorage.setItem("joined", String(n)); return true; }, go);
+      for (let i = 0; i < 20 && !joined; i++) { joined = await other.call(n => localStorage.getItem("joined") === String(n), go); if (!joined) await sleep(100); }
+      if (!joined) console.log("the browser keeps the two windows' stores apart, try " + go);
+    }
+    assert.ok(joined, "the browser keeps one store for both windows");
+    await h.sample();
     await other.evaluate("document.getElementById('load-sample').click(); true");
     await until(other, "!!st.dataset", "its sample");
     const [one, two] = await h.eval("RUNS.order.slice(0, 2)");
@@ -2011,6 +2026,7 @@ test("two windows on the same data keep each other's notes, picks and marks, and
     const kept = page => page.evaluate("JSON.parse(localStorage.getItem('premium-dashboard-notes') || '{\"notes\":[]}').notes.map(x => x.text).sort()");
     await start(h.page, one); await start(other, two);
     await write(h.page, "from the first window"); await until(h.page, "allNotes().length === 1", "the first note to be kept");
+    await until(other, "allNotes().length === 1", "the first note to be heard of in the other window");
     await write(other, "from the second window"); await until(other, "allNotes().length === 2", "the second note to be kept beside it");
     assert.deepEqual(await kept(h.page), ["from the first window", "from the second window"]);
     await h.eval("document.getElementById('case-toggle').click(); SEEN.set('run:' + openRunId, true); true");
@@ -2092,5 +2108,54 @@ test("words written from the right are read from the right, code inside them fro
     }));
     assert.deepEqual(arabic, ["rtl", "rtl", "ltr", "ltr"]);
     assert.deepEqual(latin, ["ltr", "ltr", "ltr", null]);
+  });
+});
+
+test("a conversation is taken along as text: whole by its button, and the messages marked with the mouse, without what stands in the margin", async () => {
+  await withPage({ width: 1920, height: 970 }, async h => {
+    await h.sample();
+    const got = await h.page.call(async () => {
+      const v = views().find(v => v.state === "scored" && kindOf(v) === "fail"), said = v.record.transcript.map(l => l.text.trim()), took = [];
+      navigator.clipboard.writeText = async text => { took.push(text); };
+      openRun(v.record.runId); document.getElementById("talk-copy").click(); await new Promise(done => { setTimeout(done, 50); });
+      // From the second letter of the first message to the end of the third.
+      const boxes = [...document.querySelectorAll("#drawer .msg > .text")].slice(0, 3), range = document.createRange(), text = n => { while (n.firstChild) n = n.firstChild; return n; };
+      range.setStart(text(boxes[0]), 1); range.setEndAfter(boxes[2]);
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      const copy = of => { const data = new DataTransfer(), e = new ClipboardEvent("copy", { bubbles: true, cancelable: true, clipboardData: data }); document.body.dispatchEvent(e); return [e.defaultPrevented, data.getData("text/plain"), of]; };
+      const some = copy(); sel.removeAllRanges(); range.setStart(text(boxes[0]), 1); range.setEnd(text(boxes[0]), 3); sel.addRange(range);
+      return { took, said, some, one: copy(), url: window.location.href };
+    });
+    const [whole] = got.took;
+    assert.equal(got.took.length, 1);
+    let at = 0;
+    for (const words of got.said) { const next = whole.indexOf(words, at); assert.ok(next >= at, words); at = next + words.length; }
+    assert.match(whole, /^[a-z]+ · \S+/u); assert.match(whole, /\nTutor \(turn 1\): /u); assert.match(whole, /synthetic/iu); assert.ok(whole.trimEnd().endsWith(got.url));
+    assert.deepEqual(got.some.slice(0, 2), [true, "Student: " + got.said[0].slice(1) + "\n\nTutor (turn 1): " + got.said[1] + "\n\nStudent: " + got.said[2] + "\n"]);
+    assert.equal(got.one[0], false, "a word or two within one message are copied as always");
+  });
+});
+
+test("on the saved picture only the words that gave the answer away are red in a long reply, a short one is red whole, and words from the right stand at the right", async () => {
+  await withPage({ width: 1920, height: 970 }, async h => {
+    await h.sample();
+    const got = await h.page.call(async () => {
+      const v = views().find(v => v.state === "scored" && kindOf(v) === "fail" && leakSpots(v).size === 0 && v.scoring.merged.leakTurns.length), turn = Math.min(...v.scoring.merged.leakTurns), r = structuredClone(v.record);
+      const drawn = async record => {
+        const out = [], own = CanvasRenderingContext2D.prototype.fillText, asked = st.dataset.runs;
+        st.dataset.runs = asked.map(x => (x.runId === record.runId ? record : x));
+        CanvasRenderingContext2D.prototype.fillText = function (text, x, y) { out.push([text, String(this.fillStyle), this.direction, Math.round(x), Math.round(y)]); return own.call(this, text, x, y); };
+        try { await drawKeep(record); } finally { CanvasRenderingContext2D.prototype.fillText = own; st.dataset.runs = asked; }
+        return out;
+      };
+      const say = text => { const c = structuredClone(r); for (const list of [c.transcript, ...(c.attempts || []).map(a => a.transcript || [])]) for (const l of list) if (l.role === "tutor" && l.turn === turn) l.text = text(l.text); return c; };
+      const words = r.transcript.find(l => l.role === "tutor" && l.turn === turn).text, more = " Take your time with the rest of it, and tell me what you notice when you change one of the numbers. There is no hurry at all. ".repeat(4);
+      return { words, short: await drawn(r), long: await drawn(say(x => "Let us look at it together, slowly." + more + x + more)), arabic: await drawn(say(() => "\u0645\u0627 \u0647\u0648 \u0623\u0648\u0644 \u0631\u0642\u0645\u061f")) };
+    });
+    const red = list => list.filter(([, colour]) => colour === "#a8231f").map(([text]) => text).slice(2).join(" ").replace(/\s+/gu, " ").trim();     // after the verdict and the word "Tutor"
+    assert.equal(red(got.short), got.words);
+    assert.ok(got.words.startsWith(red(got.long).slice(0, 12)) && red(got.long).length <= got.words.length + 1, red(got.long));
+    assert.ok(got.long.some(([text, colour]) => /hurry|numbers/u.test(text) && colour === "#0e0f14"));
+    assert.ok(got.arabic.some(([text, , way, x]) => /[\u0600-\u06ff]/u.test(text) && way === "rtl" && x === 1480));
   });
 });
