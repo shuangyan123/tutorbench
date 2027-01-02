@@ -1952,10 +1952,21 @@ test("heard, not seen: a title is said once, a rate says what it is, the list is
     assert.deepEqual(await plates(), ["III.1", "III.2", "III.3", "III.4"]);
     await go(h, "overview");
     assert.deepEqual(await plates(), ["I", "II", "III", "IV", "V", "VI"]);
-    // The tail of a g or a y on a book's cover stays whole.
+    // The tail of a g or a y on a book's cover stays whole. Where the tail ends is worked out from the baseline and the
+    // letter's shape at 200px: at its own size a browser may round both to whole pixels, by how this computer draws text.
     await go(h, "catalogue");
-    assert.deepEqual(await h.eval(`(() => { const c = document.createElement("canvas").getContext("2d"); return [...document.querySelectorAll(".cs-id")].filter(n => n.offsetWidth).filter(n => { const s = getComputedStyle(n), r = document.createRange(); r.selectNodeContents(n);
-      c.font = s.fontWeight + " " + s.fontSize + " " + s.fontFamily; const m = c.measureText("gyj"), last = [...r.getClientRects()].pop(); return n.getBoundingClientRect().bottom < last.top + m.fontBoundingBoxAscent + m.actualBoundingBoxDescent + .5; }).length; })()`), 0);
+    assert.deepEqual(await h.page.call(() => {
+      const c = document.createElement("canvas").getContext("2d");
+      return [...document.querySelectorAll(".cs-id")].filter(n => n.offsetWidth).map(n => {
+        const s = getComputedStyle(n), base = document.createElement("span");
+        base.style.cssText = "display:inline-block;width:0;height:0";
+        n.append(base);
+        c.font = s.fontWeight + " 200px " + s.fontFamily;
+        const tail = base.getBoundingClientRect().bottom + c.measureText("gyj").actualBoundingBoxDescent * parseFloat(s.fontSize) / 200, room = n.getBoundingClientRect().bottom - tail;
+        base.remove();
+        return [n.textContent, Math.round(room * 100) / 100];
+      }).filter(([, room]) => room < .5);
+    }), [], "names whose letters have less than half a pixel under their tails");
   });
 });
 test("a link to what the open data does not hold says so and offers its folder; flowers whose picture did not come say so and come on asking", async () => {
