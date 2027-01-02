@@ -13,6 +13,7 @@ import {
   type TutorEvalReportLocale,
 } from "../reporting/index.js";
 import { runTutorBenchmark } from "../runner/index.js";
+import { runHistoryImportSafely } from "./tutor-history-import.js";
 import {
   buildTutorBaselineEvaluationArtifact,
   evaluateTutorResponseCorpus,
@@ -175,6 +176,7 @@ export type TutorbenchCliOptions =
   | { readonly help: false; readonly run: TutorbenchRunOptions }
   | { readonly help: false; readonly collect: TutorbenchCollectCliOptions }
   | { readonly help: false; readonly collectModel: TutorbenchCollectModelCliOptions }
+  | { readonly help: false; readonly historyImport: readonly string[] }
   | { readonly help: false; readonly evaluate: BenchmarkCorpusCliOptions }
   | {
       readonly help: false;
@@ -201,6 +203,9 @@ export function parseTutorbenchArgs(
 ): TutorbenchCliOptions {
   if (args.length === 0 || args[0] === "--help" || args[0] === "-h") {
     return { help: true };
+  }
+  if (args[0] === "history-import") {
+    return { help: false, historyImport: args.slice(1) };
   }
   if (args[0] === "collect") {
     const collect = parseTutorbenchCollectArgs(args.slice(1));
@@ -515,6 +520,7 @@ Usage:
   tutorbench collect --http <url> --provider <id> --model <id> --prompt-version <id> --provenance <value> [options]
   tutorbench collect-model --http <url> --provider <id> --model <id> [options]
   tutorbench evaluate --corpus <path> [options]
+  tutorbench history-import --help
   tutorbench health --http <url> --tutor-provider <id> --tutor-model <id> --prompt-version <id> [options]
   tutorbench health-compare --baseline <dir> --candidate <dir> --baseline-suite <file> --candidate-suite <file> --output <file>
   tutorbench review-translate --evaluation <path> --output <path> [options]
@@ -543,6 +549,7 @@ Commands:
   collect               Freeze Product Tutor responses from TutorTurnInput
   collect-model         Freeze canonical model responses from ExecutionPacket
   evaluate              Offline corpus replay and preliminary evaluation
+  history-import        Private historical evidence shadow, research-only
   health-compare        Compare preserved baseline/candidate Tutor Health Findings
   health                Run finding-first Tutor Health against an external HTTP Tutor
   review-translate      Build an isolated, review-only translation sidecar
@@ -741,7 +748,9 @@ export async function main(args = process.argv.slice(2)): Promise<void> {
     }
     return;
   }
-  if ("quickstart" in options) {
+  if ("historyImport" in options) {
+    await runHistoryImportSafely(options.historyImport);
+  } else if ("quickstart" in options) {
     await runTutorbenchQuickstart(options.quickstart);
   } else if ("run" in options) {
     await runTutorbench(options.run);
