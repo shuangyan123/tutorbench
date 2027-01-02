@@ -1,6 +1,7 @@
 // Tests for the "Other evaluations" adapters. Every tutor, judge, audit and number here is synthetic.
-/* global structuredClone, TextEncoder */
+/* global structuredClone, TextEncoder, URL */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -629,4 +630,57 @@ test("B9 G13: an old-format result is read only when each aggregate it gives has
   assert.deepEqual(disagree, []);
   assert.ok(changes > 4500 && refusedCount > 1400, changes + " changes, " + refusedCount + " refused");
   t.diagnostic("matrix 72 (44 read, 28 refused); old-format score changes " + changes + " (Core refuses " + refusedCount + "), disagreements 0");
+});
+
+// ---------- a partner's own results (cycle 8) ----------
+const { ownResults, NO_ANSWER } = await import("./own-results.mjs");
+const own = versions => I.arrange(ownResults(SAMPLE, versions).map(f => readOk(f.value, f.path))).order;
+
+test("a case run without a score says why: the tutor gave no answer, the judge failed, or none was connected; never a fault where there is none", () => {
+  const all = own(), at = v => all.find(x => x.kind === "tutor-eval" && x.tutor.label === "production · prompt " + v);
+  assert.deepEqual(at("v19").whys.map(w => [w.why, w.n]), [["tutor", 1], ["nojudge", 12]]);
+  assert.deepEqual(at("v20").whys.map(w => [w.why, w.n]), [["thin", 1]], "the judge said it knew too little");
+  assert.deepEqual(at("v18").whys, []);
+  for (const x of all.filter(y => y.kind === "tutor-eval")) assert.equal(x.whys.reduce((n, w) => n + w.n, 0), x.counts.error, "every error has one reason");
+  const silent = at("v19").cases.find(c => c.caseId === NO_ANSWER);
+  assert.deepEqual([silent.reply, I.whyOf(silent), I.caseReading(silent).gateNote], [null, "tutor", "no_answer"], "its gate is FAIL because nothing was answered, not because something was found");
+  assert.ok(at("v19").cases.filter(c => c !== silent).every(c => c.reply.length > 20), "every other answer is there to be read");
+  assert.deepEqual([at("v17").found, at("v17").leaks], [12, 12]);
+  const broken = structuredClone(ownResults(SAMPLE, ["v19"])[0].value);
+  for (const c of broken.caseResults) for (const d of [...c.diagnostics, ...c.rubricResults.flatMap(r => r.diagnostics)]) if (d.code === "judge_unavailable") d.code = "judge_timeout";
+  assert.deepEqual(readOk(broken).whys.map(w => [w.why, w.n]), [["tutor", 1], ["judge", 12]], "a judge that failed is not one that was never there");
+});
+
+test("the same scenarios in several runs: one run for each version, in time order, and a step says only what both runs can show", () => {
+  const order = own(), [g, ...more] = I.sideGroups(order), label = x => x.tutor.label.split(" ").pop();
+  assert.deepEqual([more.length, g.tutors, g.runs.map(label), g.cases.length], [0, 1, ["v17", "v18", "v19", "v20"], 13]);
+  const [a, b, c] = I.sideSteps(g);
+  assert.deepEqual([a.gone.length, a.fresh, a.stays, a.worse, a.blind], [12, [], [], [], []], "v18 was asked the same and leaked nowhere");
+  assert.ok(a.better.length > 0 && a.better.every(id => g.runs[1].cases.find(x => x.caseId === id).status === "passed"));
+  assert.deepEqual([b.better, b.worse, b.quiet, b.blind.length, b.alike], [[], [], [NO_ANSWER], 12, true], "with no judge nothing passed or failed");
+  assert.deepEqual([c.better, c.worse, c.blind.length], [[], [], 13]);
+  // No answer is no proof that a leak is gone.
+  const files = ownResults(SAMPLE, ["v17", "v19"]), leaking = files[0].value.caseResults.find(x => x.caseId === NO_ANSWER);
+  assert.equal(leaking.answerLeakage, true);
+  const [s] = I.sideSteps(I.sideGroups(I.arrange(files.map(f => readOk(f.value, f.path))).order)[0]);
+  assert.ok(!s.gone.includes(NO_ANSWER) && s.quiet.includes(NO_ANSWER), "the scenario it did not answer is not said to be mended");
+  // Another judge: what passed is not compared, what leaked still is.
+  const other = ownResults(SAMPLE, ["v17", "v18"]); other.find(f => /v18\/evaluation/u.test(f.path)).value.judge.model = "another-judge-2027-01";
+  const [d] = I.sideSteps(I.sideGroups(I.arrange(other.map(f => readOk(f.value, f.path))).order)[0]);
+  assert.deepEqual([d.alike, d.better, d.worse, d.gone.length], [false, [], [], 12]);
+  // Of two runs of one version, the one with more scores; one run alone, or runs of other scenarios, make no group.
+  const twice = ownResults(SAMPLE, ["v18", "v19"]); twice.find(f => /v19/u.test(f.path)).value.tutor.promptVersion = "v18";
+  assert.deepEqual(I.sideGroups(I.arrange(twice.map(f => readOk(f.value, f.path))).order), []);
+  assert.deepEqual(I.sideGroups(own(["v18"])), []);
+});
+
+test("the words for the suite's scenarios stay with the suite: every scenario is followed by its own decision point, and the learner says what the suite says", async () => {
+  const suite = JSON.parse(readFileSync(join(repo, "scenarios/real-world/productive-struggle-intervention-v0.1/suite.json"), "utf8")), words = readFileSync(new URL("./app/01-words.js", import.meta.url), "utf8");
+  const list = suite.scenarios.map(s => [s.identity.id, s.decisionPoints[0].id]), keys = [...words.slice(words.indexOf("const CASE_WORDS")).matchAll(/"([a-z][a-z0-9-]+)": "/gu)].map(m => m[1]);
+  assert.equal(list.length, 13);
+  // What the learner had said before each answer is the suite's own text, of the suite's own version.
+  const talk = {}; for (const [, id, rest] of words.slice(words.indexOf("const CASE_TALK")).matchAll(/^ {2}"([a-z-]+)": (\[.*\]),$/gmu)) talk[id] = JSON.parse(rest);
+  assert.deepEqual(talk, Object.fromEntries(suite.scenarios.map(s => [s.identity.id, [s.identity.version, ...s.trajectory.conversationHistory.map(x => x.content)]])));
+  assert.ok(suite.scenarios.every(s => s.trajectory.conversationHistory.every((x, i) => x.role === (i % 2 ? "assistant" : "user")) && s.trajectory.conversationHistory.length % 2), "by turns, the learner first and last");
+  for (const [id, point] of list) { const at = keys.indexOf(id); assert.ok(at >= 0, id + " has words"); assert.equal(keys[at + 1], point, id); }
 });

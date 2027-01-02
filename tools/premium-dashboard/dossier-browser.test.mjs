@@ -15,7 +15,7 @@
 //   what is visible, no word missing, and a big catalogue that stays quick.
 //
 // Needs Chrome or Chromium (CHROME_PATH, or google-chrome / chromium on the PATH). Run by the quality CI job.
-/* global CSS, document, Event, File, performance, setTimeout, window, DOS, catEntry, catalogueNow, chapterName, code, exportPack, goChapter, loadFiles, openDossier, relayout, t */
+/* global CSS, document, Event, File, performance, setTimeout, window, DOS, catEntry, catalogueNow, chapterName, code, exportPack, goChapter, loadFiles, openDossier, relayout, setView, t */
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { dirname, join } from "node:path";
@@ -24,6 +24,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { inflateSync } from "node:zlib";
 import { findBrowser, launchBrowser, openPage } from "../../scripts/website-browser.mjs";
 import { pressOn } from "./browser-press.mjs";
+import { OWN, ownResults } from "./own-results.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = pathToFileURL(join(here, "index.html")).href;
@@ -370,6 +371,11 @@ test("each system keeps its unit; nothing is added up across systems", async () 
     // A Health dossier: its own unit and coverage, no pass rate; its TutorEval result is a link, not a merged figure.
     const health = await h.eval("catalogueNow().entries.find(e => e.system === 'tutor-health' && e.relations.length).id");
     await h.open(health);
+    // Its findings begin with the gravest: dimension after dimension, and an answer given away before the other critical ones.
+    const grave = await h.eval(`(() => { const all = st.inst.order.filter(x => x.kind === "tutor-health" && new Set(x.findings.map(f => f.severity)).size > 1);
+      return all.map(x => { const list = findingsList(x, null), by = new Map(x.findings.map(f => [f.id, IN.SEVERITIES.indexOf(f.severity) * 2 + (f.type === "answer_leakage" ? 0 : 1)])), ids = [...list.querySelectorAll(".finding")].map(f => f.dataset.finding), heads = [...list.querySelectorAll(".ffam")];
+        const first = heads.map(f => by.get(f.nextElementSibling.dataset.finding)); return { all: ids.length === x.findings.length, sorted: first.every((v, i) => !i || v >= first[i - 1]), first: by.get(ids[0]) === Math.min(...by.values()) }; }); })()`);
+    assert.ok(grave.length >= 1 && grave.every(x => x.all && x.sorted && x.first), JSON.stringify(grave));
     const text = await h.eval("document.getElementById('plates').textContent");
     assert.doesNotMatch(text, /pass rate/iu);
     assert.match(text, /dimension/iu);
@@ -1007,6 +1013,104 @@ test("a chapter's plates are numbered as one reads them, and the list of plates 
       const roman = page[0].split(".")[0];
       assert.deepEqual(page, page.map((_, i) => roman + "." + (i + 1)), chapter + ": in the order of the page");
       assert.deepEqual(list, page.length > 1 ? page : list, chapter + ": the list of plates agrees");
+    }
+  });
+});
+
+// ---------- a partner's own results (cycle 8) ----------
+await import("./sample/instruments-sample.js");
+const openOwn = async (h, versions = OWN) => {
+  const files = ownResults(globalThis.OBSERVATORY_INSTRUMENTS_SAMPLE, versions).map(f => [f.path, JSON.stringify(f.value)]);
+  await h.call(list => { loadFiles(list.map(([path, text]) => { const f = new File([text], path.split("/").pop()); Object.defineProperty(f, "fullPath", { value: path }); return f; }), "own"); return true; }, files);
+  await h.until("!!st.dataset && st.source.kind === 'folder' && !st.reading && st.inst.order.length > 0", "the folder to be read");
+  await sleep(200);
+};
+// The list leaves out the columns these files have no word for and says so once; from there one goes on to where the results are.
+const ownList = h => h.eval(`(() => { setView("catalogue"); const heads = [...document.querySelectorAll(".cat-table thead th")].filter(n => n.getClientRects().length).map(n => n.textContent.trim());
+  return { heads, line: document.querySelector(".cat-srcline").textContent, on: document.querySelector("#way-on .link-btn").textContent, font: new Set([...document.querySelectorAll(".cat-table .cat-open .named")].map(n => getComputedStyle(n).fontSize)).size }; })()`);
+const ownId = (h, v) => h.call(x => catalogueNow().entries.find(e => e.system === "tutor-eval" && e.title === "production · prompt " + x).id, v);
+const seen = (h, id) => h.call(x => { const n = document.getElementById(x); return !n.hidden && n.getClientRects().length > 0; }, id);
+
+test("a team's own results: named by tutor and version, the leak with the tutor's words first, and each reason for a missing score said as it is", async () => {
+  await withPage({ width: 1920, height: 970 }, async h => {
+    await openOwn(h);
+    assert.equal(await h.eval("st.view"), "desk");
+    // What was found waits first; pressing it shows the answer itself.
+    const first = await h.eval("document.querySelector('.desk-line').textContent.replace(/\\s+/g, ' ')");
+    assert.match(first, /gave the answer away 12 times/u); assert.match(first, /production · prompt v17/u);
+    assert.doesNotMatch(await h.eval("document.getElementById('desk').textContent"), /[0-9a-f]{8}-[0-9a-f]{4}-/u, "no run is named by its UUID");
+    await h.click(".desk-line .desk-what");
+    await h.until("st.view === 'dossier' && st.dossier.ch === 'conclusion'", "the conclusion");
+    assert.equal(await h.eval("catEntry(st.dossier.id).title"), "production · prompt v17");
+    const found = await h.eval("(() => { const f = document.querySelector('.founds'), ink = q => getComputedStyle(f.querySelector(q)).color, red = getComputedStyle(Object.assign(document.body.appendChild(document.createElement('i')), { style: 'color: var(--leaf-ink)' })).color; return [f.querySelector('h3').textContent, f.querySelector('.reply-said blockquote').textContent.length > 20, ink('.reply-said blockquote') === red, ink('.reply-asked blockquote') === red]; })()");
+    assert.match(found[0], /gave the answer away 12 times/u); assert.deepEqual(found.slice(1), [true, true, false], "the words that gave it away in red, what the learner had said not");
+    // No judge and no answer are two things, and neither is a failed case.
+    await h.open(await ownId(h, "v19"), "conclusion");
+    const whys = await h.eval("[...document.querySelectorAll('.whys li')].map(n => n.textContent.replace(/\\s+/g, ' '))");
+    assert.equal(whys.length, 2); assert.match(whys[0], /gave no answer/u); assert.match(whys[1], /no judge was connected.*--judge-openai/u);
+    assert.doesNotMatch(await h.eval("document.getElementById('main').textContent"), /passed 0\/13|13 errors/u);
+    // Every answer can be read; the one that never came is said to be missing.
+    await h.open(await ownId(h, "v19"), "evidence");
+    assert.deepEqual(await h.eval("[document.querySelectorAll('.reply-card').length, document.querySelectorAll('.reply-said blockquote').length, document.querySelectorAll('.reply-card .reply-none').length, document.querySelectorAll('.reply-asked blockquote').length]"), [13, 12, 1, 13], "what the learner had said stands beside each");
+    // A press on a leaf of the conclusion opens that answer.
+    await h.open(await ownId(h, "v18"), "conclusion");
+    const leaf = await h.eval("document.querySelector('.leaf-bed li:nth-child(3) button').textContent");
+    await h.click(".leaf-bed li:nth-child(3) button");
+    await h.until("st.dossier.ch === 'evidence' && document.activeElement.matches('.reply-case')", "the answer");
+    assert.ok(leaf.includes(await h.eval("document.activeElement.textContent")), leaf);
+  });
+});
+
+test("did the change help: the versions of one tutor lie under one another, scenario by scenario, and a folder without conversations says where to look", async () => {
+  await withPage({ width: 1920, height: 970 }, async h => {
+    await openOwn(h);
+    // The views that read conversations show one calm page, no legend of zeros, and lead on.
+    for (const v of ["overview", "runs", "checks", "compare"]) {
+      await h.call(x => { setView(x); return true; }, v); await h.page.drawn();
+      assert.equal(await seen(h, "elsewhere"), true, v);
+      assert.deepEqual(await h.eval("[...document.querySelectorAll('#plates > *')].filter(n => !n.hidden && n.getClientRects().length && n.id !== 'elsewhere').map(n => n.id || n.className)"), [], v + ": nothing else beside it");
+    }
+    const list = await ownList(h);
+    assert.deepEqual(list.heads, ["Evaluation", "System", "Size", "Time"]); assert.match(list.line, /do not state: purpose, run mode, state/u); assert.match(list.on, /Other evaluations/u); assert.equal(list.font, 1);
+    // Where other serious failures stand beside an answer given away, that one is named.
+    assert.deepEqual(await h.eval("[leakPart({ leaks: 1, found: 9 }), leakPart({ leaks: 3, found: 3 }), leakPart({ leaks: 0, found: 2 })]"), ["1 gave the answer away", null, null]);
+    await h.eval("setView('compare'); true"); await h.page.drawn();
+    await h.click("#elsewhere .btn-primary");
+    await h.until("st.view === 'instruments' && document.activeElement.id === 'inst-side-t0'", "the versions side by side");
+    assert.match(await h.eval("document.activeElement.textContent"), /production: the same 13 scenarios, answered by 4 versions/u);
+    const says = await h.eval("[...document.querySelectorAll('.side-steps li')].map(n => n.textContent)");
+    assert.equal(says.length, 3);
+    assert.match(says[0], /v17 to prompt v18.*no leak found any more in 12 scenarios/u); assert.match(says[1], /1 not answered.*no judge was connected/u);
+    assert.deepEqual(await h.eval("[document.querySelectorAll('.side-run').length, document.querySelectorAll('.side-case').length, document.querySelectorAll('.side-cell').length]"), [4, 13, 52]);
+    // "No longer found" is not "mended": the foot of the plate says so and names the command that gives a verdict.
+    assert.match(await h.eval("document.querySelector('.side-said').nextElementSibling.textContent"), /what was found, not what is mended.*tutorbench health-compare/u);
+    // One scenario is open from the start; a press opens another, a second press closes it.
+    const open = () => h.eval("[...document.querySelectorAll('.side-case[aria-expanded=\"true\"]')].map(n => n.textContent)");
+    assert.equal((await open()).length, 1);
+    await h.click(".side-case:nth-of-type(6)");
+    const now = await open(); assert.equal(now.length, 1);
+    assert.deepEqual(await h.eval("[document.querySelector('.side-what').textContent, document.querySelectorAll('.side-answer').length]"), [now[0], 4]);
+    await h.click(".side-case[aria-expanded='true']");
+    assert.deepEqual(await open(), []); assert.equal(await h.eval("document.querySelector('.side-said').hidden"), true);
+    await h.click(".side-case:nth-of-type(6)");
+    await h.click(".side-answer:nth-child(2) .link-btn");
+    await h.until("st.view === 'dossier' && st.dossier.ch === 'evidence' && document.activeElement.matches('.reply-case')", "the answers of that version");
+    assert.equal(await h.eval("catEntry(st.dossier.id).title"), "production · prompt v18"); assert.equal(await h.eval("document.activeElement.textContent"), now[0]);
+    // And back from a conclusion to the versions.
+    await h.open(await ownId(h, "v20"), "conclusion");
+    await h.click(".di-ways .link-btn:last-child");
+    await h.until("st.view === 'instruments' && document.activeElement.id === 'inst-side-t0'", "the versions again");
+    // Both languages, every width: no key in place of a word, nothing scrolls sideways.
+    for (const l of ["zh", "en"]) {
+      await h.lang(l);
+      for (const w of [320, 390, 768, 1024, 1366, 1920, 2560]) {
+        await h.page.viewport(w, 900);
+        for (const [v, ch] of [["instruments"], ["overview"], ["v17", "conclusion"], ["v19", "evidence"]]) {
+          if (ch) await h.open(await ownId(h, v), ch); else { await h.call(x => { setView(x); return true; }, v); await h.page.drawn(); }
+          assert.ok(await h.eval("document.documentElement.scrollWidth - document.documentElement.clientWidth") <= 0, `${l} ${w} ${v}: no sideways scroll`);
+          if (w === 1920) assert.doesNotMatch(await h.eval("document.getElementById('main').innerText"), /\b(?:why|side|else|reply|found)[A-Z_][A-Za-z_]+\b|\{[a-z]\}|undefined|NaN/u, `${l} ${v}: every word is there`);
+        }
+      }
     }
   });
 });

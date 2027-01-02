@@ -6,9 +6,9 @@
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
 /* global $, answerCatalogue, answerLine, calm, clear, code, CSS, el, fmtInt, GLASS, hint, innerWidth, kindOf, leadTitle,
-  leafBed, M, MOTION, openDossier, plateNo, score2, secRebuild, slip, sortable, st, svg, syncHash, t, tOr, usd, WB, when,
-  whenShort, yearIn */
-/* exported commonCut, shelfBook, openFromSpine, DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
+  leafBed, listJoin, M, MOTION, openDossier, plateNo, score2, secRebuild, slip, sortable, st, svg, syncHash, t, tOr, usd,
+  WB, when, whenShort, yearIn */
+/* exported titleSpan, commonCut, shelfBook, openFromSpine, DOS, CLOTH, catApplyHash, catDims, catEntry, catFresh, catGrid, catHash, catWhen, catalogueNow, dossierCover,
   eligWord, fitTable, fitTables, purposeWord, renderCatalogue, scaleWord, sourceWord, spineMark, statusWord, systemWord, takeCover */
 
 const DOS = globalThis.ObservatoryDossier;
@@ -317,7 +317,7 @@ function catTable(found, c, narrowed, total) {
       narrowed ? el("span", { class: "count", text: " " + fmtInt(list.length) + " / " + fmtInt(total) }) : null)),
     el("div", { class: "cat-head-side" }, looks, order, every)),
     narrowed ? catChosen(c) : null,
-    list.length ? el("p", { class: "cat-srcline small muted", text: [t("catSourceAll", { s: src }), same.elig && t(same.elig.all ? "catSameElig" : "catMostElig", { v: same.elig.v }), same.mode && t(same.mode.all ? "catSameMode" : "catMostMode", { v: same.mode.v })].filter(Boolean).join(" · ") }) : null);
+    list.length ? el("p", { class: "cat-srcline small muted", text: [t("catSourceAll", { s: src }), same.elig && t(same.elig.all ? "catSameElig" : "catMostElig", { v: same.elig.v }), same.mode && t(same.mode.all ? "catSameMode" : "catMostMode", { v: same.mode.v }), same.bare.length ? t("catUnsaid", { l: listJoin(same.bare.map(k => t("catUnsaid_" + k))) }) : null].filter(Boolean).join(" · ") }) : null);
   if (!list.length) { sec.append(el("p", { class: "empty-note", text: total ? t("catNone") : t("catEmpty") })); return sec; }
   const counts = new Map();
   for (const e of list) counts.set(e.system, (counts.get(e.system) || 0) + 1);
@@ -363,7 +363,9 @@ function catSame(list) {
     const [v, k] = [...n].sort((a, b) => b[1] - a[1])[0] || [];
     return list.length > 3 && k >= all * .6 ? { v, all: k === all } : null;
   };
-  return { mode: most(e => sourceWord(e).mode || (e.system === "premium" ? t("catModeUnstated") : null)), elig: most(eligWord) };
+  // A column no line has a word for goes too, and the line over the table says what the files leave out.
+  const unsaid = { purp: e => purposeWord(e), mode: e => sourceWord(e).mode || e.system === "premium", stat: e => statusWord(e) || e.system === "premium" };
+  return { mode: most(e => sourceWord(e).mode || (e.system === "premium" ? t("catModeUnstated") : null)), elig: most(eligWord), bare: list.length ? Object.keys(unsaid).filter(k => !list.some(unsaid[k])) : [] };
 }
 
 // ---------- the shelf ----------
@@ -372,18 +374,23 @@ function catSame(list) {
 // The backs are rendered (look/spines.webp, look/render/spines.py): five cloths under each other, six thicknesses in a row.
 const SPINES = { cloth: ["ink", "mauve", "rose", "mist", "pearl"], at: [[0, 76], [80, 92], [176, 112], [292, 134], [430, 160], [594, 190]], row: 777, most: [1, 8, 20, 45, 100] };
 // What every one of these names begins with, up to a hyphen: it tells none of them from another.
+// A name made of what the files say (the tutor and its prompt) is set as words; an id somebody gave stays as it is typed. A
+// line of a name ends with its dot, none begins with one.
+const titleSpan = e => el("span", { class: e.named ? "named" : "mono", text: e.named ? e.title.replaceAll(" · ", "\u00a0· ") : e.title });
 function commonCut(titles) {
   const names = [...titles].sort(), a = names[0] || "", z = names[names.length - 1] || "";
   let cut = 0;
   while (names.length > 1 && cut < a.length && a[cut] === z[cut]) cut++;
-  while (cut > 0 && (a.length === cut || !/[-_/]/u.test(a[cut - 1]))) cut--;
+  // Of names made of parts ("production · prompt v17") a whole part is left out, never half a word.
+  const whole = a.includes(" · ") ? s => s.endsWith("· ") : s => /[-_/]$/u.test(s);
+  while (cut > 0 && (a.length === cut || !whole(a.slice(0, cut)))) cut--;
   return cut;
 }
 // The back of one dossier: as thick as it holds much, in its system's cloth.
 function shelfBook(e, cut) {
   const n = SPINES.most.findIndex(m => e.scale.n <= m), [x, w] = SPINES.at[n < 0 ? 5 : n], cloth = Math.max(0, SPINES.cloth.indexOf(CLOTH[e.system] || "pearl"));
   const book = el("button", { type: "button", class: "shelf-book", "data-id": e.id, tabindex: "-1", style: `--x:${x};--y:${cloth * SPINES.row};--w:${w}`,
-    "aria-label": [e.title, systemWord(e), scaleWord(e), stateShort(e)].filter(Boolean).join(", "), onclick: ev => openFromSpine(e, ev.currentTarget) }, el("span", { class: "sb-name", "aria-hidden": "true" }, el("span", { class: "mono", text: e.title.slice(cut) })), e.status.stopped ? el("i", { "aria-hidden": "true", text: "✕" }) : null);
+    "aria-label": [e.title, systemWord(e), scaleWord(e), stateShort(e)].filter(Boolean).join(", "), onclick: ev => openFromSpine(e, ev.currentTarget) }, el("span", { class: "sb-name", "aria-hidden": "true" }, el("span", { class: e.named ? "named" : "mono", text: e.title.slice(cut) })), e.status.stopped ? el("i", { "aria-hidden": "true", text: "✕" }) : null);
   book.wide = w;
   return book;
 }
@@ -432,7 +439,9 @@ function catFigures(e) {
   }
   const row = st.inst.rows[st.inst.order.findIndex(x => DOS.instrumentId(x) === e.id)], x = st.inst.order.find(it => DOS.instrumentId(it) === e.id), h = row && row.headline;
   if (!h) return [];
-  if (e.system === "tutor-eval") return [[String(h.passed), t("pkPassed", { n: h.of })], [h.overallScore == null ? "—" : score2(h.overallScore), t("pkScore")], [String(h.errors || 0), t("pkErrors")]];
+  // What was found comes before what is missing; of a run nobody scored, "0 passed" would be no figure at all.
+  if (e.system === "tutor-eval") return [h.errors < h.of ? [String(h.passed), t("pkPassed", { n: h.of })] : [String(h.of), t("pkCaseRuns")], [h.overallScore == null ? "—" : score2(h.overallScore), t("pkScore")],
+    h.found ? [String(h.found), t(h.leaks === h.found ? "pkLeaks" : "pkFound")] : null, h.errors || !h.found ? [String(h.errors || 0), t(h.whys.length === 1 ? "pkWhy_" + h.whys[0].why : h.errors ? "pkNoScore" : "pkErrors")] : null].filter(Boolean);
   if (e.system === "tutor-health") return [[String(x.coverage.assessed ?? "—"), t("pkDims", { n: x.coverage.total ?? "?" })], [h.healthScore == null ? "—" : String(h.healthScore), t("pkHealth")], [x.coverage.caseRuns == null ? "—" : String(x.coverage.caseRuns), t("pkCaseRuns")]];
   return [[String(h.attempted), t("pkPositions", { n: h.of })], [String(x.transcripts.published), t("pkPublished")], [x.ledger.usd == null ? "—" : "$" + x.ledger.usd, t("pkSpent")]];
 }
@@ -479,7 +488,7 @@ function catBeside(sec, list) {
 // and the system column is left out.
 function catGrid(list, c, opt) {
   const group = !!(opt && opt.group), counts = opt && opt.counts, same = (opt && opt.same) || {};
-  const th = (k, cls, tip) => { const n = el("th", { scope: "col", class: cls || null, "data-col": { catColMode: "mode", catColElig: "elig" }[k], text: t(k) }); return tip ? hint(n, t(tip)) : n; };
+  const th = (k, cls, tip) => { const n = el("th", { scope: "col", class: cls || null, "data-col": { catColPurpose: "purp", catColMode: "mode", catColStatus: "stat", catColElig: "elig" }[k], text: t(k) }); return tip ? hint(n, t(tip)) : n; };
   const head = el("thead", null, el("tr", null, th("catColEval", "dt-id"), group ? null : th("catColSystem", "cat-sys"), th("catColPurpose"), th("catColMode", null, "dimTip_mode"),
     th("catColStatus", null, "dimTip_status"), th("catColElig", null, "dimTip_elig"), th("catColScale", "num"), th("catColWhen", "num")));
   const body = [];
@@ -499,7 +508,7 @@ function catGrid(list, c, opt) {
     if (!group && i < list.length - 1 && DOS.dayOf(e.at) !== DOS.dayOf(list[i + 1].at)) row.classList.add("day-end");
     body.push(row);
   }
-  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") + (opt && opt.months ? " by-month" : "") + ["mode", "elig"].map(k => (same[k] && (k === "mode" || same[k].all) ? " no-" + k : "")).join("") }, sortable(el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body), group ? "catalogue-system" : "catalogue", { units: () => body.filter(b => b.classList.contains("cat-row")), whole: opt && opt.whole }));
+  return el("div", { class: "scroll-x cat-wrap" + (group ? " grouped" : "") + (opt && opt.months ? " by-month" : "") + ["mode", "elig"].filter(k => same[k] && (k === "mode" || same[k].all)).concat(same.bare || []).map(k => " no-" + k).join("") }, sortable(el("table", { class: "aligned cat-table" + (group ? " grouped" : "") }, head, ...body), group ? "catalogue-system" : "catalogue", { units: () => body.filter(b => b.classList.contains("cat-row")), whole: opt && opt.whole }));
 }
 // Every line whole while the paper has room for it. Else the table folds: the system's name goes under the identifier,
 // and purposes and eligibility may take two lines. Only if that is still too wide may identifiers, modes, states and
@@ -559,7 +568,7 @@ function catRow(e, c, grouped, same) {
     // On a narrow paper the system column gives way and the system's name goes under the identifier instead, so the
     // first line of every cell still reads across.
     el("th", { scope: "row", class: "dt-id", "data-v": e.title },
-      el("span", { class: "cat-idline" }, toggle, spineMark(e.system), el("button", { type: "button", class: "cat-open", onclick: ev => openFromSpine(e, ev.currentTarget.previousElementSibling) }, el("span", { class: "mono", text: e.title }))),
+      el("span", { class: "cat-idline" }, toggle, spineMark(e.system), el("button", { type: "button", class: "cat-open", onclick: ev => openFromSpine(e, ev.currentTarget.previousElementSibling) }, titleSpan(e))),
       grouped ? null : el("span", { class: "cat-sys-k", "aria-hidden": "true", text: systemWord(e) })),
     grouped ? null : el("td", { class: "cat-sys", text: systemWord(e) }),
     el("td", { class: "cat-purp" }, purpose ? el("span", { class: e.purpose.cls === "diagnostic" ? "tag cls-diagnostic" : e.purpose.cls === "calibration" ? "tag cls-calibration" : e.purpose.cls === "unknown" ? "purp-unknown" : null, text: purpose }) : none(), odd ? el("span", { class: "cat-odd", text: (purpose ? " · " : "") + odd }) : null),
@@ -597,7 +606,7 @@ function catNotes(e) {
 function relationNote(r) {
   const targets = r.targets.filter(id => catEntry(id));
   return el("span", { class: "cat-rel" }, el("span", { class: "faint", text: t("rel_" + r.kind) + " " }),
-    targets.length ? targets.flatMap((id, i) => [i ? ", " : "", el("button", { type: "button", class: "link-btn mono", onclick: () => openDossier(id) }, catEntry(id).title)])
+    targets.length ? targets.flatMap((id, i) => [i ? ", " : "", el("button", { type: "button", class: "link-btn", onclick: () => openDossier(id) }, titleSpan(catEntry(id)))])
       : el("span", { class: "mono", text: r.value }),
     !targets.length && r.kind !== "derived" && r.kind !== "source" ? el("span", { class: "faint", text: " · " + t("relNotLoaded") }) : null);
 }

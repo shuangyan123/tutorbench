@@ -595,7 +595,7 @@ test("B9 R01: scores that do not follow Core's rules: not claimed even when the 
       await sleep(300);
       const main = () => h.eval("document.getElementById('main').textContent.replace(/\\s+/g, ' ')");
       const plate = await main();
-      assert.match(plate, /Overall\s*n\/a\s*errors 2, so no overall score/u);
+      assert.match(plate, /Overall\s*n\/a\s*2 have no score, so no overall score/u);
       assert.match(plate, /This result records no scoring provenance \(the format from before Core recorded it\)/u);
       assert.deepEqual((await open(A)).te, own.te);
       for (const ch of ["conclusion", "diagnostics"]) {

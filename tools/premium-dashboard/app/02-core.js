@@ -2,12 +2,16 @@
 // index.html loads app/00 to app/24 in order as classic scripts (file:// pages cannot load modules).
 // Their top-level names share the page's global scope, as they did inside the single app.js.
 "use strict";
-/* global SHELL, memoKey, overviewBed, moveBed, viewsThere, viewWord, noteView, MOTION, SAMPLE_ZH, SORTS, CODES, NURSERY, MAX_INSTRUMENT_BYTES, T, closeDrawer, fmtInt, renderFindBox, renderIntake, collectInstruments, drawerMsg, has, instrumentsFromSample, openRun, openRunId, readOnAt,
-  readInstrumentFile, readWorkbenchFile, renderWorkbench, workbenchAvailable, workbenchFromFiles, workbenchFromSample, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration, renderCompare, cmpSideList,
-  renderInstruments, renderOps, renderProbes, renderQuota, renderRuns, renderSpread, renderTrend,
-  renderStart, renderValue, spotText, takeInstrumentFile, letterTutors, tutorRows, TextDecoder, renderContext, renderRail, renderShell, renderStatus, shellReset,
-  catApplyHash, catHash, catalogueNow, dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, renderCatalogue, renderDesk, renderDossier, scopeReset, useScope,
-  neApplyHash, neHash, newAvailable, renderNew, wbAfterLoad, renderTurns, tutorName, markSeen, listText, cardName, placeWaiting, SAMPLE_EN, GLASS */
+/* global cardName, catalogueNow, catApplyHash, catHash, closeDrawer, cmpSideList, CODES, collectInstruments,
+  dossierApplyHash, dossierEntry, dossierHash, dossierNumbers, dossierShow, drawerMsg, fmtInt, GLASS, has,
+  instrumentsFromSample, letterTutors, listText, markSeen, MAX_INSTRUMENT_BYTES, memoKey, MOTION, moveBed, neApplyHash,
+  neHash, newAvailable, noteView, nothingHere, NURSERY, openRun, openRunId, overviewBed, placeWaiting, readInstrumentFile,
+  readOnAt, readWorkbenchFile, relayout, renderAttention, renderBoard, renderCalibCompare, renderCalibration,
+  renderCatalogue, renderCompare, renderContext, renderDesk, renderDossier, renderElsewhere, renderFindBox,
+  renderInstruments, renderIntake, renderNew, renderOps, renderProbes, renderQuota, renderRail, renderRuns, renderShell,
+  renderSpread, renderStart, renderStatus, renderTrend, renderTurns, renderValue, renderWorkbench, SAMPLE_EN, SAMPLE_ZH,
+  scopeReset, SHELL, shellReset, SORTS, spotText, T, takeInstrumentFile, TextDecoder, tutorName, tutorRows, useScope,
+  viewsThere, viewWord, wbAfterLoad, workbenchAvailable, workbenchFromFiles, workbenchFromSample */
 /* exported usdColumn, timeEl, judgeName, judgeShort, judgeEl, DEMO, readAddress, remark, crossLight, folderWord, foreignFolders, newTip, cardsOf, otherLanguagePath, colon, entriesToFiles, filterSummary, folderLine, langShort, loadFiles, loadSample, mark, setView, softCount, usdDiff, usdSet, verdictMark,
   oneOf, when, whenShort, whoOf, whyText, runParams, runParamsOut, usdSet */
 
@@ -629,6 +633,9 @@ function renderPage() {
     catalogue: st.view === "catalogue", desk: st.view === "desk", dossier: false, "dossier-foot": false };
   // A dossier's chapter shows its own plates and some of the views' plates, read for its batch alone.
   if (st.view === "dossier") Object.assign(show, dossierShow());
+  // A folder of other results only: the pages that read conversations say so, in place of their empty plates.
+  show.elsewhere = nothingHere();
+  if (show.elsewhere) for (const k of ["board", "turns", "tutor", "cards", "value", "trends", "compare", "calib-compare", "attention", "runs", "ops"]) show[k] = false;
   // With nothing loaded, only the workbench, the new evaluation or the ways in can show.
   if (!d) for (const k of Object.keys(show)) if (k !== "workbench" && k !== "start" && k !== "new") show[k] = false;
   // The overview is kept as it was drawn while the reader looks at another view: back on it with nothing changed, it is there
@@ -676,6 +683,7 @@ function renderPage() {
   if (show.probe || show["probe-detail"]) renderProbes();
   if (show["quota-now"]) renderQuota();
   if (show.instruments) renderInstruments();
+  if (show.elsewhere) renderElsewhere();
   placeWaiting();
   if (show.dossier) dossierNumbers();
   renderWayOn();
@@ -689,10 +697,10 @@ const WAY_ON = { new: "workbench", workbench: "checks", catalogue: "overview", o
 function renderWayOn() {
   const foot = clear($("way-on")), there = viewsThere();
   let to = WAY_ON[st.view];
-  // Nobody is sent on to a comparison that has only one side, nor to the quota of a folder that holds none.
-  const bare = v => (v === "compare" && !st.cmpAny) || (v === "quota" && !(st.q && st.q.hasData));
+  // Nobody is sent on to a comparison that has only one side, to the quota of a folder that holds none, nor to a page with nothing on it.
+  const bare = v => nothingHere(v) || (v === "compare" && !st.cmpAny) || (v === "quota" && !(st.q && st.q.hasData));
   for (let i = 0; to && (!there.includes(to) || bare(to)) && i < 12; i++) to = WAY_ON[to];
-  foot.hidden = !to || to === st.view;
+  foot.hidden = !to || to === st.view || nothingHere();
   if (foot.hidden) return;
   // On the overview two plates may have nothing to say: they stay away, and one line here says so.
   const none = st.view !== "overview" || !$("board").querySelector(".tutor") ? "" : ($("trends").hidden ? "One" : "") + ($("attention").hidden ? "None" : "");

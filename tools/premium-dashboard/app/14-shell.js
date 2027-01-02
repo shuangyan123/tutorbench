@@ -9,7 +9,7 @@
 /* global $, AbortController, calm, catalogueNow, catEntry, chapterName, clear, code, CSS, DEMO, deskLight, deskWaiting,
   DOS, dossierEntry, dossierMemoKey, el, filterSummary, fmtInt, folderLine, GLASS, langName, M, MOTION, NURSERY,
   openDossier, quotaChip, RAIL_KEY, RAIL_QUERIES, railMode, relayout, render, sampleOn, setDeskLight, setView, spineMark,
-  st, svg, systemWord, t, tryDeskLight, turnChapter, WB_TOKEN, WB_VIEWS, wbApi, wbCopy, wbGoOn, wbRunChip,
+  st, svg, systemWord, t, titleSpan, tryDeskLight, turnChapter, WB_TOKEN, WB_VIEWS, wbApi, wbCopy, wbGoOn, wbRunChip,
   workbenchAvailable */
 /* exported BACKS, backUp, barSlip, nameCut, crossMark, keyOfView, railMark, viewWord, viewsThere, sortable, nextSort, sortHead, slideRows, topsOf, announce, readOnAt, readingAt, steady, latelyOpened, closeNav, envIssues, goWarnings, openSettings, renderContext, renderRail, renderRailFoot, renderShell, renderStatus, secRebuild, shellReset, slip, verAfterHello, verSync */
 
@@ -108,7 +108,7 @@ function renderRail(vs) {
     b.querySelector(".label").textContent = t("ch_" + ch);
   }
   const sub = list.querySelector(".rail-sub");
-  if (sub && open) { sub.setAttribute("aria-label", t("dosChapters", { e: open.title })); sub.querySelector(".rail-sub-name").textContent = open.title; }
+  if (sub && open) { sub.setAttribute("aria-label", t("dosChapters", { e: open.title })); const name = sub.querySelector(".rail-sub-name"); name.textContent = open.title; name.classList.toggle("mono", !open.named); }
   railTips();
 }
 // The open view's tab is one slip of paper that glides along the rail to the view (or the chapter) chosen next.
@@ -141,7 +141,7 @@ function renderLately() {
   if (!list.length) return;
   box.append(el("p", { class: "rail-group-name", id: "rail-g-lately", text: t("railLately") }), ...list.map(e =>
     el("button", { type: "button", class: "rail-book", "data-id": e.id, "aria-label": e.title + " · " + systemWord(e), onclick: () => { if (navIsOpen()) closeNav(true); MOTION.turn(() => openDossier(e.id)); } },
-      spineMark(e.system), el("span", { class: "mono", text: e.title }))));
+      spineMark(e.system), titleSpan(e))));
 }
 // The open dossier's seven chapters, under Evaluations: a second level, set in, numbered, smaller than the views. A
 // chapter with nothing in the loaded files for it is listed all the same (it says what is missing), in fainter ink.
@@ -805,8 +805,9 @@ function sortable(table, key, opt = {}) {
 // Names in one list often begin alike ("synthetic-prompt-08", "synthetic-prompt-09"): what they share steps back and the
 // part that tells them apart stays in full ink. In the sample every name begins with "synthetic-": the bar and the number of
 // every plate say so already, and it leaves the eye here. The words themselves are untouched, for reading aloud and for copying.
-const NAMES = ".desk-who .mono, .cat-open .mono, .batch-name, .bc-toggle .mono, .qname, .srow > .card, .q-table th .mono, .cal-batch .mono, .cs-id, .inst-who, .cell-pick";
-const nameCut = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; while (i > 0 && !/[-_/]/u.test(a[i - 1])) i--; return i; };
+const NAMES = ".desk-who .mono, .cat-open .mono, .cat-open .named, .batch-name, .bc-toggle .mono, .qname, .srow > .card, .q-table th .mono, .cal-batch .mono, .cs-id, .inst-who, .cell-pick";
+// A name of several parts ("production · prompt v17") is cut between two of them, any other after a hyphen or a stroke.
+const nameCut = (a, b) => { const parts = [a, b].every(x => x.includes("· ")); let i = 0; while (i < a.length && a[i] === b[i]) i++; while (i > 0 && !(parts ? a.slice(i - 2, i) === "· " : /[-_/]/u.test(a[i - 1]))) i--; return i; };
 function quietNames() {
   const names = [...$("plates").querySelectorAll(NAMES)].filter(n => n.children.length === (n.dataset.same === undefined ? 0 : 1) && n.textContent.length < 90);
   if (!names.some(n => n.dataset.same === undefined)) return;

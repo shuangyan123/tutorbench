@@ -8,20 +8,22 @@
   renderAttention, renderBoard, renderSpread, renderStart, renderTrend, renderValue, spotText, askText, briefText, letterTutors, tutorKeys, tutorRows */
 
 // ---------- Start: the ways in, when nothing is loaded ----------
-// The synthetic sample (fetched only when asked for), a runs folder, and a run of one's own: the command that starts the
-// local helper, or the workbench itself when the helper already serves the page.
-const START_COMMAND = "npm run observatory";
+// The synthetic sample (fetched only when asked for), a tutor of one's own (the steps are on the site), a runs folder, and an
+// offline run: the command that starts the local helper, or the workbench itself when the helper already serves the page.
+const START_COMMAND = "npm run observatory", OWN_TUTOR_STEPS = { zh: "https://teachometry.com/zh-cn/run/#health", en: "https://teachometry.com/run/#health" };
 function renderStart() {
   const box = $("start");
   box.append(el("header", { class: "plate-head" }, el("div", { class: "title" },
     el("h2", { id: "start-title", class: "lead", text: t("startTitle") }), el("p", { class: "lede" }, t("startNote"), " ", el("span", { text: t("localOnly") })))));
   // The sample is the way a first visitor can take at once, so it is the large sheet, with a row of its own flowers on it;
-  // the two that need something of the reader's stand beside each other under it.
+  // under it, in one line, what a team comes for; the two that need something of the reader's stand beside each other below.
   const row = el("canvas", { class: "start-row", "aria-hidden": "true" });
   box.append(el("article", { class: "start-sample", onclick: e => { if (!e.target.closest("button") && st.sampleLoading !== true) loadSample(); } },
     el("div", { class: "start-words" }, el("h3", { text: t("startSampleK") }), el("p", { text: t("startSampleText") })),
     el("button", { type: "button", class: "btn-primary start-go", disabled: st.sampleLoading === true, onclick: loadSample }, t("loadSample")), row));
   startRow(row);
+  box.append(el("section", { class: "start-own" }, el("h3", { text: t("startOwnK") }), el("p", { text: t("startOwnText") }),
+    el("a", { class: "btn-quiet start-btn", href: OWN_TUTOR_STEPS[st.lang], target: "_blank", rel: "noopener", title: t("startOwnTip"), text: t("startOwnGo") })));
   const ways = [
     [t("startFolderK"), t("startFolderText"), el("button", { type: "button", class: "btn-quiet start-btn", "data-open-folder": "" }, t("openFolder"))],
     WB_TOKEN
