@@ -111,7 +111,7 @@ test("the homepage separates the Micro-Review demo from running an evaluation an
       assert.doesNotMatch(demoText, /[A-Za-z]{4,}/u, "zh-CN demo entry has no leaked English copy");
     }
     // The demo entry must not read as a Reviewer application, enrollment or data collection.
-    assert.doesNotMatch(demoText, /review(er)?s? (application|program)|apply|sign ?up|join|enrol|register|survey|collect|participat|评审员|申请|报名|招募|收集|参与/iu);
+    assert.doesNotMatch(demoText, /review(er)?s? (application|program)|apply|sign ?up|join|enrol|register|survey|collect|participat|评审员|评审者|申请|报名|招募|收集|参与/iu);
   }
 });
 
@@ -124,7 +124,7 @@ test("Micro-Review ends with the two formal paths, localized, without changing i
     assert.match(next, prefix === "" ? /Run a real evaluation with TutorBench/u : /使用 TutorBench 运行真实评测/u);
     // The next steps come after the privacy boundary, which still says nothing is sent or saved.
     assert.ok(page.indexOf('class="micro-review-boundary"') < page.indexOf('class="micro-review-next"'));
-    assert.match(page, prefix === "" ? /It is not sent to a server or saved\./u : /不发送到服务器、不保存/u);
+    assert.match(page, prefix === "" ? /It is not sent to a server or saved\./u : /不发送，也不保存/u);
   }
 });
 

@@ -52,7 +52,7 @@ test("Micro-Review reuses bilingual chrome, localizes visible and accessible tex
     assert.equal((html.match(/<footer /gu) ?? []).length, 1);
     assert.doesNotMatch(html, /assets\/(?:home|cases|methodology)\.css|<footer class="site-footer">/u);
     if (locale === "zh-CN") {
-      for (const text of ["微评审体验", "基本合适", "存在教学问题", "不确定", "构造示例", "并非真实模型输出", "我觉得", "我把分子相加", "对，完全正确", "你的判断已在上方展示", "联系项目", "欢迎教师、教育研究者及其他教育相关人士主动联系", "目前仅交流参与意向", "了解独立 Reviewer 计划", "正式评审员申请尚未开放", "效度研究"]) assert.ok(html.includes(text), text);
+      for (const text of ["微评审体验", "基本合适", "存在教学问题", "不确定", "构造示例", "并非真实模型输出", "我觉得", "我把分子相加", "对，完全正确", "你的判断已在上方展示", "联系项目", "欢迎老师、教育研究者和其他做教育的人来联系我们", "目前只是先聊聊参与的意向", "了解独立评审计划", "正式的评审申请还没有开放", "效度研究"]) assert.ok(html.includes(text), text);
       assert.match(html, /aria-label="三分之一加四分之一等于七分之二"/u);
       assert.match(html, /aria-label="你的教学判断"/u);
       assert.doesNotMatch(html, /Your judgment is shown|Basically suitable|Has a teaching problem|Not sure|I think|I added the top|Yes, that's right|not a real model output|Contact the project|Teachers, education researchers|For now, we are only discussing|Formal Reviewer applications/u);

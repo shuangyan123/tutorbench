@@ -74,11 +74,11 @@ test("LC-09/10/11/12/16/17/18/19: requested final UI labels and explanatory copy
   const checks: Readonly<Record<string, readonly string[]>> = {
     "/about/": ["网站", "软件包", "48 个合成案例", "公开模型运行", "校准", "tutor-benchmark@0.1.0", "贡献指南", "安全"],
     "/data/cases/": ["语言", "卡片", "紧凑列表", "水平 1 / 5", "48 个公开案例"],
-    "/data/": ["圆点越深", "这里展示数量，不是模型分数", "各类别案例数，类别可重叠；n = 48", "占全部案例的比例；n = 48", "维度覆盖统计", "基准 0.1 · 产物 schema 1", "128 项评分标准 · 开发者预览", "查看全部 8 种学生状态", "查看全部 27 项能力", "学习任务（8）、语言（2）"],
+    "/data/": ["圆点越深", "这里展示数量，不是模型分数", "各类别案例数，类别可重叠；n = 48", "占全部案例的比例；n = 48", "维度这一栏，数的是至少有一条相关评分标准的案例", "基准 0.1 · 产物 schema 1", "128 项评分标准 · 开发者预览", "查看全部 8 种学生状态", "查看全部 27 项能力", "学习任务（8）、语言（2）"],
     "/models/": ["可追踪", "可追踪性", "身份", "可用", "无", "0 个公开模型", "0 份公开档案", "有公开模型档案后开放筛选"],
     "/models/[modelId]/": ["身份"],
     "/leaderboard/": ["效率", "成本", "延迟"],
-    "/run/": ["高级", "安装", "检查", "无需服务提供方", "HTTP Tutor 适配器（POST /respond）", "输入 TutorTurnInput JSON；输出 { text, metrics? } JSON", "例如，", "当前数据集：tutor-eval-v0.2a@0.2a.6", "标准产物中的 48 个公开案例"],
+    "/run/": ["高级", "安装", "检查", "无需服务提供方", "HTTP Tutor 适配器（POST /respond）", "输入 TutorTurnInput JSON；输出 { text, metrics? } JSON", "例如，", "当前数据集：tutor-eval-v0.2a@0.2a.6", "数据文件里的 48 个公开案例"],
     "/docs/": ["路线图", "许可", "贡献指南", "安全", "公开基准", "模型登记目录", "结果状态", "社区状态", "阅读内容许可", "阅读品牌政策", "Community Review 协议", "CONTRIBUTING.md", "SECURITY.md", "LICENSE"],
     "/data/trials/": ["字段"],
     "/data/trials/[trialId]/": ["配置", "产物", "可复现性", "模型", "案例", "延迟", "成本", "token 数", "契约字段：", "此语境不是模型运行、结果或评测记录。"],
@@ -135,7 +135,7 @@ test("LC-12/15/16/17: multiple non-production fixtures keep counts and identitie
     assert.ok(final(renderAboutPage(changed, "9.8.7", "zh-CN")).includes("tutor-benchmark@9.8.7"));
     const run = final(renderRunPage(changed, "zh-CN"));
     assert.ok(run.includes(`当前数据集：${identity}`));
-    assert.ok(run.includes(`标准产物中的 ${count} 个公开案例`));
+    assert.ok(run.includes(`数据文件里的 ${count} 个公开案例`));
     const registry = final(renderModelsPage(changed, "zh-CN"));
     assert.ok(registry.includes(`${count} 个公开模型`));
     assert.ok(registry.includes(`${count} 份公开档案`));

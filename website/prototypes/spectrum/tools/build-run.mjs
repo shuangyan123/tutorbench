@@ -68,7 +68,7 @@ const PANELS = [
     title: ["Check your own Tutor", "检查你自己的 Tutor"],
     summary: ["Sends your Tutor thirteen scenarios over HTTP. The report says first what went wrong, then how much was covered.", "通过 HTTP 把十三个情境发给你的 Tutor。报告先说哪里出了问题，再说覆盖了多少。"],
     steps: [["Point it at your Tutor’s address", "填上你的 Tutor 的地址", ["node dist/src/cli/tutorbench.js health --http https://partner.example.com/respond --suite productive-struggle-intervention-v0.1 --tutor-provider partner --tutor-model production --prompt-version v17 --output artifacts/partner-pilot"]]],
-    facts: ["Writes evaluation.json, health-report.json, and health-report.txt", "Records Tutor provider, model/config, and prompt version provenance", ["Reports a health score, what it covers, whether the version may ship (Release Gate), what went wrong and what to retest", "给出健康分、覆盖范围、这个版本能不能发布（Release Gate）、发现的问题和要复测的地方"], ["Without a Judge, a verdict stays open (UNRESOLVED) and the evidence is marked incomplete", "没有 Judge 时，判决保持未定（UNRESOLVED），并标明证据不完整"]],
+    facts: ["Writes evaluation.json, health-report.json, and health-report.txt", "Records Tutor provider, model/config, and prompt version provenance", ["Reports a health score, what it covers, whether the version may ship (Release Gate), what went wrong and what to retest", "给出健康分、覆盖范围、这个版本能不能发布（Release Gate）、发现的问题和要复测的地方"], ["Without a Judge, a verdict stays open (UNRESOLVED) and the evidence is marked incomplete", "没有 Judge 时，判决标为未决（UNRESOLVED），并写明证据不完整"]],
     note: ["The thirteen scenarios are synthetic, written by us, and cover only some of the dimensions. They are not a validated measure of tutoring quality or of what learners gain.", "这十三个情境是我们编写的合成案例，只覆盖一部分维度。它们不是经过验证的测量，说明不了辅导的整体质量，也说明不了学生学到了多少。"],
   },
   {
@@ -119,7 +119,7 @@ const pairP = (tag, cls, v) => (Array.isArray(v) ? biPE(tag, cls, v[0], v[1]) : 
 function releaseBoundary() {
   return `<p class="rn-channel" data-release-channel-boundary>${bi(
     `Current workflows use the Node 24 repository source. Published npm 0.1.0 requires Node 22 and includes Quickstart, but has no Tutor Health CLI or API. <a class="text-link" href="${repo("docs/release.md")}#installation-channels" rel="noreferrer">Check release channels and API boundaries ${OUT_ARROW}</a>`,
-    `当前工作流使用 Node 24 的仓库源码。已发布 npm 0.1.0 要求 Node 22，包含 Quickstart，但没有 Tutor Health CLI 或 API。<a class="text-link" href="${repo("docs/release.md")}#installation-channels" rel="noreferrer">查看发行渠道与 API 边界 ${OUT_ARROW}</a>`)}</p>`;
+    `这里的步骤都用仓库源码和 Node 24。npm 上已发布的 0.1.0 要用 Node 22：有 Quickstart，没有 Tutor Health 的命令行和 API。<a class="text-link" href="${repo("docs/release.md")}#installation-channels" rel="noreferrer">查看发行渠道与 API 边界 ${OUT_ARROW}</a>`)}</p>`;
 }
 
 const COPY = `<span class="en" data-copy-label>Copy</span><span class="zh" lang="zh-CN" data-copy-label>${esc(Z("Copy"))}</span>`;
